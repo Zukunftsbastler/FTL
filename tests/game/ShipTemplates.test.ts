@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import shipsJson from '../../data/ships.json';
+import { unreachableRooms } from './ShipConnectivity.ts';
+import type { ShipTemplate } from '../../src/game/data/ShipTemplate.ts';
+
+const ships: ShipTemplate[] = shipsJson as ShipTemplate[];
+
+describe('data/ships.json', () => {
+  // As in the original: every crewed ship has life support (only automated ships do without).
+  it.each(ships.filter((s) => s.startingCrew.length > 0).map((s) => [s.id, s] as const))(
+    '%s (crewed) has an OXYGEN room and system',
+    (_id, ship) => {
+      expect(ship.rooms.some((r) => r.system === 'OXYGEN')).toBe(true);
+      expect(ship.systems.some((s) => s.type === 'OXYGEN')).toBe(true);
+    },
+  );
+
+  it.each(ships.map((s) => [s.id, s] as const))('%s: every room is reachable through doors', (_id, ship) => {
+    expect(unreachableRooms(ship)).toEqual([]);
+  });
+
+  it.each(ships.map((s) => [s.id, s] as const))('%s matches the ShipTemplate schema', (_id, ship) => {
+    expect(Array.isArray(ship.rooms)).toBe(true);
+    expect(Array.isArray(ship.doors)).toBe(true);
+    expect(Array.isArray(ship.systems)).toBe(true);
+    expect(typeof ship.startingReactorPower).toBe('number');
+    expect(typeof ship.maxHull).toBe('number');
+    for (const sys of ship.systems) expect(ship.rooms.some((r) => r.system === sys.type)).toBe(true);
+  });
+
+  it.each(ships.filter((s) => s.startingCrew.length > 0 && !s.playable).map((s) => [s.id, s] as const))(
+    '%s (crewed enemy): reactor powers all its systems',
+    (_id, ship) => {
+      const needed = ship.systems.reduce((sum, s) => sum + s.level, 0);
+      expect(ship.startingReactorPower).toBeGreaterThanOrEqual(needed);
+    },
+  );
+});

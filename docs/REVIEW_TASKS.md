@@ -13,6 +13,8 @@ out of it. Each task is written so that one agent can take it on its own.
 - Every task lists the files it touches. Two tasks that share a file must not run at the same time.
 - "Done when" is the acceptance check. Run `npx tsc --noEmit` and `npm test` for every task.
 - Mark a task done by changing `[ ]` to `[x]` and adding the commit hash.
+- Design or mechanics question with no clear answer? Do it the way the original game does
+  (its mechanics, not its names or content) and note that in the task.
 
 ---
 
@@ -123,7 +125,7 @@ out of it. Each task is written so that one agent can take it on its own.
   drones, map and run-scoped tutorial state; `DroneControlSystem.recallPlayerDrones` runs on every
   jump (victory, FTL escape, next fight) and re-enables deployment (FTL: each deployment costs a part).
 
-### [x] P1-11 Multi-shot weapons fire a single projectile (found during P2-4)
+### [x] P1-11 Multi-shot weapons fire a single projectile (found during P2-4) — 5166cbe
 - `WeaponTemplate.projectiles` (e.g. `burst_laser_2: 3`) is never read; `CombatSystem` spawns one
   projectile per volley. With a 12 s cooldown against ~2 s shield recharge, the starting Burst Laser
   can never get through even one shield layer: in a browser test (before and after P2-4) neither
@@ -139,13 +141,21 @@ out of it. Each task is written so that one agent can take it on its own.
   Tests: `tests/game/CombatSystem.test.ts` (first system test with a stubbed `fetch` for the weapon
   data), `tests/game/VolleyMath.test.ts`.
 
-### [ ] P1-12 Enemy crews suffocate on ships without an OXYGEN room (design decision needed)
+### [x] P1-12 Enemy crews suffocate on ships without an OXYGEN room
 - `rebel_a` (the standard enemy) has only SHIELDS, WEAPONS, ENGINES. `OxygenSystem` decays O2 in
   every room of a ship whose OXYGEN system is missing or unpowered, so the enemy crew dies by itself
   and fights end in "Enemy crew eliminated" without the player doing anything.
 - Options: (a) give every crewed enemy template an OXYGEN room (data, plus `EnemyScaler` layout);
   (b) ships without an OXYGEN system keep their atmosphere (no O2 simulation), only an unpowered or
   damaged OXYGEN system drains it. FTL-like is (a); (b) is the smaller change.
+- **Done (a), following the standing rule "when unsure: like the original":** every crewed ship
+  template has an OXYGEN room (1×2, appended with a door) and an OXYGEN system; enemy reactors were
+  raised so every system stays powered. `EnemyScaler.addSystemRoom` now also adds a door (injected
+  DRONE_CONTROL/CLOAKING rooms were unreachable) and picks a free room id. Removed three unused ship
+  entries in an old, incompatible schema (`engi_cruiser_a`, `mantis_cruiser_a`,
+  `rebel_flagship_phase_1`). Tests: `tests/game/ShipTemplates.test.ts` (schema, O2 for crewed ships,
+  all rooms reachable, enemy reactor covers its systems) and `tests/game/EnemyScaler.test.ts`.
+  Browser: enemy O2 stays at 100 % and its crew alive for 40 s.
 
 ---
 

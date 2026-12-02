@@ -88,14 +88,16 @@ export class EnemyScaler {
   }
 
   /**
-   * Appends a new 1×2 room to the right of the current layout and registers
-   * the given system. No-ops if the system is already present.
+   * Appends a new 1×2 room to the right of the current layout, connects it with a door and
+   * registers the given system. No-ops if the system is already present.
    */
   private static addSystemRoom(t: ShipTemplate, systemType: SystemType, level: number): void {
     if (t.systems.some((s) => s.type === systemType)) return;
 
     const rightmostX = t.rooms.reduce((max, r) => Math.max(max, r.x + r.width), 0);
-    const newRoomId  = t.rooms.length;
+    const newRoomId  = t.rooms.reduce((max, r) => Math.max(max, r.roomId), -1) + 1;
+    // The room it is attached to: ends at rightmostX and covers grid row 0.
+    const neighbour  = t.rooms.find((r) => r.x + r.width === rightmostX && r.y <= 0 && r.y + r.height > 0);
 
     t.rooms.push({
       roomId: newRoomId,
@@ -106,5 +108,9 @@ export class EnemyScaler {
       system: systemType,
     });
     t.systems.push({ type: systemType, level });
+    // A door, so crew can reach the room (repairs) and air flows in.
+    if (neighbour !== undefined) {
+      t.doors.push({ roomA: neighbour.roomId, roomB: newRoomId, x: rightmostX, y: 0, vertical: true });
+    }
   }
 }
