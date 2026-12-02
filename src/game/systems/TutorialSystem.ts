@@ -17,8 +17,11 @@ interface PendingModal {
  * The Tutorial Director — all methods are static so any system can call
  * `TutorialSystem.showTutorial(...)` without needing an injected instance.
  *
- * Call `TutorialSystem.draw(renderer, input)` every frame at the end of
- * the render pass (before `input.update()`) so the overlay stays on top.
+ * Per frame:
+ *   1. `TutorialSystem.handleInput(renderer, input)` first, before any other system
+ *      reads the mouse — an open modal swallows all clicks.
+ *   2. `TutorialSystem.draw(renderer, input)` at the end of the render pass
+ *      (before `input.update()`) so the overlay stays on top.
  */
 export class TutorialSystem {
   private static modal: PendingModal | null = null;
@@ -136,10 +139,7 @@ export class TutorialSystem {
     }
 
     // ── Modal dimensions ───────────────────────────────────────────────────
-    const MW = Math.min(620, width - 40);
-    const MH = 300;
-    const MX = Math.round((width  - MW) / 2);
-    const MY = Math.round((height - MH) / 2);
+    const { MX, MY, MW, MH, BX, BY, BW, BH } = TutorialSystem.computeLayout(width, height);
 
     // ── Arrow line from modal to anchor ────────────────────────────────────
     if (anchor !== null) {
@@ -197,22 +197,52 @@ export class TutorialSystem {
       '13px monospace', '#eeeeee',
     );
 
-    // ── "UNDERSTOOD" dismiss button ────────────────────────────────────────
-    const BW = 210; const BH = 44;
-    const BX = Math.round(width  / 2 - BW / 2);
-    const BY = MY + MH - BH - 16;
-
+    // ── "UNDERSTOOD" dismiss button (clicks are handled in handleInput) ───
     const mouse   = input.getMousePosition();
     const hovered =
       mouse.x >= BX && mouse.x <= BX + BW &&
       mouse.y >= BY && mouse.y <= BY + BH;
 
     UIRenderer.drawBeveledButton(ctx, BX, BY, BW, BH, 'UNDERSTOOD', hovered);
+  }
+
+  /**
+   * Handles clicks for the active modal. Call once at the START of every frame, before any
+   * other system reads the mouse. While a modal is open it is blocking: its button is the only
+   * thing that reacts, and every click is consumed so nothing underneath sees it.
+   */
+  static handleInput(renderer: IRenderer, input: IInput): void {
+    if (!GameStateData.tutorialActive || TutorialSystem.modal === null) return;
+
+    const { width, height } = renderer.getCanvasSize();
+    const { BX, BY, BW, BH } = TutorialSystem.computeLayout(width, height);
+    const mouse = input.getMousePosition();
+    const hovered =
+      mouse.x >= BX && mouse.x <= BX + BW &&
+      mouse.y >= BY && mouse.y <= BY + BH;
 
     if (input.isMouseJustPressed(0) && hovered) {
       GameStateData.tutorialActive = false;
       TutorialSystem.modal = null;
       TutorialSystem.showNextFromQueue();
     }
+    input.consumeMouse(0);
+    input.consumeMouse(2);
+  }
+
+  /** Modal panel and dismiss-button rectangles, shared by draw() and handleInput(). */
+  private static computeLayout(width: number, height: number): {
+    MX: number; MY: number; MW: number; MH: number;
+    BX: number; BY: number; BW: number; BH: number;
+  } {
+    const MW = Math.min(620, width - 40);
+    const MH = 300;
+    const MX = Math.round((width  - MW) / 2);
+    const MY = Math.round((height - MH) / 2);
+    const BW = 210;
+    const BH = 44;
+    const BX = Math.round(width / 2 - BW / 2);
+    const BY = MY + MH - BH - 16;
+    return { MX, MY, MW, MH, BX, BY, BW, BH };
   }
 }

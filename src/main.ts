@@ -36,6 +36,9 @@ import { HangarSystem }   from './game/systems/HangarSystem';
 import { TutorialSystem } from './game/systems/TutorialSystem';
 import { ParticleSystem } from './game/systems/ParticleSystem';
 import { ShipFactory } from './game/world/ShipFactory';
+import { ShipLayoutSystem } from './game/systems/ShipLayoutSystem';
+import { computeGridSize, computeSafeZone, computeShipOrigin } from './game/logic/CombatLayout';
+import type { SafeZone } from './game/logic/CombatLayout';
 import { StoreGenerator } from './game/world/StoreGenerator';
 import { EnemyScaler } from './game/logic/EnemyScaler';
 import { pregenerateExplosions } from './game/vfx/ExplosionGenerator';
@@ -46,11 +49,11 @@ import { ProjectileRenderSystem } from './game/systems/ProjectileRenderSystem';
 import { Pathfinder } from './utils/Pathfinder';
 import { PlanetGenerator } from './game/world/PlanetGenerator';
 import type { PlanetTheme } from './game/world/PlanetGenerator';
-import { TILE_SIZE } from './game/constants';
 import type { GameState } from './engine/GameState';
 import { GameStateData } from './engine/GameState';
 import type { ShipTemplate } from './game/data/ShipTemplate';
 import type { WeaponTemplate } from './game/data/WeaponTemplate';
+import type { WeaponType } from './game/data/WeaponType';
 import type { EventTemplate } from './game/data/EventTemplate';
 import type { AugmentTemplate } from './game/data/AugmentTemplate';
 import type { CrewRaceStats } from './game/data/CrewRaceStats';
@@ -66,17 +69,14 @@ import type { OwnerComponent } from './game/components/OwnerComponent';
 import type { ShipComponent } from './game/components/ShipComponent';
 import type { SystemComponent } from './game/components/SystemComponent';
 import type { WeaponComponent } from './game/components/WeaponComponent';
+import type { RoomComponent } from './game/components/RoomComponent';
 
 // ── Canvas Setup ─────────────────────────────────────────────────────────────
 
-const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-
-function resizeCanvas(): void {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+const canvas = document.getElementById('game-canvas');
+if (!(canvas instanceof HTMLCanvasElement)) {
+  throw new Error('main: #game-canvas is missing or not a <canvas>.');
 }
-resizeCanvas();
-window.addEventListener('resize', resizeCanvas);
 
 const ctx = canvas.getContext('2d');
 if (ctx === null) {
@@ -86,6 +86,13 @@ if (ctx === null) {
 // ── Engine Singletons ─────────────────────────────────────────────────────────
 
 const renderer = new Renderer(ctx);
+
+/** Fits the canvas to the window at the screen's pixel density (sharp on Retina). */
+function resizeCanvas(): void {
+  renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
 const world    = new World();
 const input    = new Input(canvas);
 
@@ -157,26 +164,30 @@ async function init(): Promise<void> {
   // Pre-render hex-grid shield sprites for PLAYER and ENEMY factions once at startup.
   pregenerateShields();
 
-  // ── UI safe-zone layout ──────────────────────────────────────────────────────
-  // These must match the panel constants in RenderSystem.ts.
-  const LEFT_UI_W   = 250;   // left pillar panel width
-  const TOP_UI_H    = 50;    // top bar height
-  const BOTTOM_UI_H = 120;   // bottom weapon-strip height
+  // ── Combat layout ───────────────────────────────────────────────────────────
+  // HUD sizes and ship placement live in CombatLayout (shared with RenderSystem).
+  function currentSafeZone(): SafeZone {
+    const { width, height } = renderer.getCanvasSize();
+    return computeSafeZone(width, height);
+  }
 
-  // The "safe zone" is the canvas area not covered by any HUD panel.
-  const safeX = LEFT_UI_W;
-  const safeY = TOP_UI_H;
-  const safeW = canvas.width  - LEFT_UI_W;
-  const safeH = canvas.height - TOP_UI_H - BOTTOM_UI_H;
-
-  // ── Ship layout ─────────────────────────────────────────────────────────────
-  // rebel_a bounding box: 3 tiles wide, 2 tiles tall.
-  const ENEMY_GRID_W  = 3;
-  const ENEMY_GRID_H  = 2;
-
-  // Enemy ship centre at 75% of safe zone width, vertically centred.
-  const enemyShipX  = Math.round(safeX + safeW * 0.75 - (ENEMY_GRID_W  * TILE_SIZE) / 2);
-  const enemyShipY  = Math.round(safeY + safeH * 0.5  - (ENEMY_GRID_H  * TILE_SIZE) / 2);
+  /**
+   * First equipped player weapon of the given type, with its display name and the UI anchor
+   * id RenderSystem registers for its weapon box. Null if the player has none.
+   */
+  function findPlayerWeapon(type: WeaponType): { name: string; anchorId: string } | null {
+    const templates = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
+    for (const entity of world.query(['Weapon', 'Owner'])) {
+      const owner   = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const faction = world.getComponent<FactionComponent>(owner?.shipEntity ?? -1, 'Faction');
+      if (faction?.id !== 'PLAYER') continue;
+      const weapon   = world.getComponent<WeaponComponent>(entity, 'Weapon');
+      const template = templates.find((t) => t.id === weapon?.templateId);
+      if (weapon === undefined || template?.type !== type) continue;
+      return { name: template.name, anchorId: `weapon_${weapon.templateId}` };
+    }
+    return null;
+  }
 
   // ── Entity setup ────────────────────────────────────────────────────────────
 
@@ -193,6 +204,7 @@ async function init(): Promise<void> {
   function enterCombat(shipTemplateId = 'rebel_a'): void {
     // Clean up any lingering enemy ship from a previous encounter (e.g., after FTL escape).
     victorySystem.destroyEnemyShip(world);
+    droneControlSystem.recallPlayerDrones(world); // drones return on every jump
     victorySystem.reset();
 
     // Reset player FTL charge so each encounter starts fresh.
@@ -212,7 +224,10 @@ async function init(): Promise<void> {
       ? EnemyScaler.scaleEnemy(rawEnemy, GameStateData.sectorNumber, allWeaponsData)
       : undefined;
 
-    ShipFactory.spawnShip(world, shipTemplateId, enemyShipX, enemyShipY, 'ENEMY', scaledTemplate);
+    // Spawn at the layout position for the real ship size; ShipLayoutSystem keeps it there.
+    const enemyRooms  = scaledTemplate?.rooms ?? rawEnemy?.rooms ?? [];
+    const enemyOrigin = computeShipOrigin('ENEMY', computeGridSize(enemyRooms), currentSafeZone());
+    ShipFactory.spawnShip(world, shipTemplateId, enemyOrigin.x, enemyOrigin.y, 'ENEMY', scaledTemplate);
     // Clear any stale weapon targets left over from a previous combat session.
     for (const entity of world.query(['Weapon'])) {
       const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
@@ -238,13 +253,13 @@ async function init(): Promise<void> {
     // Each step is enqueued so the player sees them one at a time in order,
     // even though enterCombat runs only once per encounter.
     TutorialSystem.enqueueTutorial('tut_combat_start',
-      'WARNING: Hostile ship detected! Combat has begun. Press SPACE at any time to pause — use it freely to issue orders without time pressure.',
+      'Hostile ship detected! Combat has begun. Press SPACE at any time to pause — use it freely to issue orders without time pressure.',
       'WARNING');
     TutorialSystem.enqueueTutorial('tut_weapon_power_1',
-      'INFO: Your weapons are inactive. You must have sufficient reactor power allocated to the WEAPONS system before you can activate them.',
+      'Your weapons are inactive. You must have sufficient reactor power allocated to the WEAPONS system before you can activate them.',
       'INFO', 'systems');
     TutorialSystem.enqueueTutorial('tut_weapon_power_2',
-      'INFO: To route power: Left-click (LMB) on a weapon to power it on. Right-click (RMB) to remove power. Note that weapons require different amounts of power.',
+      'To route power: Left-click (LMB) on a weapon to power it on. Right-click (RMB) to remove power. Note that weapons require different amounts of power.',
       'INFO', 'weapons');
 
     // If the player just equipped a new weapon, spotlight it in this combat.
@@ -252,7 +267,7 @@ async function init(): Promise<void> {
       const newWepId = GameStateData.tutorialNewlyEquippedWeaponId;
       GameStateData.tutorialNewlyEquippedWeaponId = null;
       TutorialSystem.enqueueTutorial('tut_equipped_combat',
-        'INFO: Your newly equipped weapon is now available in the weapons panel. Power it up (LMB) to use it in this fight!',
+        'Your newly equipped weapon is now available in the weapons panel. Power it up (LMB) to use it in this fight!',
         'INFO', `weapon_${newWepId}`);
     }
 
@@ -411,6 +426,7 @@ async function init(): Promise<void> {
     }
 
     victorySystem.destroyEnemyShip(world);
+    droneControlSystem.recallPlayerDrones(world); // drones return on every jump
     currentState = 'STAR_MAP';
   }
 
@@ -419,6 +435,15 @@ async function init(): Promise<void> {
    * Called when the player clicks LAUNCH in the Hangar.
    */
   function startNewRun(shipId: string): void {
+    // Clear what a previous run left behind (after Game Over the enemy ship is still there).
+    victorySystem.reset();
+    victorySystem.destroyEnemyShip(world);
+    droneControlSystem.recallPlayerDrones(world);
+    mapSystem.resetForNewRun();
+    GameStateData.currentStore                  = null;
+    GameStateData.tutorialFirstLootWeaponId     = null;
+    GameStateData.tutorialNewlyEquippedWeaponId = null;
+
     // Destroy any existing player ship and owned entities.
     for (const entity of world.query(['Ship', 'Faction'])) {
       const faction = world.getComponent<FactionComponent>(entity, 'Faction');
@@ -463,20 +488,11 @@ async function init(): Promise<void> {
       movementSystem.setPathfinder(pathfinder);
     }
 
-    // Compute player ship spawn position.
-    const { width: cw, height: ch } = renderer.getCanvasSize();
-    const LEFT_UI_W2 = 250; const TOP_UI_H2 = 50; const BOTTOM_UI_H2 = 120;
-    const safeX2 = LEFT_UI_W2;
-    const safeY2 = TOP_UI_H2;
-    const safeW2 = cw - LEFT_UI_W2;
-    const safeH2 = ch - TOP_UI_H2 - BOTTOM_UI_H2;
-    const gridW  = shipTpl?.rooms.reduce((m, r) => Math.max(m, r.x + r.width),  0) ?? 7;
-    const gridH  = shipTpl?.rooms.reduce((m, r) => Math.max(m, r.y + r.height), 0) ?? 3;
-    const spawnX = Math.round(safeX2 + safeW2 * 0.25 - (gridW * TILE_SIZE) / 2);
-    const spawnY = Math.round(safeY2 + safeH2 * 0.5  - (gridH * TILE_SIZE) / 2);
+    // Compute player ship spawn position (ShipLayoutSystem keeps it centred afterwards).
+    const playerOrigin = computeShipOrigin('PLAYER', computeGridSize(shipTpl?.rooms ?? []), currentSafeZone());
 
     // Spawn the player ship.
-    ShipFactory.spawnShip(world, shipId, spawnX, spawnY, 'PLAYER');
+    ShipFactory.spawnShip(world, shipId, playerOrigin.x, playerOrigin.y, 'PLAYER');
     GameStateData.playerShipTemplateId = shipId;
 
     // Apply difficulty-based starting resource bonuses.
@@ -528,7 +544,11 @@ async function init(): Promise<void> {
   const explosionRenderSystem   = new ExplosionRenderSystem(renderer);
   const projectileRenderSystem  = new ProjectileRenderSystem(renderer);
   const victorySystem      = new VictorySystem();
-  const jumpSystem         = new JumpSystem(input, renderer, () => { currentState = 'STAR_MAP'; });
+  const shipLayoutSystem   = new ShipLayoutSystem();
+  const jumpSystem         = new JumpSystem(input, renderer, () => {
+    droneControlSystem.recallPlayerDrones(world); // FTL escape: drones return to the ship
+    currentState = 'STAR_MAP';
+  });
   const upgradeSystem      = new UpgradeSystem();
   const eventSystem        = new EventSystem();
   const mapSystem          = new MapSystem();
@@ -572,6 +592,17 @@ async function init(): Promise<void> {
   let isPaused = false;
 
   function gameLoop(timestamp: number): void {
+    // An open tutorial modal is blocking: it handles its button and swallows every click
+    // before any other system can read the mouse this frame.
+    TutorialSystem.handleInput(renderer, input);
+
+    // Moving the window to a screen with a different pixel density fires no resize event.
+    if ((window.devicePixelRatio || 1) !== renderer.getPixelRatio()) resizeCanvas();
+
+    // Re-centre ships after a window resize (no-op while the canvas size is unchanged).
+    const canvasSize = renderer.getCanvasSize();
+    shipLayoutSystem.update(world, canvasSize.width, canvasSize.height);
+
     // Space toggles tactical pause — only meaningful during combat.
     if (currentState === 'COMBAT' && input.isKeyJustPressed('Space')) {
       isPaused = !isPaused;
@@ -607,7 +638,7 @@ async function init(): Promise<void> {
 
       // ── Tutorial triggers (fire once per run, Rebel Fleet first) ───────────
       TutorialSystem.showTutorial('tut_fleet',
-        'WARNING: The Rebel Fleet is pursuing you. The red zone on the map shows their advance. If they catch you, combat is unavoidable — keep moving!',
+        'The Rebel Fleet is pursuing you. The red zone on the map shows their advance. If they catch you, combat is unavoidable — keep moving!',
         'WARNING', 'fleet');
       TutorialSystem.showTutorial('tut_here_1',
         'You are here.',
@@ -618,7 +649,7 @@ async function init(): Promise<void> {
       // First-loot tutorial: point player to the Ship Menu.
       if (GameStateData.tutorialFirstLootWeaponId !== null) {
         TutorialSystem.showTutorial('tut_loot_ship_menu',
-          'INFO: You picked up a new weapon! Open the Ship Menu (⚙ SHIP button) to equip it.',
+          'You picked up a new weapon! Open the Ship Menu (⚙ SHIP button) to equip it.',
           'INFO', 'ship_menu');
       }
 
@@ -665,13 +696,16 @@ async function init(): Promise<void> {
       renderer.clear('#000000');
 
       // Logic systems.
-      doorSystem.update(world);         // toggle doors (left-click)
-      targetingSystem.update(world);    // weapon selection + targeting (left-click)
+      // Click order matters: every system consumes the clicks it handles, so HUD and
+      // targeting come first and the "click into the ship" systems (doors, selection,
+      // movement) only see clicks nobody else claimed.
+      targetingSystem.update(world);    // weapon boxes + targeting mode (left/right-click)
+      powerSystem.update(world);        // power panel (left/right-click)
+      doorSystem.update(world);         // toggle own doors (left-click)
       selectionSystem.update(world);    // crew selection (left-click)
       movementSystem.update(world);     // crew movement (right-click + A*)
       teleportSystem.update(world);     // crew teleportation 'T' key
       droneControlSystem.update(world); // drone activation ('D') + drone AI
-      powerSystem.update(world);        // power routing (hover + arrow keys)
       zoltanPowerSystem.update(world);  // Zoltan +1 free power to occupied room system
       evasionSystem.update(world);      // reset evasion + ENGINES power baseline (incl. Zoltan)
       manningSystem.update(world);      // manning buffs (charge rate, crew evasion bonus)
@@ -688,33 +722,42 @@ async function init(): Promise<void> {
       repairSystem.update(world);       // system repair + medbay healing (racial repair speed)
 
       // ── Reactive weapon/shield tutorial triggers ─────────────────────────
+      // Weapon names and anchors come from what the player actually has equipped.
       if (projectileSystem.getAndClearLaserCollapsedEnemyShield()) {
+        const laser   = findPlayerWeapon('LASER');
+        const missile = findPlayerWeapon('MISSILE');
         TutorialSystem.enqueueTutorial('tut_shield_hit',
-          'INFO: Lasers do NOT pierce shields — they only deactivate them temporarily. The enemy\'s shields will recharge after a few seconds.',
+          'Lasers do NOT pierce shields — they only deactivate them temporarily. The enemy\'s shields will recharge after a few seconds.',
           'INFO');
-        TutorialSystem.enqueueTutorial('tut_switch_laser_off',
-          'INFO: Deactivate the Burst Laser for now. Right-click (RMB) on the laser weapon box to power it down.',
-          'INFO', 'weapon_burst_laser_2');
-        TutorialSystem.enqueueTutorial('tut_switch_artemis_on',
-          'INFO: The shield is down — activate the Artemis Missile instead. Left-click (LMB) on the Artemis to power it on.',
-          'INFO', 'weapon_artemis_missile');
-        TutorialSystem.enqueueTutorial('tut_missile_target',
-          'INFO: Now click the Artemis Missile again (LMB) to activate its targeting system.',
-          'INFO', 'weapon_artemis_missile');
-        TutorialSystem.enqueueTutorial('tut_missile_aim',
-          'INFO: Select an enemy room to target. Tip: Aim for the SHIELDS room to prevent them from recharging!',
-          'INFO');
+        if (laser !== null && missile !== null) {
+          TutorialSystem.enqueueTutorial('tut_switch_laser_off',
+            `Deactivate the ${laser.name} for now. Right-click (RMB) on its weapon box to power it down.`,
+            'INFO', laser.anchorId);
+          TutorialSystem.enqueueTutorial('tut_switch_artemis_on',
+            `The shield is down — activate the ${missile.name} instead. Left-click (LMB) on it to power it on.`,
+            'INFO', missile.anchorId);
+          TutorialSystem.enqueueTutorial('tut_missile_target',
+            `Now click the ${missile.name} again (LMB) to activate its targeting system.`,
+            'INFO', missile.anchorId);
+          TutorialSystem.enqueueTutorial('tut_missile_aim',
+            'Select an enemy room to target. Tip: Aim for the SHIELDS room to prevent them from recharging!',
+            'INFO');
+        }
       }
       if (projectileSystem.getAndClearPlayerMissileHitEnemy()) {
+        const laser   = findPlayerWeapon('LASER');
+        const missile = findPlayerWeapon('MISSILE');
         TutorialSystem.enqueueTutorial('tut_missile_ammo',
-          'WARNING: Missiles use limited ammo! Check your MSL supply — once it runs out you cannot fire missiles.',
+          'Missiles use limited ammo! Check your MSL supply — once it runs out you cannot fire missiles.',
           'WARNING', 'msl_counter');
-        TutorialSystem.enqueueTutorial('tut_switch_back',
-          'INFO: The enemy shield is down and the path is clear. Consider switching back to your laser to conserve missiles.',
-          'INFO');
-        TutorialSystem.enqueueTutorial('tut_laser_instructions',
-          'INFO: Deactivate the Artemis Missile (RMB), then activate the Burst Laser (LMB) and target an enemy room to resume firing.',
-          'INFO', 'weapon_burst_laser_2');
+        if (laser !== null && missile !== null) {
+          TutorialSystem.enqueueTutorial('tut_switch_back',
+            'The enemy shield is down and the path is clear. Consider switching back to your laser to conserve missiles.',
+            'INFO');
+          TutorialSystem.enqueueTutorial('tut_laser_instructions',
+            `Deactivate the ${missile.name} (RMB), then activate the ${laser.name} (LMB) and target an enemy room to resume firing.`,
+            'INFO', laser.anchorId);
+        }
       }
 
       // ── Hazard tutorial triggers ──────────────────────────────────────────
@@ -722,12 +765,12 @@ async function init(): Promise<void> {
         const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
         const faction   = world.getComponent<FactionComponent>(ownerComp?.shipEntity ?? -1, 'Faction');
         if (faction?.id !== 'PLAYER') continue;
-        const room = world.getComponent(entity, 'Room') as { hasFire: boolean; hasBreach: boolean } | undefined;
+        const room = world.getComponent<RoomComponent>(entity, 'Room');
         if (room?.hasFire)   TutorialSystem.showTutorial('tut_fire',
-          'CRITICAL: Fire detected! It will destroy systems and consume oxygen. Send crew to extinguish it, or open airlocks to vent the oxygen and smother the flames.',
+          'Fire detected! It will destroy systems and consume oxygen. Send crew to extinguish it, or open airlocks to vent the oxygen and smother the flames.',
           'CRITICAL');
         if (room?.hasBreach) TutorialSystem.showTutorial('tut_breach',
-          'CRITICAL: Hull Breach! Your ship is venting oxygen to space. Send a crew member to the breached room to repair it immediately.',
+          'Hull Breach! Your ship is venting oxygen to space. Send a crew member to the breached room to repair it immediately.',
           'CRITICAL');
       }
       for (const entity of world.query(['System', 'Owner'])) {
@@ -736,7 +779,7 @@ async function init(): Promise<void> {
         if (faction?.id !== 'PLAYER') continue;
         const sys = world.getComponent<SystemComponent>(entity, 'System');
         if (sys !== undefined && sys.damageAmount > 0) TutorialSystem.showTutorial('tut_damage',
-          'WARNING: System damaged! It is operating at reduced capacity. Right-click the system\'s room with a selected crew member to begin repairs.',
+          'System damaged! It is operating at reduced capacity. Right-click the system\'s room with a selected crew member to begin repairs.',
           'WARNING', 'systems');
       }
 
@@ -747,7 +790,7 @@ async function init(): Promise<void> {
         const ship = world.getComponent<ShipComponent>(entity, 'Ship');
         if (ship !== undefined && ship.ftlCharge >= 1.0) {
           TutorialSystem.showTutorial('tut_ftl_ready',
-            'INFO: FTL drive fully charged! Click the FTL button (top right) to attempt an emergency escape from this fight.',
+            'FTL drive fully charged! Click the FTL button (top right) to attempt an emergency escape from this fight.',
             'INFO', 'ftl_button');
         }
         break;
@@ -765,7 +808,7 @@ async function init(): Promise<void> {
         } else if (damagedSystemsLastFrame.has(entity)) {
           damagedSystemsLastFrame.delete(entity);
           TutorialSystem.showTutorial('tut_repaired',
-            'INFO: System repaired! Remember — repaired systems do NOT power themselves back on. Use the power panel to reallocate reactor power to restore them.',
+            'System repaired! Remember — repaired systems do NOT power themselves back on. Use the power panel to reallocate reactor power to restore them.',
             'INFO', 'systems');
         }
       }
@@ -807,7 +850,9 @@ async function init(): Promise<void> {
       // ── Game Over screen ──────────────────────────────────────────────────
       const restart = victorySystem.drawGameOver(renderer, input);
       if (restart) {
-        window.location.reload();
+        // Back to ship selection; startNewRun resets world and run state on launch.
+        isPaused     = false;
+        currentState = 'HANGAR';
       }
 
     } else if (currentState === 'EVENT') {
@@ -831,15 +876,15 @@ async function init(): Promise<void> {
       renderer.clear('#00000f');
       mapSystem.drawStarMap(renderer, input, world, {
         onCombat: () => {}, onEvent: () => {}, onStore: () => {}, onExit: () => {},
-      });
+      }, { interactive: false });
       renderer.drawRect(0, 0, uw, uh, 'rgba(0,0,0,0.65)', true);
       TutorialSystem.showTutorial('tut_upgrades',
-        'INFO: Buy system upgrades here using Scrap. NOTE: Upgrading a system does NOT provide the reactor power needed to run it — upgrade your reactor separately to avoid unpowered systems.',
+        'This is your Ship Overview: check your systems and equip or unequip weapons. System upgrades are bought with Scrap at Stores. NOTE: Upgrading a system does NOT provide the reactor power needed to run it — upgrade your reactor as well to avoid unpowered systems.',
         'INFO');
       // First-loot tutorial: point player to the cargo weapon row.
       if (GameStateData.tutorialFirstLootWeaponId !== null) {
         TutorialSystem.showTutorial('tut_loot_cargo_equip',
-          'INFO: This is your newly acquired weapon. Click EQUIP to install it in a weapon slot.',
+          'This is your newly acquired weapon. Click EQUIP to install it in a weapon slot.',
           'INFO', 'cargo_weapon_first');
       }
       upgradeSystem.drawUpgradeScreen(world, renderer, input, () => {
@@ -852,7 +897,7 @@ async function init(): Promise<void> {
       renderer.clear('#00000f');
       mapSystem.drawStarMap(renderer, input, world, {
         onCombat: () => {}, onEvent: () => {}, onStore: () => {}, onExit: () => {},
-      });
+      }, { interactive: false });
       renderer.drawRect(0, 0, sw, sh, 'rgba(0,0,0,0.65)', true);
       upgradeSystem.drawStoreScreen(
         world, renderer, input,

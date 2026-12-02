@@ -74,11 +74,16 @@ export class TargetingSystem {
           if (this.selectedWeaponEntity === entity) {
             this.selectedWeaponEntity = null;
           }
+          this.input.consumeMouse(2);
           return;
         }
       }
-      // Right-click elsewhere: cancel active targeting mode.
-      this.selectedWeaponEntity = null;
+      // Right-click elsewhere: cancel active targeting mode. If targeting was active, the click
+      // was meant as "cancel" and must not also send the selected crew somewhere.
+      if (this.selectedWeaponEntity !== null) {
+        this.selectedWeaponEntity = null;
+        this.input.consumeMouse(2);
+      }
       return;
     }
 
@@ -102,7 +107,7 @@ export class TargetingSystem {
           if (weapon.powerRequired <= pool - usedByOthers) {
             weapon.userPowered = true;
             TutorialSystem.enqueueTutorial('tut_weapon_activate',
-              'INFO: Weapon powered on! Click it again (LMB) to activate its targeting system and select an enemy room to fire at.',
+              'Weapon powered on! Click it again (LMB) to activate its targeting system and select an enemy room to fire at.',
               'INFO', 'weapons');
           }
           // Do not enter targeting mode on the power-on click.
@@ -112,10 +117,11 @@ export class TargetingSystem {
           this.selectedWeaponEntity = this.selectedWeaponEntity === entity ? null : entity;
           if (wasIdle && this.selectedWeaponEntity === entity) {
             TutorialSystem.enqueueTutorial('tut_target_select',
-              'INFO: Targeting active! Click on a room inside the enemy ship to set it as the target.',
+              'Targeting active! Click on a room inside the enemy ship to set it as the target.',
               'INFO');
           }
         }
+        this.input.consumeMouse(0);
         return;
       }
     }
@@ -128,12 +134,14 @@ export class TargetingSystem {
         if (weapon !== undefined) {
           weapon.targetRoomEntity = targetEntity;
           TutorialSystem.showTutorial('tut_sensors',
-            'INFO: Room targeted. Upgrading your Sensors system reveals enemy crew positions so you can target occupied rooms for maximum crew damage.',
+            'Room targeted. Upgrading your Sensors system reveals enemy crew positions so you can target occupied rooms for maximum crew damage.',
             'INFO');
         }
       }
       // Regardless of hit or miss, exit targeting mode after the click.
+      // The click belonged to targeting, so crew selection must not react to it.
       this.selectedWeaponEntity = null;
+      this.input.consumeMouse(0);
     }
   }
 

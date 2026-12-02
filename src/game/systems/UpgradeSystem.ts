@@ -6,6 +6,7 @@ import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 import type { CloakComponent } from '../components/CloakComponent';
 import type { FactionComponent } from '../components/FactionComponent';
+import type { CrewComponent } from '../components/CrewComponent';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { ReactorComponent } from '../components/ReactorComponent';
 import type { ShipComponent } from '../components/ShipComponent';
@@ -208,10 +209,9 @@ export class UpgradeSystem {
       let ry2 = PY + 32;
       let foundCrew = false;
       for (const entity of world.query(['Crew', 'Owner'])) {
-        const ownerComp = world.getComponent(entity, 'Owner') as { shipEntity: number } | undefined;
+        const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
         if (ownerComp?.shipEntity !== shipEntity) continue;
-        const crew = world.getComponent(entity, 'Crew') as
-          { name: string; race: string; health: number; maxHealth: number } | undefined;
+        const crew = world.getComponent<CrewComponent>(entity, 'Crew');
         if (crew === undefined) continue;
         foundCrew = true;
         pill(`${crew.name}  (${crew.race})`, RP_X + PAD, ry2, RP_W - PAD * 2);
@@ -447,7 +447,7 @@ export class UpgradeSystem {
     const tpl = allWeapons.find((w) => w.id === weaponId);
     if (tpl === undefined) return;
     const weaponEntity = world.createEntity();
-    world.addComponent(weaponEntity, {
+    const weapon: WeaponComponent = {
       _type:                'Weapon',
       templateId:           tpl.id,
       charge:               0,
@@ -457,8 +457,10 @@ export class UpgradeSystem {
       isPowered:            false,
       targetRoomEntity:     undefined,
       chargeRateMultiplier: 1.0,
-    } as WeaponComponent);
-    world.addComponent(weaponEntity, { _type: 'Owner', shipEntity } as OwnerComponent);
+    };
+    const owner: OwnerComponent = { _type: 'Owner', shipEntity };
+    world.addComponent(weaponEntity, weapon);
+    world.addComponent(weaponEntity, owner);
   }
 
   /**

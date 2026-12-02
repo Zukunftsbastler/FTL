@@ -1,3 +1,4 @@
+import { BOTTOM_HUD_H } from '../logic/CombatLayout';
 import { allocatePower, deallocatePower } from '../logic/PowerMath';
 import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
@@ -17,9 +18,6 @@ export const SYSPANEL_X = 68;
 
 /** @deprecated Use canvas.height - BOTTOM_HUD_H + 6 for actual Y. */
 export const SYSPANEL_Y0 = 0;
-
-/** Bottom HUD height (reactor + systems + weapons strip). */
-export const BOTTOM_HUD_H = 110;
 
 /** Height of each system row (px). */
 export const SYSPANEL_ROW_H = 22;
@@ -110,8 +108,8 @@ export class PowerSystem {
         mouse.x >= colX && mouse.x < colX + SYSTEM_COL_W &&
         mouse.y >= sysY0 && mouse.y < sysY0 + BOTTOM_HUD_H
       ) {
-        if (leftClick)  allocatePower(reactor, systems[i]);
-        if (rightClick) deallocatePower(reactor, systems[i]);
+        if (leftClick)  { allocatePower(reactor, systems[i]);   this.input.consumeMouse(0); }
+        if (rightClick) { deallocatePower(reactor, systems[i]); this.input.consumeMouse(2); }
         return;
       }
     }

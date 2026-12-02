@@ -43,6 +43,8 @@ export class RepairSystem {
       const pos       = world.getComponent<PositionComponent>(entity, 'Position');
       const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
       if (crew === undefined || pos === undefined || ownerComp === undefined) continue;
+      // Boarders do not repair or extinguish the ship they are attacking.
+      if (world.getComponent(entity, 'Boarder') !== undefined) continue;
 
       const room = this.getRoomAt(pos.x, pos.y, rooms);
       if (room === null) continue;

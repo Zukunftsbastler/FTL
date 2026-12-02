@@ -43,7 +43,10 @@ export interface IRenderer {
     lineWidth?: number,
   ): void;
 
-  /** Returns the current pixel dimensions of the rendering surface. Used for HUD layout. */
+  /**
+   * Returns the logical size of the rendering surface in CSS pixels. Used for HUD layout.
+   * On HiDPI screens the backing store is larger; drawing coordinates stay in CSS pixels.
+   */
   getCanvasSize(): { width: number; height: number };
 
   /** Draws a straight line between two points. */

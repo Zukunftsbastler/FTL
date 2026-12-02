@@ -61,6 +61,19 @@ export class DroneControlSystem {
     this.input = input;
   }
 
+  /**
+   * Recalls every player drone (FTL rule: drones return when the ship jumps; deploying one
+   * in the next fight costs a new drone part). Enemy drones are removed with their ship.
+   */
+  recallPlayerDrones(world: IWorld): void {
+    for (const entity of world.query(['Drone'])) {
+      const drone = world.getComponent<DroneComponent>(entity, 'Drone');
+      if (drone?.ownerFaction === 'PLAYER') world.destroyEntity(entity);
+    }
+    this.deployedCombat   = false;
+    this.deployedInternal = false;
+  }
+
   update(world: IWorld): void {
     const dt = Time.deltaTime;
 

@@ -2,10 +2,13 @@ import { TILE_SIZE } from '../constants';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
 import type { DoorComponent } from '../components/DoorComponent';
+import type { FactionComponent } from '../components/FactionComponent';
+import type { OwnerComponent } from '../components/OwnerComponent';
 import type { PositionComponent } from '../components/PositionComponent';
 
 /**
  * Toggles doors open/closed when the player left-clicks near one.
+ * Only doors of the player's own ship react; enemy doors are not under player control.
  *
  * Each door entity stores its PositionComponent at the pixel boundary of the
  * shared wall it sits on:
@@ -29,12 +32,15 @@ export class DoorSystem {
     if (!this.input.isMouseJustPressed(0)) return;
 
     const mouse   = this.input.getMousePosition();
-    const entities = world.query(['Door', 'Position']);
+    const entities = world.query(['Door', 'Position', 'Owner']);
 
     for (const entity of entities) {
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const door = world.getComponent<DoorComponent>(entity, 'Door');
-      if (pos === undefined || door === undefined) continue;
+      const pos   = world.getComponent<PositionComponent>(entity, 'Position');
+      const door  = world.getComponent<DoorComponent>(entity, 'Door');
+      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
+      if (pos === undefined || door === undefined || owner === undefined) continue;
+      const faction = world.getComponent<FactionComponent>(owner.shipEntity, 'Faction');
+      if (faction?.id !== 'PLAYER') continue;
 
       // Compute the pixel centre of the door marker.
       const cx = door.isVertical
@@ -50,6 +56,7 @@ export class DoorSystem {
 
       if (dx * dx + dy * dy < HIT_RADIUS_SQ) {
         door.isOpen = !door.isOpen;
+        this.input.consumeMouse(0); // the click toggled a door — crew selection must not react
         return; // only toggle the closest door per click
       }
     }

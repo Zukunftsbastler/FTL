@@ -16,6 +16,8 @@ export class Input implements IInput {
 
   private readonly buttonsDown = new Set<number>();
   private readonly buttonsJustPressed = new Set<number>();
+  /** Clicks claimed this frame by a system via consumeMouse(). */
+  private readonly buttonsConsumed = new Set<number>();
 
   private mouseX: number = 0;
   private mouseY: number = 0;
@@ -76,7 +78,11 @@ export class Input implements IInput {
   }
 
   isMouseJustPressed(button: number): boolean {
-    return this.buttonsJustPressed.has(button);
+    return this.buttonsJustPressed.has(button) && !this.buttonsConsumed.has(button);
+  }
+
+  consumeMouse(button: number): void {
+    this.buttonsConsumed.add(button);
   }
 
   setCursor(type: string): void {
@@ -91,5 +97,6 @@ export class Input implements IInput {
   update(): void {
     this.keysJustPressed.clear();
     this.buttonsJustPressed.clear();
+    this.buttonsConsumed.clear();
   }
 }

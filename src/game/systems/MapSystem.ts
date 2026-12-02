@@ -211,8 +211,16 @@ export class MapSystem {
       onExit:   () => void;
       onShip?:  () => void;
     },
+    options: {
+      /**
+       * false = render only. Used when the map is the backdrop of another screen
+       * (Store, Ship Overview): no tooltips, no buttons, no jumps.
+       */
+      interactive?: boolean;
+    } = {},
   ): void {
     const { width, height } = renderer.getCanvasSize();
+    const interactive = options.interactive !== false;
 
     if (!this.generated) {
       this.generate(width, height);
@@ -508,7 +516,7 @@ export class MapSystem {
         px2 += pw + PILL_GAP;
       });
       // Draw tooltip on top of all pills.
-      if (hoveredTip !== null) {
+      if (interactive && hoveredTip !== null) {
         renderer.drawTooltip(mapMouse.x, mapMouse.y, hoveredTip);
       }
 
@@ -522,18 +530,29 @@ export class MapSystem {
         { noLeftChamfer: true, lightBg: true, borderColor: '#ffffff', alpha: 0.95 });
       renderer.drawText('⚙  SHIP', BTN_X + BTN_W / 2, BTN_Y + BTN_H / 2 + 6,
         'bold 12px monospace', '#001830', 'center');
-      if (mapMouse.x >= BTN_X && mapMouse.x <= BTN_X + BTN_W &&
+      if (interactive &&
+          mapMouse.x >= BTN_X && mapMouse.x <= BTN_X + BTN_W &&
           mapMouse.y >= BTN_Y && mapMouse.y <= BTN_Y + BTN_H) {
         renderer.drawTooltip(mapMouse.x, mapMouse.y, 'View your ship\'s systems and weapons.');
       }
 
-      if (input.isMouseJustPressed(0)) {
+      if (interactive && input.isMouseJustPressed(0)) {
         const m = input.getMousePosition();
         if (m.x >= BTN_X && m.x <= BTN_X + BTN_W &&
             m.y >= BTN_Y && m.y <= BTN_Y + BTN_H) {
+          input.consumeMouse(0);
           callbacks.onShip?.();
         }
       }
+    }
+
+    if (!interactive) return;
+
+    // ── Out of fuel: jumps are blocked, the player can only wait for help ────
+    const fuel    = this.getPlayerShip(world)?.fuel ?? 0;
+    const hasFuel = fuel > 0;
+    if (!hasFuel) {
+      this.drawOutOfFuelPanel(renderer, input, callbacks, width);
     }
 
     // ── Input: click jumpable nodes ───────────────────────────────────────────
@@ -543,11 +562,58 @@ export class MapSystem {
         const dx = mouse.x - node.x;
         const dy = mouse.y - node.y;
         if (dx * dx + dy * dy <= NODE_RADIUS * NODE_RADIUS) {
-          this.jump(node.id, world, callbacks);
+          input.consumeMouse(0);
+          if (hasFuel) this.jump(node.id, world, callbacks);
           break;
         }
       }
     }
+  }
+
+  /**
+   * Banner shown when the player has no fuel. A jump costs 1 fuel, so the only way on is
+   * WAIT: the rebel fleet advances one step and either catches the player (rebel combat)
+   * or something else shows up (a random event — traders, distress calls, hostiles).
+   */
+  private drawOutOfFuelPanel(
+    renderer:  IRenderer,
+    input:     IInput,
+    callbacks: { onCombat: (shipId: string) => void; onEvent: (eventId?: string) => void },
+    width:     number,
+  ): void {
+    const ctx = renderer.getContext();
+    const PW = 500, PH = 118;
+    const PX = Math.round(width / 2 - PW / 2);
+    const PY = 16;
+    UIRenderer.drawSciFiPanel(ctx, PX, PY, PW, PH, { borderColor: '#ff4444', alpha: 0.95 });
+    renderer.drawText('OUT OF FUEL', width / 2, PY + 28, 'bold 16px monospace', '#ff5555', 'center');
+    renderer.drawText('Jumps cost 1 fuel. Wait for a passing ship — the rebels close in.',
+      width / 2, PY + 50, '11px monospace', '#ccd6e0', 'center');
+
+    const BW = 160, BH = 36;
+    const BX = Math.round(width / 2 - BW / 2);
+    const BY = PY + PH - BH - 14;
+    const m  = input.getMousePosition();
+    const hovered = m.x >= BX && m.x <= BX + BW && m.y >= BY && m.y <= BY + BH;
+    UIRenderer.drawBeveledButton(ctx, BX, BY, BW, BH, 'WAIT', hovered);
+
+    if (hovered && input.isMouseJustPressed(0)) {
+      input.consumeMouse(0);
+      this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier();
+      const here = this.nodes[this.currentNodeId];
+      if (here !== undefined && here.x <= this.rebelFleetX) {
+        callbacks.onCombat('rebel_a');
+      } else {
+        callbacks.onEvent(undefined);
+      }
+    }
+  }
+
+  /** Difficulty factor for one rebel-fleet advance step. */
+  private fleetAdvanceMultiplier(): number {
+    return GameStateData.difficulty === 'EASY' ? 0.85
+         : GameStateData.difficulty === 'HARD' ? 1.1
+         : 1.0;
   }
 
   /** Reveals all nodes (mercenary "reveal map" reward). */
@@ -581,6 +647,17 @@ export class MapSystem {
   /** Returns the ID of the active sector template (e.g. 'civilian_sector'). */
   getCurrentSectorId(): string {
     return this.sectorTemplate?.id ?? 'civilian_sector';
+  }
+
+  /**
+   * Forgets the current map so the next draw generates a fresh one with a random sector
+   * template (call when a new run starts).
+   */
+  resetForNewRun(): void {
+    this.generated      = false;
+    this.nodes          = [];
+    this.edges          = [];
+    this.forcedTemplate = null;
   }
 
   /** Resets the map and regenerates it (call when entering a new sector). */
@@ -837,10 +914,7 @@ export class MapSystem {
     const wasVisited = node.visibility === 'VISITED';
 
     this.deductFuel(world);
-    const fleetMult   = GameStateData.difficulty === 'EASY' ? 0.85
-                      : GameStateData.difficulty === 'HARD' ? 1.1
-                      : 1.0;
-    this.rebelFleetX += REBEL_ADVANCE * fleetMult;
+    this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier();
 
     // Track jumps for the Narrative Director.
     GameStateData.jumpsInCurrentSector += 1;

@@ -1,5 +1,6 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
+import { BOTTOM_HUD_H, LEFT_PANEL_W, TOP_BAR_H } from '../logic/CombatLayout';
 import { GameStateData } from '../../engine/GameState';
 import { HULL_PAD } from '../world/ShipGenerator';
 import { getShieldTexture } from '../vfx/ShieldGenerator';
@@ -23,7 +24,6 @@ import {
   SYSPANEL_PIP_W,
   SYSPANEL_PIP_H,
   SYSPANEL_PIP_GAP,
-  BOTTOM_HUD_H,
   SYSTEM_COL_W,
 } from './PowerSystem';
 import { ProjectileSystem } from './ProjectileSystem';
@@ -131,15 +131,11 @@ const CLOAK_OVERLAY  = 'rgba(80,180,255,0.28)';
 const BEAM_LW        = 3;
 
 // ── UI panel layout constants ─────────────────────────────────────────────────
-/** Height of the top resource bar spanning the full canvas width. */
-const TOP_BAR_H       = 50;
 /** Width of the enemy status panel anchored to the right of the top bar.
  *  Exported so JumpSystem can position the FTL button adjacent to it. */
 export const ENEMY_PANEL_W = 300;
 /** Border colour shared by all anchored UI panels (passed to UIRenderer). */
 const UI_PANEL_BORDER = '#334455';
-/** Width of the left pillar panel (crew roster + system power). */
-const LEFT_PANEL_W    = 250;
 /** Baseline Y for the "CREW" section header inside the left pillar. */
 const ROSTER_HEADER_Y = TOP_BAR_H + 10;
 /** Baseline Y for the first crew name row inside the left pillar. */

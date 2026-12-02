@@ -4,10 +4,17 @@ import { generateCombatReward } from '../logic/RewardGenerator';
 import type { Reward } from '../logic/RewardGenerator';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
+import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
+import { TILE_SIZE } from '../constants';
+import type { BoarderComponent } from '../components/BoarderComponent';
+import type { CrewComponent } from '../components/CrewComponent';
 import type { FactionComponent } from '../components/FactionComponent';
 import type { OwnerComponent } from '../components/OwnerComponent';
+import type { PathfindingComponent } from '../components/PathfindingComponent';
+import type { PositionComponent } from '../components/PositionComponent';
 import type { ShipComponent } from '../components/ShipComponent';
+import type { SystemComponent } from '../components/SystemComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 
 // ── Modal layout constants ─────────────────────────────────────────────────────
@@ -46,6 +53,12 @@ export class VictorySystem {
   private triggered      = false;
   private pendingReward: Reward | null = null;
   private victoryIsCrewKill = false;
+  /**
+   * True once the enemy has been seen with at least one living crew member in this fight.
+   * Dead crew entities are destroyed, so "no enemy crew left" only means a crew kill if
+   * there was crew to begin with (automated ships start empty).
+   */
+  private enemyHadCrew = false;
 
   /** Returns the reward generated when the VICTORY condition was met. */
   getReward(): Reward | null { return this.pendingReward; }
@@ -55,6 +68,7 @@ export class VictorySystem {
     this.triggered          = false;
     this.pendingReward      = null;
     this.victoryIsCrewKill  = false;
+    this.enemyHadCrew       = false;
   }
 
   // ── Combat-phase detection ────────────────────────────────────────────────
@@ -181,7 +195,7 @@ export class VictorySystem {
 
   /**
    * Draws the Game Over screen.
-   * Returns true when the "Restart" button is clicked (caller should call window.location.reload()).
+   * Returns true when the "Restart" button is clicked (caller returns to the hangar).
    */
   drawGameOver(renderer: IRenderer, input: IInput): boolean {
     const { width, height } = renderer.getCanvasSize();
@@ -228,13 +242,62 @@ export class VictorySystem {
       const faction = world.getComponent<FactionComponent>(entity, 'Faction');
       if (faction?.id === 'ENEMY') { enemyShipEntity = entity; break; }
     }
+
+    // Shots and explosions still in flight belong to the fight that just ended.
+    for (const entity of world.query(['Projectile'])) world.destroyEntity(entity);
+    for (const entity of world.query(['Explosion']))  world.destroyEntity(entity);
+
     if (enemyShipEntity === undefined) return;
+
+    // After a crew kill the boarding party comes home. When the ship is destroyed by hull
+    // damage (or left behind by an FTL escape) boarders are lost with it — as in FTL.
+    if (this.victoryIsCrewKill) this.returnBoardersHome(world, enemyShipEntity);
 
     for (const entity of world.query(['Owner'])) {
       const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
       if (owner?.shipEntity === enemyShipEntity) world.destroyEntity(entity);
     }
     world.destroyEntity(enemyShipEntity);
+  }
+
+  /** Moves every boarder standing on `fromShip` back onto a room tile of its home ship. */
+  private returnBoardersHome(world: IWorld, fromShip: Entity): void {
+    for (const entity of world.query(['Crew', 'Owner', 'Boarder', 'Position'])) {
+      const owner   = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const boarder = world.getComponent<BoarderComponent>(entity, 'Boarder');
+      const pos     = world.getComponent<PositionComponent>(entity, 'Position');
+      if (owner === undefined || boarder === undefined || pos === undefined) continue;
+      if (owner.shipEntity !== fromShip) continue;
+
+      const tile = this.findReturnTile(world, boarder.homeShip);
+      if (tile === null) continue; // home ship gone — boarder is lost with the enemy ship
+
+      owner.shipEntity = boarder.homeShip;
+      pos.x = tile.x;
+      pos.y = tile.y;
+      const path = world.getComponent<PathfindingComponent>(entity, 'Pathfinding');
+      if (path !== undefined) path.path = [];
+      world.removeComponent(entity, 'Boarder');
+    }
+  }
+
+  /**
+   * Pixel centre of the first tile of the home ship's TELEPORTER room, or of any room
+   * if the ship has no teleporter. Null if the ship has no rooms.
+   */
+  private findReturnTile(world: IWorld, shipEntity: Entity): { x: number; y: number } | null {
+    let fallback: { x: number; y: number } | null = null;
+    for (const roomEntity of world.query(['Room', 'Position', 'Owner'])) {
+      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
+      if (owner?.shipEntity !== shipEntity) continue;
+      const pos = world.getComponent<PositionComponent>(roomEntity, 'Position');
+      if (pos === undefined) continue;
+      const tile = { x: pos.x + TILE_SIZE / 2, y: pos.y + TILE_SIZE / 2 };
+      const sys  = world.getComponent<SystemComponent>(roomEntity, 'System');
+      if (sys?.type === 'TELEPORTER') return tile;
+      fallback ??= tile;
+    }
+    return fallback;
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -259,24 +322,26 @@ export class VictorySystem {
       break;
     }
 
-    // Condition 2: all player crew are dead (health ≤ 0).
-    // Import CrewComponent inline since we only need it here.
-    const crewEntities = world.query(['Crew', 'Owner']);
-    let playerCrewCount = 0;
-    let deadCrewCount   = 0;
-    for (const entity of crewEntities) {
-      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (owner === undefined) continue;
-      const shipFaction = this.getShipFaction(world, owner.shipEntity);
-      if (shipFaction !== 'PLAYER') continue;
-      playerCrewCount++;
-      // Access crew health via the raw component map — use any-typed cast to avoid circular import.
-      const crew = world.getComponent(entity, 'Crew') as { health: number } | undefined;
-      if (crew !== undefined && crew.health <= 0) deadCrewCount++;
-    }
-    if (playerCrewCount > 0 && deadCrewCount >= playerCrewCount) return true;
+    // Condition 2: no living player crew left — aboard or boarding.
+    // Dead crew entities are destroyed by CrewSystem / ProjectileSystem, so count the living.
+    return this.countLivingCrew(world, 'PLAYER') === 0;
+  }
 
-    return false;
+  /**
+   * Living crew members fighting for `faction`. Allegiance is the home ship for boarders
+   * (BoarderComponent) and otherwise the ship the crew member stands on (OwnerComponent).
+   */
+  private countLivingCrew(world: IWorld, faction: 'PLAYER' | 'ENEMY'): number {
+    let count = 0;
+    for (const entity of world.query(['Crew', 'Owner'])) {
+      const crew    = world.getComponent<CrewComponent>(entity, 'Crew');
+      const owner   = world.getComponent<OwnerComponent>(entity, 'Owner');
+      if (crew === undefined || owner === undefined || crew.health <= 0) continue;
+      const boarder = world.getComponent<BoarderComponent>(entity, 'Boarder');
+      const side    = boarder?.homeShip ?? owner.shipEntity;
+      if (this.getShipFaction(world, side) === faction) count++;
+    }
+    return count;
   }
 
   private getShipFaction(world: IWorld, shipEntity: number): string | undefined {
@@ -291,17 +356,8 @@ export class VictorySystem {
   }
 
   private isEnemyCrewDead(world: IWorld): boolean {
-    let totalEnemyCrew = 0;
-    let deadEnemyCrew  = 0;
-    for (const entity of world.query(['Crew', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp === undefined) continue;
-      const faction = this.getShipFaction(world, ownerComp.shipEntity);
-      if (faction !== 'ENEMY') continue;
-      totalEnemyCrew++;
-      const crew = world.getComponent(entity, 'Crew') as { health: number } | undefined;
-      if (crew !== undefined && crew.health <= 0) deadEnemyCrew++;
-    }
-    return totalEnemyCrew > 0 && deadEnemyCrew >= totalEnemyCrew;
+    const living = this.countLivingCrew(world, 'ENEMY');
+    if (living > 0) this.enemyHadCrew = true;
+    return this.enemyHadCrew && living === 0;
   }
 }

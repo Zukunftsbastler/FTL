@@ -1,6 +1,7 @@
 import { TILE_SIZE } from '../constants';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
+import type { BoarderComponent } from '../components/BoarderComponent';
 import type { FactionComponent } from '../components/FactionComponent';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { PathfindingComponent } from '../components/PathfindingComponent';
@@ -44,9 +45,9 @@ export class TeleportSystem {
     const teleporterBounds = this.getTeleporterBounds(world, playerShipEntity);
     if (teleporterBounds === null) return;
 
-    // Gather all enemy room centers as potential landing spots.
-    const enemyRoomCenters = this.getEnemyRoomCenters(world, enemyShipEntity);
-    if (enemyRoomCenters.length === 0) return;
+    // One random tile per enemy room as potential landing spots.
+    const landingTiles = this.getEnemyLandingTiles(world, enemyShipEntity);
+    if (landingTiles.length === 0) return;
 
     const { left, top, right, bottom } = teleporterBounds;
 
@@ -64,17 +65,18 @@ export class TeleportSystem {
       // Crew must be inside the TELEPORTER room.
       if (pos.x < left || pos.x >= right || pos.y < top || pos.y >= bottom) continue;
 
-      // Pick a random enemy room center.
-      const dest = enemyRoomCenters[Math.floor(Math.random() * enemyRoomCenters.length)];
+      // Pick a random landing tile.
+      const dest = landingTiles[Math.floor(Math.random() * landingTiles.length)];
 
       // Move crew to enemy room.
       pos.x = dest.x;
       pos.y = dest.y;
 
-      // Re-parent to enemy ship.
-      // OwnerComponent.shipEntity is re-assigned via type cast since teleporting
-      // is the one legitimate case for cross-ship crew movement.
-      (owner as { shipEntity: number }).shipEntity = enemyShipEntity;
+      // Owner = the ship the crew member stands on (room-based systems rely on it).
+      // Allegiance is kept in BoarderComponent so win/lose checks still count them as ours.
+      owner.shipEntity = enemyShipEntity;
+      const boarder: BoarderComponent = { _type: 'Boarder', homeShip: playerShipEntity };
+      world.addComponent(crewEntity, boarder);
 
       // Clear pathfinding — the old ship's layout is no longer valid.
       const pathComp = world.getComponent<PathfindingComponent>(crewEntity, 'Pathfinding');
@@ -123,7 +125,7 @@ export class TeleportSystem {
     return null;
   }
 
-  private getEnemyRoomCenters(
+  private getEnemyLandingTiles(
     world: IWorld,
     enemyShipEntity: number,
   ): Array<{ x: number; y: number }> {
@@ -134,9 +136,13 @@ export class TeleportSystem {
       const pos  = world.getComponent<PositionComponent>(roomEntity, 'Position');
       const room = world.getComponent<RoomComponent>(roomEntity, 'Room');
       if (pos === undefined || room === undefined) continue;
+      // Land on the centre of a random tile. The room centre of a 2×2 room is a tile
+      // corner, which leaves the crew member between four tiles.
+      const tx = Math.floor(Math.random() * room.width);
+      const ty = Math.floor(Math.random() * room.height);
       result.push({
-        x: pos.x + (room.width  * TILE_SIZE) / 2,
-        y: pos.y + (room.height * TILE_SIZE) / 2,
+        x: pos.x + (tx + 0.5) * TILE_SIZE,
+        y: pos.y + (ty + 0.5) * TILE_SIZE,
       });
     }
     return result;

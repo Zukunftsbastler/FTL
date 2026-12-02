@@ -200,6 +200,8 @@ export class EnemyAISystem {
     for (const crewEntity of crewEntities) {
       const ownerComp = world.getComponent<OwnerComponent>(crewEntity, 'Owner');
       if (ownerComp?.shipEntity !== enemyShipEntity) continue;
+      // Player boarders stand on this ship but do not take orders from its AI.
+      if (world.getComponent(crewEntity, 'Boarder') !== undefined) continue;
 
       const crew        = world.getComponent<CrewComponent>(crewEntity, 'Crew');
       const pathfinding = world.getComponent<PathfindingComponent>(crewEntity, 'Pathfinding');
@@ -336,6 +338,7 @@ export class EnemyAISystem {
     for (const crewEntity of world.query(['Crew', 'Position', 'Owner'])) {
       const ownerComp = world.getComponent<OwnerComponent>(crewEntity, 'Owner');
       if (ownerComp?.shipEntity !== shipEntity) continue;
+      if (world.getComponent(crewEntity, 'Boarder') !== undefined) continue; // boarders do not man
 
       const crewPos = world.getComponent<PositionComponent>(crewEntity, 'Position');
       if (crewPos === undefined) continue;

@@ -12,8 +12,18 @@ export interface IInput {
   /** Returns true every frame the given mouse button is held. 0 = left, 2 = right. */
   isMouseDown(button: number): boolean;
 
-  /** Returns true ONLY on the single frame the mouse button was first pressed. */
+  /**
+   * Returns true ONLY on the single frame the mouse button was first pressed,
+   * and only until some system has claimed the click via `consumeMouse`.
+   */
   isMouseJustPressed(button: number): boolean;
+
+  /**
+   * Claims this frame's click of the given button. Afterwards `isMouseJustPressed(button)`
+   * returns false for every later reader in the same frame. A system that handles a click
+   * (a HUD button, a modal) calls this so systems further down the frame do not react too.
+   */
+  consumeMouse(button: number): void;
 
   /** Sets the CSS cursor on the game canvas. Call every frame from systems; reset to 'default' at frame start. */
   setCursor(type: string): void;

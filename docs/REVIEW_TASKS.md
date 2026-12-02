@@ -1,0 +1,201 @@
+# Project Review — Task List (2026-12-02)
+
+A broad review of the codebase (15k lines, ~110 files) plus a play-through in the browser
+(Hangar → Event → Star Map → Combat → Ship Overview). This file is the work queue that came
+out of it. Each task is written so that one agent can take it on its own.
+
+**How to use this list**
+
+- Work packages are grouped into phases. **Phase 1** tasks are independent of each other.
+  **Phase 2** reshapes the files that almost every feature touches today (`main.ts`,
+  `RenderSystem.ts`), so run its tasks one after another, not in parallel.
+  **Phase 3** (UI) assumes Phase 2 is done.
+- Every task lists the files it touches. Two tasks that share a file must not run at the same time.
+- "Done when" is the acceptance check. Run `npx tsc --noEmit` and `npm test` for every task.
+- Mark a task done by changing `[ ]` to `[x]` and adding the commit hash.
+
+---
+
+## Phase 1 — Bug fixes (independent, low risk)
+
+### [x] P1-1 Clamp delta time once, centrally
+- **Problem:** Only 4 of 15 time-driven systems clamp `Time.deltaTime`. When the browser tab
+  was in the background, the next frame carries e.g. 60 s: the FTL drive fills instantly, crew
+  can suffocate in one frame, shields jump to full.
+- **Files:** `src/engine/Time.ts`, test in `tests/engine/`.
+- **Fix:** Clamp inside `Time.tick()` (`MAX_DELTA = 0.1` s). The local clamps in the systems become redundant; they can stay.
+- **Done when:** A unit test shows `tick(now, now - 60000)` yields `deltaTime === 0.1`.
+
+### [x] P1-2 Input consumption: one click, one receiver
+- **Problem:** Door, Targeting, Selection, Power and Movement systems all read the same click
+  in the same frame. The tutorial modal is drawn at the end of the frame, so clicking
+  "UNDERSTOOD" (or a weapon box, or the power panel) also deselects the crew.
+- **Files:** `src/engine/IInput.ts`, `src/engine/Input.ts`, `src/game/systems/TutorialSystem.ts`,
+  `TargetingSystem.ts`, `PowerSystem.ts`, `DoorSystem.ts`, `src/main.ts` (system order).
+- **Fix:** `IInput.consumeMouse(button)`: after it, `isMouseJustPressed(button)` returns false for
+  the rest of the frame. HUD systems run before world-click systems and consume the clicks they
+  handle. An open tutorial modal handles its button first and swallows every click.
+- **Done when:** With crew selected, clicking a weapon box, the power panel, or "UNDERSTOOD" keeps the crew selected.
+
+### [x] P1-3 Star map drawn as a backdrop must not react to clicks
+- **Problem:** STORE and UPGRADE (ship overview) call `mapSystem.drawStarMap` as a background
+  with no-op callbacks, but `drawStarMap` still handles node clicks. *Reproduced:* one click into an
+  empty area of the Ship Overview jumped the ship (fuel 26 → 25) and skipped the encounter.
+- **Files:** `src/game/systems/MapSystem.ts`, `src/main.ts`.
+- **Fix:** An `interactive: false` option. With it, the map renders only (no tooltips, no clicks).
+- **Done when:** Clicking anywhere in the Store/Ship Overview never changes fuel or the current node.
+
+### [x] P1-4 Jumping requires fuel
+- **Problem:** `deductFuel` does `Math.max(0, fuel - 1)`. Nothing checks for fuel before the jump, so jumps at 0 fuel are free.
+- **Files:** `src/game/systems/MapSystem.ts`.
+- **Fix:** At 0 fuel, nodes are not jumpable. Show an "OUT OF FUEL" banner with a WAIT button.
+  WAIT advances the rebel fleet and triggers a random event, or rebel combat if the fleet has
+  reached the current beacon. This is close to FTL's "wait for help".
+- **Done when:** At 0 fuel a node click does nothing and WAIT is the only way on.
+
+### [x] P1-5 Crew-wipe win/lose conditions never fire
+- **Problem:** Dead crew is removed with `destroyEntity` (`CrewSystem`, `ProjectileSystem`), but
+  `VictorySystem` counts *existing* crew with `health <= 0`. After the removal the count is 0, so
+  neither "enemy crew killed → victory" nor "all own crew dead → game over" can ever trigger.
+- **Files:** `src/game/systems/VictorySystem.ts`, test in `tests/game/`.
+- **Fix:** Count living crew. Enemy crew-kill victory only if the enemy had crew at some point
+  during this fight (automated ships start with none).
+- **Done when:** Unit tests cover: enemy crew all removed → VICTORY (crew kill); player crew all removed → GAME_OVER; crewless enemy → no victory.
+
+### [x] P1-6 Teleported crew counts as enemy crew
+- **Problem:** `TeleportSystem` re-parents `Owner` to the enemy ship. Boarders then count as
+  enemy crew (blocking the crew-kill victory they are fighting for) and no longer count as player
+  crew. After a crew-kill victory they are deleted with the enemy ship. In FTL they come back in
+  that case; they are only lost when the ship explodes or you jump away.
+- **Files:** new `src/game/components/BoarderComponent.ts`, `TeleportSystem.ts`, `VictorySystem.ts`.
+- **Fix:** `Owner` keeps meaning "the ship I am standing on". A new `Boarder { homeShip }`
+  component marks allegiance. Victory checks use allegiance. On a crew-kill victory, boarders
+  return to their home ship.
+- **Done when:** Unit test: player boarder on enemy ship does not prevent crew-kill victory and is back on the player ship after `destroyEnemyShip`.
+- **Known limitation (unchanged):** Boarders cannot be controlled on the enemy ship (no pathfinder for it).
+
+### [x] P1-7 Projectiles outlive the fight
+- **Problem:** Projectiles have no `Owner`, so `destroyEnemyShip` does not remove them. Enemy
+  shots still in flight at victory hit the player at the start of the next fight.
+- **Files:** `src/game/systems/VictorySystem.ts`.
+- **Fix:** `destroyEnemyShip` also removes all `Projectile` and `Explosion` entities.
+- **Done when:** Unit test: projectiles are gone after `destroyEnemyShip`.
+
+### [x] P1-8 Sharp rendering on HiDPI/Retina screens
+- **Problem:** The canvas ignores `devicePixelRatio`; on a Retina Mac every line and glyph is upscaled and blurry.
+- **Files:** `src/engine/Renderer.ts`, `src/main.ts`.
+- **Fix:** Back-buffer = CSS size × DPR, `ctx.setTransform(dpr…)`, re-applied on resize.
+  `getCanvasSize()` keeps returning CSS pixels, so no system changes.
+- **Done when:** Text is crisp at DPR 2; layout is unchanged.
+
+### Found and fixed along the way
+- `DoorSystem` toggled enemy doors too → only doors of the player's ship react.
+- `EnemyAISystem` gave orders to player boarders and counted them as manning enemy rooms → boarders skipped.
+- `RepairSystem` let player boarders repair the enemy ship → boarders skipped.
+- `TeleportSystem` dropped every boarder on the same room centre → random tile per room.
+- Out of fuel: map shows an "OUT OF FUEL" panel with a WAIT button (fleet advances, then rebel fight or random event) instead of a dead end.
+
+### [x] P1-9 Layout breaks on window resize
+- **Problem:** The enemy spawn position is computed once at startup and assumes a 3×2 ship
+  (`main.ts`). The HUD layout constants (250/50/120 px) exist three times (`main.ts` twice,
+  `RenderSystem.ts`). Ship entities store absolute pixel positions, so a resize leaves them in place.
+- **Files:** `src/main.ts`, `src/game/systems/RenderSystem.ts`, `ShipFactory.ts`.
+- **Fix:** One layout module exports the HUD sizes. Compute spawn positions from the real ship
+  bounds. On resize, shift all entities of a ship by the delta of its anchor.
+- **Done when:** Resizing the window during combat keeps both ships centred in their halves.
+- **Done:** `src/game/logic/CombatLayout.ts` (HUD sizes, safe zone, ship origin) is used by
+  `main.ts`, `RenderSystem` and `PowerSystem`. `ShipLayoutSystem` runs every frame and moves
+  rooms, doors, crew and incoming projectile aim points by the anchor delta (tests in
+  `tests/game/ShipLayoutSystem.test.ts`). Side effect: ships sit 5 px lower, because `main.ts`
+  used 120 px for the bottom HUD while the HUD is 110 px.
+
+### [x] P1-10 Small correctness items
+- Combat tutorial names Kestrel weapons literally (`weapon_burst_laser_2`, `weapon_artemis_missile` in `main.ts`) → derive from the equipped weapons.
+- Ship Overview tutorial says "Buy upgrades here", the screen header says "upgrades available in stores" (`main.ts` `tut_upgrades`).
+- Tutorial texts repeat their type ("WARNING: WARNING: …") — the badge already shows it.
+- Two `as`-casts left against the ARCHITECTURE rule: `main.ts` (Room), `UpgradeSystem.ts` (Owner). (`VictorySystem.ts` and `TeleportSystem.ts` fixed with P1-5/P1-6.)
+- Game Over restarts with `window.location.reload()` → return to HANGAR and reset state instead.
+- Player drones are never recalled after a fight; decide on FTL behaviour (recall on jump) and implement.
+- **Done:** weapon names/anchors come from the equipped weapons (steps that need a laser and a
+  missile are skipped otherwise); prefixes removed; Ship Overview text says upgrades are bought at
+  Stores; casts replaced by typed `getComponent<T>` / typed literals (also two more in
+  `UpgradeSystem`); Restart returns to the HANGAR and `startNewRun` clears the old enemy ship,
+  drones, map and run-scoped tutorial state; `DroneControlSystem.recallPlayerDrones` runs on every
+  jump (victory, FTL escape, next fight) and re-enables deployment (FTL: each deployment costs a part).
+
+---
+
+## Phase 2 — Structure: make the ECS agent-friendly (run sequentially)
+
+ECS lets many agents work in parallel only if a typical task touches one system file and its test.
+Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.ts` (1,608 lines).
+
+### [ ] P2-1 Scenes instead of the god loop
+- Move each game state into `src/game/scenes/<State>Scene.ts` with its ordered system list and its
+  enter/exit logic (`enterCombat`, `startNewRun`, reward application). `main.ts` only runs the loop
+  and switches scenes.
+- Move reward application (`applyRewardEffects`, `applyRewardAndJump`) into `src/game/logic/RewardApplier.ts`.
+- Move the reactive tutorial triggers (≈80 lines in `main.ts`) into `TutorialTriggerSystem.ts`.
+
+### [ ] P2-2 Split `RenderSystem`
+- Split by layer into separate systems: Background, Hull, Rooms, Doors, Crew, Shields, CombatFx,
+  and HUD parts (TopBar, CrewRoster, PowerPanel, WeaponBar, Tooltips).
+- Move the hull silhouette (duplicated today in `RenderSystem.drawHulls` and `ShipGenerator`) into one shared function.
+
+### [ ] P2-3 Separate logic from presentation
+- Ten "systems" (Map, Upgrade, Event, Victory, Hangar, SectorMap, Jump, Tutorial, Power, Targeting)
+  draw, read input and mutate the world in one method. UI should emit intents, and logic systems
+  should execute them. Example: the map writes a `JumpRequest`, `JumpSystem` executes it.
+- Pure logic becomes unit-testable without a canvas.
+
+### [ ] P2-4 World helpers instead of copy-paste
+- `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.
+- A children-by-owner index in `World` replaces nested `query` loops (159 `world.query` calls, many inside other query loops).
+- Typed component keys (`world.get(e, Room)` instead of `getComponent<RoomComponent>(e, 'Room')`) remove string typos and casts.
+
+### [ ] P2-5 Events and state inside the ECS
+- A simple event queue in `World` replaces the setter injection between systems
+  (`setCombatSystem`, `setParticleSystem` …) and the `getAndClear…` flags.
+- `GameStateData`, the static `TutorialSystem` and the private sets in `ProjectileSystem`
+  (`evaluatedProjectiles`, `missMap`) become resources/components, so a new run is a clean reset and systems are testable.
+
+### [ ] P2-6 System tests
+- A small World fixture (spawn ship from template without DOM) plus tests per system. This is what lets agents verify their own changes.
+
+---
+
+## Phase 3 — Graphics & UI (after Phase 2)
+
+### [ ] P3-1 Theme tokens
+- One `src/engine/ui/Theme.ts`: colour palette, 4–5 font sizes, spacing scale, panel styles.
+  Today: ~290 hard-coded colours/fonts, 20+ font sizes.
+- Decide on one panel language. Today there are three: light translucent (Hangar, Ship Overview, map pills),
+  dark glass (Event, Tutorial), plus pixel-art planets.
+- Monospace everywhere hurts readability; a self-hosted UI font works with the CSP (`font-src 'self'`).
+
+### [ ] P3-2 Combat HUD
+- Left pillar is ~80 % empty; crew roster HP bars overlap the names.
+- Power panel: rotated 8–9 px labels are unreadable.
+- Room labels are clipped ("PILOTIN", "LOAKING"); power shown as ASCII `[||]`.
+- Ships sit close together; the large bright planet competes with the enemy ship.
+- Top bar: enemy name, cloak, FTL button and enemy hull float unaligned.
+- The legal link overlaps the power panel.
+- Narrow windows (~1100 px): ships are wider than their half of the safe zone and overlap the left
+  pillar and each other. `ShipLayoutSystem` centres but does not scale; add a fit-to-zone scale.
+
+### [ ] P3-3 Star map
+- The bright galaxy outshines the beacons; dim/blur the background behind the graph.
+- The "STAR MAP" title is drawn and then painted over by the map.
+- Almost every visible beacon is `[DISTRESS]` — check the generator's distribution.
+
+### [ ] P3-4 Hangar, Events, Tutorial
+- Hangar: ship preview overflows its frame into title and stats; right half of the screen is empty.
+- Tutorial modal: fixed 300 px height, about twice the text; often covers what it explains → size to content, place away from the anchor.
+
+---
+
+## Housekeeping
+
+- [ ] README describes Sprint 6; `docs/api/ENGINE_API.md` lacks half of the renderer API; ARCHITECTURE.md names folders that do not exist (`src/ui`, `src/game/states`).
+- [ ] Empty/stray folders: `src/ui/`, `docs/sprints/docs/sprints/`.
+- [ ] Sprint numbering has gaps (31, 52, 55, 59, 66, 70, 71); add a one-line index so agents find the current state quickly.

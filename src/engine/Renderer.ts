@@ -4,15 +4,44 @@ import type { IRenderer } from './IRenderer';
 /** Canvas 2D implementation of IRenderer. Constructed once in main.ts and passed to UI/render systems. */
 export class Renderer implements IRenderer {
   private readonly ctx: CanvasRenderingContext2D;
+  /** Logical (CSS-pixel) size of the canvas. All game coordinates use this space. */
+  private cssWidth: number;
+  private cssHeight: number;
+  /** Backing-store pixels per CSS pixel (2 on Retina screens). */
+  private pixelRatio = 1;
 
   constructor(ctx: CanvasRenderingContext2D) {
-    this.ctx = ctx;
+    this.ctx       = ctx;
+    this.cssWidth  = ctx.canvas.width;
+    this.cssHeight = ctx.canvas.height;
+  }
+
+  /**
+   * Sizes the canvas for the display. The backing store gets `cssW × dpr` pixels so lines and
+   * text stay sharp on HiDPI screens, and a context transform maps CSS pixels onto it — game
+   * code keeps working in CSS pixels. Call on startup and on every window resize.
+   * (Resizing a canvas resets its context state, so the transform is re-applied here.)
+   */
+  resize(cssW: number, cssH: number, dpr: number): void {
+    const canvas = this.ctx.canvas;
+    this.cssWidth   = cssW;
+    this.cssHeight  = cssH;
+    this.pixelRatio = dpr;
+    canvas.width        = Math.round(cssW * dpr);
+    canvas.height       = Math.round(cssH * dpr);
+    canvas.style.width  = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /** Backing-store pixels per CSS pixel currently in use. */
+  getPixelRatio(): number {
+    return this.pixelRatio;
   }
 
   clear(hexColor: string): void {
-    const { canvas } = this.ctx;
     this.ctx.fillStyle = hexColor;
-    this.ctx.fillRect(0, 0, canvas.width, canvas.height);
+    this.ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
   }
 
   drawRect(
@@ -95,7 +124,7 @@ export class Renderer implements IRenderer {
   }
 
   getCanvasSize(): { width: number; height: number } {
-    return { width: this.ctx.canvas.width, height: this.ctx.canvas.height };
+    return { width: this.cssWidth, height: this.cssHeight };
   }
 
   drawLine(
@@ -223,7 +252,7 @@ export class Renderer implements IRenderer {
 
     // Horizontal: right of cursor; flip left if overflow.
     let bx = x + 14;
-    if (bx + boxW > this.ctx.canvas.width - 4) bx = x - boxW - 8;
+    if (bx + boxW > this.cssWidth - 4) bx = x - boxW - 8;
     // Vertical: above cursor; flip below if overflow.
     let by = y - boxH - 4;
     if (by < 4) by = y + 14;
@@ -279,7 +308,7 @@ export class Renderer implements IRenderer {
 
     // Position right of cursor; flip left if too close to the right edge.
     let bx = x + 14;
-    if (bx + boxW > this.ctx.canvas.width - 4) bx = x - boxW - 8;
+    if (bx + boxW > this.cssWidth - 4) bx = x - boxW - 8;
     const by = Math.max(4, y - boxH - 4);
 
     this.ctx.fillStyle = 'rgba(8,12,24,0.92)';
