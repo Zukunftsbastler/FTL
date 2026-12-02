@@ -1,17 +1,19 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { GameStateData } from '../../engine/GameState';
+import { Room } from '../components/RoomComponent';
+import { Faction } from '../components/FactionComponent';
+import { Crew } from '../components/CrewComponent';
+import { Reactor, type ReactorComponent } from '../components/ReactorComponent';
+import { Ship, type ShipComponent } from '../components/ShipComponent';
+import { System, type SystemComponent } from '../components/SystemComponent';
+import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
+import { ownedBy } from '../logic/ShipQueries';
+import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 import type { CloakComponent } from '../components/CloakComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { ReactorComponent } from '../components/ReactorComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { StoreItem } from '../data/StoreInventory';
 
@@ -208,10 +210,8 @@ export class UpgradeSystem {
 
       let ry2 = PY + 32;
       let foundCrew = false;
-      for (const entity of world.query(['Crew', 'Owner'])) {
-        const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-        if (ownerComp?.shipEntity !== shipEntity) continue;
-        const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+      for (const entity of ownedBy(world, shipEntity, [Crew])) {
+        const crew = world.get(entity, Crew);
         if (crew === undefined) continue;
         foundCrew = true;
         pill(`${crew.name}  (${crew.race})`, RP_X + PAD, ry2, RP_W - PAD * 2);
@@ -397,11 +397,11 @@ export class UpgradeSystem {
   private findPlayerShip(
     world: IWorld,
   ): { shipEntity: number; ship: ShipComponent; reactor: ReactorComponent } | null {
-    for (const entity of world.query(['Ship', 'Faction', 'Reactor'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
+    for (const entity of world.query([Ship, Faction, Reactor])) {
+      const faction = world.get(entity, Faction);
       if (faction?.id !== 'PLAYER') continue;
-      const ship    = world.getComponent<ShipComponent>(entity, 'Ship');
-      const reactor = world.getComponent<ReactorComponent>(entity, 'Reactor');
+      const ship    = world.get(entity, Ship);
+      const reactor = world.get(entity, Reactor);
       if (ship !== undefined && reactor !== undefined) {
         return { shipEntity: entity, ship, reactor };
       }
@@ -414,10 +414,8 @@ export class UpgradeSystem {
     shipEntity: number,
   ): Array<{ entity: number; system: SystemComponent }> {
     const result: Array<{ entity: number; system: SystemComponent }> = [];
-    for (const entity of world.query(['System', 'Owner'])) {
-      const owner  = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const system = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const system = world.get(entity, System);
       if (system !== undefined) result.push({ entity, system });
     }
     return result;
@@ -428,10 +426,8 @@ export class UpgradeSystem {
     shipEntity: number,
   ): Array<[number, WeaponComponent]> {
     const result: Array<[number, WeaponComponent]> = [];
-    for (const entity of world.query(['Weapon', 'Owner'])) {
-      const owner  = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of ownedBy(world, shipEntity, [Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) result.push([entity, weapon]);
     }
     return result;
@@ -494,10 +490,8 @@ export class UpgradeSystem {
     if (item.category === 'SYSTEM' && item.systemType !== undefined) {
       // Find first empty room owned by this ship.
       let emptyRoom: number | undefined;
-      for (const entity of world.query(['Room', 'Owner'])) {
-        const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
-        if (owner?.shipEntity !== shipEntity) continue;
-        const sys = world.getComponent<SystemComponent>(entity, 'System');
+      for (const entity of ownedBy(world, shipEntity, [Room])) {
+        const sys = world.get(entity, System);
         if (sys === undefined) { emptyRoom = entity; break; }
       }
       if (emptyRoom === undefined) return; // no room available

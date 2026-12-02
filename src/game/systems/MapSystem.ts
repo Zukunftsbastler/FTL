@@ -4,15 +4,14 @@ import { NarrativeSystem } from './NarrativeSystem';
 import { getPlanetNodeColor } from '../world/PlanetGenerator';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { drawShipIcon }        from '../world/ShipIconRenderer';
+import { UIRenderer } from '../../engine/ui/UIRenderer';
+import { findPlayerShip } from '../logic/ShipQueries';
 import type { MapTheme }       from '../world/BackgroundGenerator';
 import type { ShipTemplate }   from '../data/ShipTemplate';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { ShipComponent } from '../components/ShipComponent';
 import type { SectorTemplate } from '../data/SectorTemplate';
-import { UIRenderer } from '../../engine/ui/UIRenderer';
 
 // ── Segment intersection helpers ──────────────────────────────────────────────
 
@@ -987,27 +986,15 @@ export class MapSystem {
 
   /** True if the player ship has the `long_range_scanners` augment equipped. */
   private hasLRS(world: IWorld): boolean {
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id !== 'PLAYER') continue;
-      const ship = world.getComponent<ShipComponent>(entity, 'Ship');
-      return ship?.augments.includes('long_range_scanners') ?? false;
-    }
-    return false;
+    return findPlayerShip(world)?.ship.augments.includes('long_range_scanners') ?? false;
   }
 
   private getPlayerShip(
     world: IWorld,
   ): { fuel: number; missiles: number; scrap: number; droneParts: number } | null {
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id !== 'PLAYER') continue;
-      const ship = world.getComponent<ShipComponent>(entity, 'Ship');
-      if (ship !== undefined) {
-        return { fuel: ship.fuel, missiles: ship.missiles, scrap: ship.scrap, droneParts: ship.droneParts };
-      }
-    }
-    return null;
+    const ship = findPlayerShip(world)?.ship;
+    if (ship === undefined) return null;
+    return { fuel: ship.fuel, missiles: ship.missiles, scrap: ship.scrap, droneParts: ship.droneParts };
   }
 
   /**
@@ -1088,12 +1075,7 @@ export class MapSystem {
   }
 
   private deductFuel(world: IWorld): void {
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id !== 'PLAYER') continue;
-      const ship = world.getComponent<ShipComponent>(entity, 'Ship');
-      if (ship !== undefined) ship.fuel = Math.max(0, ship.fuel - 1);
-      return;
-    }
+    const ship = findPlayerShip(world)?.ship;
+    if (ship !== undefined) ship.fuel = Math.max(0, ship.fuel - 1);
   }
 }

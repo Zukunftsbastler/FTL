@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../../src/engine/World.ts';
 import { DroneControlSystem } from '../../src/game/systems/DroneControlSystem.ts';
+import { Drone } from '../../src/game/components/DroneComponent';
 import type { IInput } from '../../src/engine/IInput.ts';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { DroneComponent } from '../../src/game/components/DroneComponent.ts';
@@ -34,7 +35,7 @@ describe('DroneControlSystem.recallPlayerDrones', () => {
 
     drones.recallPlayerDrones(world);
 
-    expect(world.getComponent(mine, 'Drone')).toBeUndefined();
-    expect(world.getComponent(theirs, 'Drone')).toBeDefined();
+    expect(world.get(mine, Drone)).toBeUndefined();
+    expect(world.get(theirs, Drone)).toBeDefined();
   });
 });

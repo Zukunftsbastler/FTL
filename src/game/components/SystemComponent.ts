@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { SystemType } from '../data/SystemType';
 
@@ -30,3 +31,6 @@ export interface SystemComponent extends Component {
    */
   zoltanBonus: number;
 }
+
+/** Typed key: `world.get(entity, System)`. */
+export const System = componentKey<SystemComponent>('System');

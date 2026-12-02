@@ -1,12 +1,13 @@
 import { Time } from '../../engine/Time';
+import { Cloak } from '../components/CloakComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Ship } from '../components/ShipComponent';
+import { System } from '../components/SystemComponent';
+import { Weapon } from '../components/WeaponComponent';
+import { ownedBy } from '../logic/ShipQueries';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
-import type { CloakComponent } from '../components/CloakComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 
 /** Evasion bonus granted while the cloak is active. */
 const CLOAK_EVASION_BONUS = 0.60;
@@ -37,12 +38,12 @@ export class CloakingSystem {
   update(world: IWorld): void {
     const dt = Math.min(Time.deltaTime, 0.1);
 
-    for (const shipEntity of world.query(['Ship', 'Faction', 'Cloak'])) {
-      const faction = world.getComponent<FactionComponent>(shipEntity, 'Faction');
+    for (const shipEntity of world.query([Ship, Faction, Cloak])) {
+      const faction = world.get(shipEntity, Faction);
       if (faction?.id !== 'PLAYER') continue;
 
-      const cloak = world.getComponent<CloakComponent>(shipEntity, 'Cloak');
-      const ship  = world.getComponent<ShipComponent>(shipEntity, 'Ship');
+      const cloak = world.get(shipEntity, Cloak);
+      const ship  = world.get(shipEntity, Ship);
       if (cloak === undefined || ship === undefined) continue;
 
       // ── Tick timers ──────────────────────────────────────────────────────────
@@ -83,22 +84,20 @@ export class CloakingSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private isCloakingPowered(world: IWorld, shipEntity: number): boolean {
-    for (const roomEntity of world.query(['System', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+    for (const roomEntity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(roomEntity, System);
       if (sys?.type === 'CLOAKING' && sys.currentPower > 0) return true;
     }
     return false;
   }
 
   private freezeEnemyWeapons(world: IWorld): void {
-    for (const weaponEntity of world.query(['Weapon', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(weaponEntity, 'Owner');
+    for (const weaponEntity of world.query([Weapon, Owner])) {
+      const owner = world.get(weaponEntity, Owner);
       if (owner === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(owner.shipEntity, 'Faction');
+      const faction = world.get(owner.shipEntity, Faction);
       if (faction?.id !== 'ENEMY') continue;
-      const weapon = world.getComponent<WeaponComponent>(weaponEntity, 'Weapon');
+      const weapon = world.get(weaponEntity, Weapon);
       if (weapon !== undefined) weapon.chargeRateMultiplier = 0;
     }
   }

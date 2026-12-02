@@ -5,9 +5,9 @@ import { ShipFactory } from '../world/ShipFactory';
 import { SectorGenerator } from '../world/SectorGenerator';
 import { rollRandomPlanet } from '../world/RandomPlanet';
 import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
-import { findPlayerShip } from './PlayerShip';
+import { findPlayerShip } from './ShipQueries';
+import { Owner } from '../components/OwnerComponent';
 import type { IWorld } from '../../engine/IWorld';
-import type { OwnerComponent } from '../components/OwnerComponent';
 import type { SectorTemplate } from '../data/SectorTemplate';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { StoryTemplate } from '../data/StoryTemplate';
@@ -59,8 +59,8 @@ export function startNewRun(
 
   const oldPlayer = findPlayerShip(world);
   if (oldPlayer !== null) {
-    for (const owned of world.query(['Owner'])) {
-      if (world.getComponent<OwnerComponent>(owned, 'Owner')?.shipEntity === oldPlayer.entity) {
+    for (const owned of world.query([Owner])) {
+      if (world.get(owned, Owner)?.shipEntity === oldPlayer.entity) {
         world.destroyEntity(owned);
       }
     }

@@ -123,6 +123,15 @@ out of it. Each task is written so that one agent can take it on its own.
   drones, map and run-scoped tutorial state; `DroneControlSystem.recallPlayerDrones` runs on every
   jump (victory, FTL escape, next fight) and re-enables deployment (FTL: each deployment costs a part).
 
+### [ ] P1-11 Multi-shot weapons fire a single projectile (found during P2-4)
+- `WeaponTemplate.projectiles` (e.g. `burst_laser_2: 3`) is never read; `CombatSystem` spawns one
+  projectile per volley. With a 12 s cooldown against ~2 s shield recharge, the starting Burst Laser
+  can never get through even one shield layer: in a browser test (before and after P2-4) neither
+  ship took hull damage in 30 s of combat.
+- Fix: spawn `projectiles` shots per volley (small time/offset spread), each checked against shields.
+- Related, check while there: an enemy ship without an OXYGEN room (`rebel_a`) slowly suffocates its
+  own crew, so fights end in "crew eliminated" without a single hit.
+
 ---
 
 ## Phase 2 — Structure: make the ECS agent-friendly (run sequentially)
@@ -145,7 +154,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   **For agents:** a new screen = a new `<Name>Scene.ts` + one `router.register` line in `main.ts`;
   a new combat system = construct it in `GameSystems.ts` and call it in `CombatScene.update`.
 
-### [x] P2-2 Split `RenderSystem`
+### [x] P2-2 Split `RenderSystem` — 066aeb5
 - Split by layer into separate systems: Background, Hull, Rooms, Doors, Crew, Shields, CombatFx,
   and HUD parts (TopBar, CrewRoster, PowerPanel, WeaponBar, Tooltips).
 - Move the hull silhouette (duplicated today in `RenderSystem.drawHulls` and `ShipGenerator`) into one shared function.
@@ -163,10 +172,22 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   should execute them. Example: the map writes a `JumpRequest`, `JumpSystem` executes it.
 - Pure logic becomes unit-testable without a canvas.
 
-### [ ] P2-4 World helpers instead of copy-paste
+### [x] P2-4 World helpers instead of copy-paste
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.
 - A children-by-owner index in `World` replaces nested `query` loops (159 `world.query` calls, many inside other query loops).
 - Typed component keys (`world.get(e, Room)` instead of `getComponent<RoomComponent>(e, 'Room')`) remove string typos and casts.
+- **Done:** typed keys: every component file exports `export const Room = componentKey<RoomComponent>('Room')`;
+  `World` offers `get(e, Room)`, `has`, `removeComponent(e, Room)`, `query([Room, Owner])` only with
+  keys, so a misspelt type is a compile error and the ~390 `getComponent<T>` casts are gone (one
+  justified cast left inside `World.get`). `World` keeps an index per component type; `query` scans
+  the rarest type and returns creation order. `logic/ShipQueries.ts`: `findPlayerShip`,
+  `findEnemyShip`, `findShip(world, faction)` and `ownedBy(world, ship, [keys])` replace 22 copied
+  ship lookups and 55 "query, read Owner, skip other ships" loops.
+  Decision: no owner index in `World`. `Owner.shipEntity` is changed in place (teleport, boarding),
+  so an index would go stale; with the type index the scan is cheap at this entity count.
+  Removed the unused `SpriteComponent`.
+  For agents: a new component = interface + `componentKey` line in its own file; then
+  `world.get(e, Key)` everywhere.
 
 ### [ ] P2-5 Events and state inside the ECS
 - A simple event queue in `World` replaces the setter injection between systems

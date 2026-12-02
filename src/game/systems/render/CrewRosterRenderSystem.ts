@@ -1,11 +1,11 @@
 import { TOP_BAR_H } from '../../logic/CombatLayout';
-import { findPlayerShip } from '../../logic/PlayerShip';
+import { findPlayerShip } from '../../logic/ShipQueries';
 import { SYSPANEL_X } from '../PowerSystem';
 import { CREW_RACE_COLOR } from './CrewStyle';
+import { Crew } from '../../components/CrewComponent';
+import { Owner } from '../../components/OwnerComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CrewComponent } from '../../components/CrewComponent';
-import type { OwnerComponent } from '../../components/OwnerComponent';
 
 const ROSTER_HEADER_Y = TOP_BAR_H + 10;
 const ROSTER_Y0       = TOP_BAR_H + 22;
@@ -29,10 +29,10 @@ export class CrewRosterRenderSystem {
     this.renderer.drawText('CREW', SYSPANEL_X, ROSTER_HEADER_Y, '10px monospace', '#445566', 'left');
 
     let row = 0;
-    for (const entity of world.query(['Crew', 'Owner'])) {
+    for (const entity of world.query([Crew, Owner])) {
       if (row >= ROSTER_MAX_ROWS) break;
-      if (world.getComponent<OwnerComponent>(entity, 'Owner')?.shipEntity !== player.entity) continue;
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+      if (world.get(entity, Owner)?.shipEntity !== player.entity) continue;
+      const crew = world.get(entity, Crew);
       if (crew === undefined) continue;
 
       const ry = ROSTER_Y0 + row * ROSTER_ROW_H;

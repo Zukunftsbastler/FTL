@@ -1,5 +1,9 @@
 import type { Component } from './Component';
+import type { ComponentKey } from './ComponentKey';
 import type { Entity } from './Entity';
+
+/** Any component key (used where the component's shape does not matter). */
+export type AnyComponentKey = ComponentKey<Component>;
 
 /** Central ECS registry. Systems receive a World instance in their update() method. */
 export interface IWorld {
@@ -13,11 +17,17 @@ export interface IWorld {
   addComponent(entity: Entity, component: Component): void;
 
   /** Removes the component of the given type from an entity. No-op if not present. */
-  removeComponent(entity: Entity, componentType: string): void;
+  removeComponent(entity: Entity, key: AnyComponentKey): void;
 
-  /** Returns the component of the given type, or undefined if not found. */
-  getComponent<T extends Component>(entity: Entity, componentType: string): T | undefined;
+  /** Returns the entity's component of the key's type, or undefined if not present. */
+  get<T extends Component>(entity: Entity, key: ComponentKey<T>): T | undefined;
 
-  /** Returns every entity that currently owns ALL of the specified component types. */
-  query(componentTypes: string[]): Entity[];
+  /** True if the entity owns a component of the key's type. */
+  has(entity: Entity, key: AnyComponentKey): boolean;
+
+  /**
+   * Every entity that owns ALL of the given component types, in creation order.
+   * The result is a snapshot: destroying entities while iterating it is safe.
+   */
+  query(keys: readonly AnyComponentKey[]): Entity[];
 }

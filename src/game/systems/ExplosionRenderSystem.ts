@@ -1,8 +1,8 @@
 import { getExplosionSheet, EXPLOSION_FRAME_SIZE } from '../vfx/ExplosionGenerator';
+import { Explosion } from '../components/ExplosionComponent';
+import { Position } from '../components/PositionComponent';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { ExplosionComponent } from '../components/ExplosionComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 
 /**
  * Draws each active explosion by sampling the correct frame from its cached
@@ -19,9 +19,9 @@ export class ExplosionRenderSystem {
     const ctx = this.renderer.getContext();
     ctx.save();
 
-    for (const entity of world.query(['Explosion', 'Position'])) {
-      const explosion = world.getComponent<ExplosionComponent>(entity, 'Explosion');
-      const pos       = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of world.query([Explosion, Position])) {
+      const explosion = world.get(entity, Explosion);
+      const pos       = world.get(entity, Position);
       if (explosion === undefined || pos === undefined) continue;
 
       const sheet = getExplosionSheet(explosion.type);

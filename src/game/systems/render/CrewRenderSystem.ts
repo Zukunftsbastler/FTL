@@ -1,11 +1,11 @@
 import { CREW_CLASS_ICON, CREW_RACE_COLOR } from './CrewStyle';
+import { Crew } from '../../components/CrewComponent';
+import { Faction } from '../../components/FactionComponent';
+import { Owner } from '../../components/OwnerComponent';
+import { Position } from '../../components/PositionComponent';
+import { Selectable } from '../../components/SelectableComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CrewComponent } from '../../components/CrewComponent';
-import type { FactionComponent } from '../../components/FactionComponent';
-import type { OwnerComponent } from '../../components/OwnerComponent';
-import type { PositionComponent } from '../../components/PositionComponent';
-import type { SelectableComponent } from '../../components/SelectableComponent';
 
 const CREW_RADIUS      = 16;
 const CREW_SELECT_RING = '#ffffff';
@@ -23,14 +23,14 @@ export class CrewRenderSystem {
   }
 
   update(world: IWorld): void {
-    for (const entity of world.query(['Crew', 'Selectable', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Crew, Selectable, Position, Owner])) {
+      const owner = world.get(entity, Owner);
       if (owner === undefined) continue;
-      if (world.getComponent<FactionComponent>(owner.shipEntity, 'Faction')?.id === 'ENEMY') continue;
+      if (world.get(owner.shipEntity, Faction)?.id === 'ENEMY') continue;
 
-      const pos        = world.getComponent<PositionComponent>(entity, 'Position');
-      const selectable = world.getComponent<SelectableComponent>(entity, 'Selectable');
-      const crew       = world.getComponent<CrewComponent>(entity, 'Crew');
+      const pos        = world.get(entity, Position);
+      const selectable = world.get(entity, Selectable);
+      const crew       = world.get(entity, Crew);
       if (pos === undefined || selectable === undefined || crew === undefined) continue;
 
       const color = CREW_RACE_COLOR[crew.race] ?? '#44cc44';

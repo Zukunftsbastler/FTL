@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { DroneType } from '../data/DroneType';
 
@@ -25,3 +26,6 @@ export interface DroneComponent extends Component {
   /** Faction that deployed this drone ('PLAYER' | 'ENEMY'). */
   readonly ownerFaction: 'PLAYER' | 'ENEMY';
 }
+
+/** Typed key: `world.get(entity, Drone)`. */
+export const Drone = componentKey<DroneComponent>('Drone');

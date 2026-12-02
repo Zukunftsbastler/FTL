@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { Entity } from '../../engine/Entity';
 
@@ -60,3 +61,6 @@ export interface ProjectileComponent extends Component {
    */
   readonly history: { x: number; y: number }[];
 }
+
+/** Typed key: `world.get(entity, Projectile)`. */
+export const Projectile = componentKey<ProjectileComponent>('Projectile');

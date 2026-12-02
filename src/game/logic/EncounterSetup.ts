@@ -3,10 +3,9 @@ import { GameStateData } from '../../engine/GameState';
 import { ShipFactory } from '../world/ShipFactory';
 import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
 import { EnemyScaler } from './EnemyScaler';
-import { findPlayerShip } from './PlayerShip';
+import { findPlayerShip, ownedBy } from './ShipQueries';
+import { Weapon } from '../components/WeaponComponent';
 import type { IWorld } from '../../engine/IWorld';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { DroneControlSystem } from '../systems/DroneControlSystem';
@@ -52,16 +51,15 @@ export function startEncounter(
   ShipFactory.spawnShip(world, enemyTemplateId, origin.x, origin.y, 'ENEMY', scaled);
 
   // Stale targets from the previous fight point at destroyed rooms.
-  for (const entity of world.query(['Weapon'])) {
-    const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+  for (const entity of world.query([Weapon])) {
+    const weapon = world.get(entity, Weapon);
     if (weapon !== undefined) weapon.targetRoomEntity = undefined;
   }
 
   // weapon_pre_igniter: player weapons start fully charged.
   if (player !== null && player.ship.augments.includes('weapon_pre_igniter')) {
-    for (const entity of world.query(['Weapon', 'Owner'])) {
-      if (world.getComponent<OwnerComponent>(entity, 'Owner')?.shipEntity !== player.entity) continue;
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of ownedBy(world, player.entity, [Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) weapon.charge = weapon.maxCharge;
     }
   }

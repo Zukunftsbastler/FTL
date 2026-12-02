@@ -2,6 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../../src/engine/World.ts';
 import { VictorySystem } from '../../src/game/systems/VictorySystem.ts';
 import { TILE_SIZE } from '../../src/game/constants.ts';
+import { Owner } from '../../src/game/components/OwnerComponent';
+import { Position } from '../../src/game/components/PositionComponent';
+import { Boarder } from '../../src/game/components/BoarderComponent';
+import { Ship } from '../../src/game/components/ShipComponent';
+import { Crew } from '../../src/game/components/CrewComponent';
+import { Projectile } from '../../src/game/components/ProjectileComponent';
+import { Explosion } from '../../src/game/components/ExplosionComponent';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { BoarderComponent } from '../../src/game/components/BoarderComponent.ts';
 import type { CrewComponent } from '../../src/game/components/CrewComponent.ts';
@@ -158,10 +165,10 @@ describe('VictorySystem.destroyEnemyShip', () => {
 
     victory.destroyEnemyShip(world);
 
-    const owner = world.getComponent<OwnerComponent>(boarder, 'Owner');
-    const pos   = world.getComponent<PositionComponent>(boarder, 'Position');
+    const owner = world.get(boarder, Owner);
+    const pos   = world.get(boarder, Position);
     expect(owner?.shipEntity).toBe(player);
-    expect(world.getComponent(boarder, 'Boarder')).toBeUndefined();
+    expect(world.get(boarder, Boarder)).toBeUndefined();
     // Placed on the centre of a tile inside the player's room.
     expect(pos?.x).toBe(100 + TILE_SIZE / 2);
     expect(pos?.y).toBe(200 + TILE_SIZE / 2);
@@ -171,12 +178,12 @@ describe('VictorySystem.destroyEnemyShip', () => {
     spawnCrew(world, player);
     const boarder = spawnCrew(world, enemy, player);
     spawnCrew(world, enemy);
-    const ship = world.getComponent<ShipComponent>(enemy, 'Ship');
+    const ship = world.get(enemy, Ship);
     if (ship !== undefined) ship.currentHull = 0;
     expect(victory.checkCombatEnd(world)).toBe('VICTORY');
 
     victory.destroyEnemyShip(world);
-    expect(world.getComponent(boarder, 'Crew')).toBeUndefined();
+    expect(world.get(boarder, Crew)).toBeUndefined();
   });
 
   it('removes projectiles and explosions still in flight', () => {
@@ -185,7 +192,7 @@ describe('VictorySystem.destroyEnemyShip', () => {
 
     victory.destroyEnemyShip(world);
 
-    expect(world.getComponent(proj, 'Projectile')).toBeUndefined();
-    expect(world.getComponent(exp, 'Explosion')).toBeUndefined();
+    expect(world.get(proj, Projectile)).toBeUndefined();
+    expect(world.get(exp, Explosion)).toBeUndefined();
   });
 });

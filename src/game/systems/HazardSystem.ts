@@ -1,13 +1,13 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position, type PositionComponent } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { System, type SystemComponent } from '../components/SystemComponent';
+import { Weapon } from '../components/WeaponComponent';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 import type { ProjectileComponent } from '../components/ProjectileComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 import type { MapSystem } from './MapSystem';
 
 /** Seconds between asteroid strikes. */
@@ -135,14 +135,14 @@ export class HazardSystem {
 
   private tickIonStorm(world: IWorld): void {
     // Penalise all player weapon charge rates to simulate reduced power capacity.
-    for (const entity of world.query(['Weapon', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Weapon, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
 
       // Only penalise if this weapon belongs to the player ship.
       if (!this.isPlayerShip(world, ownerComp.shipEntity)) continue;
 
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) {
         weapon.chargeRateMultiplier = Math.min(
           weapon.chargeRateMultiplier,
@@ -158,11 +158,11 @@ export class HazardSystem {
     world: IWorld,
   ): Array<{ entity: number; cx: number; cy: number }> {
     const result: Array<{ entity: number; cx: number; cy: number }> = [];
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Position, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined || !this.isPlayerShip(world, ownerComp.shipEntity)) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos !== undefined && room !== undefined) {
         result.push({
           entity,
@@ -176,17 +176,17 @@ export class HazardSystem {
 
   private collectPlayerSystems(world: IWorld): SystemComponent[] {
     const result: SystemComponent[] = [];
-    for (const entity of world.query(['System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([System, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined || !this.isPlayerShip(world, ownerComp.shipEntity)) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+      const sys = world.get(entity, System);
       if (sys !== undefined) result.push(sys);
     }
     return result;
   }
 
   private isPlayerShip(world: IWorld, shipEntity: number): boolean {
-    const faction = world.getComponent<FactionComponent>(shipEntity, 'Faction');
+    const faction = world.get(shipEntity, Faction);
     return faction?.id === 'PLAYER';
   }
 

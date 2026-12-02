@@ -1,7 +1,7 @@
+import { Drone, type DroneComponent } from '../../components/DroneComponent';
+import { Position } from '../../components/PositionComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { DroneComponent } from '../../components/DroneComponent';
-import type { PositionComponent } from '../../components/PositionComponent';
 
 /** Half-size of the drone diamond, pixels. */
 const DRONE_SIZE = 8;
@@ -23,9 +23,9 @@ export class DroneRenderSystem {
   }
 
   update(world: IWorld): void {
-    for (const entity of world.query(['Drone', 'Position'])) {
-      const drone = world.getComponent<DroneComponent>(entity, 'Drone');
-      const pos   = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of world.query([Drone, Position])) {
+      const drone = world.get(entity, Drone);
+      const pos   = world.get(entity, Position);
       if (drone === undefined || pos === undefined) continue;
 
       const color = drone.ownerFaction === 'PLAYER' ? '#00ffee' : '#ff8800';

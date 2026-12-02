@@ -1,15 +1,18 @@
 import { TILE_SIZE } from '../constants';
 import { computeSafeZone, computeShipOrigin } from '../logic/CombatLayout';
+import { Ship } from '../components/ShipComponent';
+import { Door } from '../components/DoorComponent';
+import { Crew } from '../components/CrewComponent';
+import { Faction } from '../components/FactionComponent';
+import { Position } from '../components/PositionComponent';
+import { Projectile } from '../components/ProjectileComponent';
+import { Room } from '../components/RoomComponent';
+import { ownedBy } from '../logic/ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { ProjectileComponent } from '../components/ProjectileComponent';
-import type { RoomComponent } from '../components/RoomComponent';
 
 /** Component types whose Position sits on a ship's grid and moves with the ship. */
-const GRID_BOUND_TYPES = ['Room', 'Door', 'Crew'] as const;
+const GRID_BOUND_TYPES = [Room, Door, Crew];
 
 /**
  * Keeps every ship centred in its half of the combat safe zone.
@@ -27,8 +30,8 @@ export class ShipLayoutSystem {
   update(world: IWorld, canvasW: number, canvasH: number): void {
     const safe = computeSafeZone(canvasW, canvasH);
 
-    for (const shipEntity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(shipEntity, 'Faction');
+    for (const shipEntity of world.query([Ship, Faction])) {
+      const faction = world.get(shipEntity, Faction);
       if (faction === undefined) continue;
 
       const current = this.measureShip(world, shipEntity);
@@ -53,11 +56,9 @@ export class ShipLayoutSystem {
     let w = 0;
     let h = 0;
 
-    for (const e of world.query(['Room', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(e, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const room = world.getComponent<RoomComponent>(e, 'Room');
-      const pos  = world.getComponent<PositionComponent>(e, 'Position');
+    for (const e of ownedBy(world, shipEntity, [Room, Position])) {
+      const room = world.get(e, Room);
+      const pos  = world.get(e, Position);
       if (room === undefined || pos === undefined) continue;
 
       originX = Math.min(originX, pos.x - room.x * TILE_SIZE);
@@ -74,19 +75,17 @@ export class ShipLayoutSystem {
     const movedRooms = new Set<Entity>();
 
     for (const type of GRID_BOUND_TYPES) {
-      for (const e of world.query([type, 'Position', 'Owner'])) {
-        const owner = world.getComponent<OwnerComponent>(e, 'Owner');
-        if (owner?.shipEntity !== shipEntity) continue;
-        const pos = world.getComponent<PositionComponent>(e, 'Position');
+      for (const e of ownedBy(world, shipEntity, [type, Position])) {
+        const pos = world.get(e, Position);
         if (pos === undefined) continue;
         pos.x += dx;
         pos.y += dy;
-        if (type === 'Room') movedRooms.add(e);
+        if (type === Room) movedRooms.add(e);
       }
     }
 
-    for (const e of world.query(['Projectile'])) {
-      const proj = world.getComponent<ProjectileComponent>(e, 'Projectile');
+    for (const e of world.query([Projectile])) {
+      const proj = world.get(e, Projectile);
       if (proj?.targetRoomEntity === undefined || !movedRooms.has(proj.targetRoomEntity)) continue;
       proj.targetX += dx;
       proj.targetY += dy;

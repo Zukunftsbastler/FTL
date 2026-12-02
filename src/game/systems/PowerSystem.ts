@@ -1,13 +1,14 @@
 import { BOTTOM_HUD_H } from '../logic/CombatLayout';
 import { allocatePower, deallocatePower } from '../logic/PowerMath';
+import { Ship } from '../components/ShipComponent';
+import { Faction } from '../components/FactionComponent';
+import { Reactor } from '../components/ReactorComponent';
+import { System, type SystemComponent } from '../components/SystemComponent';
+import { ownedBy } from '../logic/ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { ReactorComponent } from '../components/ReactorComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 import type { SystemType } from '../data/SystemType';
 
 // ── System power panel layout ─────────────────────────────────────────────────
@@ -99,7 +100,7 @@ export class PowerSystem {
 
     if (!leftClick && !rightClick) return;
 
-    const reactor = world.getComponent<ReactorComponent>(playerShipEntity, 'Reactor');
+    const reactor = world.get(playerShipEntity, Reactor);
     if (reactor === undefined) return;
 
     for (let i = 0; i < systems.length; i++) {
@@ -118,9 +119,9 @@ export class PowerSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private findPlayerShipEntity(world: IWorld): Entity | null {
-    const entities = world.query(['Ship', 'Faction', 'Reactor']);
+    const entities = world.query([Ship, Faction, Reactor]);
     for (const entity of entities) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
+      const faction = world.get(entity, Faction);
       if (faction?.id === 'PLAYER') return entity;
     }
     return null;
@@ -133,10 +134,8 @@ export class PowerSystem {
   getPlayerSystems(world: IWorld, playerShipEntity: Entity): SystemComponent[] {
     const all: SystemComponent[] = [];
 
-    for (const entity of world.query(['System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerShipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, playerShipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys === undefined || SUBSYSTEM_TYPES.has(sys.type)) continue;
       all.push(sys);
     }

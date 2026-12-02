@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 
 /**
@@ -17,3 +18,6 @@ export interface DoorComponent extends Component {
    *  False → door sits on a horizontal wall (separates top/bottom rooms). */
   readonly isVertical: boolean;
 }
+
+/** Typed key: `world.get(entity, Door)`. */
+export const Door = componentKey<DoorComponent>('Door');

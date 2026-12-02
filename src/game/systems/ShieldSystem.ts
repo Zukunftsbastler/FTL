@@ -1,9 +1,10 @@
 import { Time } from '../../engine/Time';
 import { calculateMaxShields, rechargeShields } from '../logic/ShieldMath';
+import { Ship } from '../components/ShipComponent';
+import { Shield } from '../components/ShieldComponent';
+import { System } from '../components/SystemComponent';
+import { ownedBy } from '../logic/ShipQueries';
 import type { IWorld } from '../../engine/IWorld';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { ShieldComponent } from '../components/ShieldComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 
 /**
  * Reads each ship's SHIELDS system power allocation every frame and:
@@ -17,9 +18,9 @@ export class ShieldSystem {
   update(world: IWorld): void {
     const dt = Time.deltaTime;
 
-    const shipEntities = world.query(['Ship', 'Shield']);
+    const shipEntities = world.query([Ship, Shield]);
     for (const shipEntity of shipEntities) {
-      const shield = world.getComponent<ShieldComponent>(shipEntity, 'Shield');
+      const shield = world.get(shipEntity, Shield);
       if (shield === undefined) continue;
 
       const shieldPower = this.getShieldSystemPower(world, shipEntity);
@@ -45,11 +46,8 @@ export class ShieldSystem {
 
   /** Returns effective power for the SHIELDS system (currentPower + zoltanBonus). */
   private getShieldSystemPower(world: IWorld, shipEntity: number): number {
-    const entities = world.query(['System', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys?.type === 'SHIELDS') return sys.currentPower + sys.zoltanBonus;
     }
     return 0;

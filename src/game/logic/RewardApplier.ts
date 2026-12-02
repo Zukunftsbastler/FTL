@@ -1,12 +1,12 @@
 import { GameStateData } from '../../engine/GameState';
 import { ShipFactory } from '../world/ShipFactory';
-import { findPlayerShip } from './PlayerShip';
+import { findPlayerShip, ownedBy } from './ShipQueries';
+import { Crew } from '../components/CrewComponent';
+import { Owner } from '../components/OwnerComponent';
+import { System } from '../components/SystemComponent';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
 import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 import type { CrewClass } from '../data/CrewClass';
 import type { CrewRace } from '../data/CrewRace';
 import type { EventReward } from '../data/EventTemplate';
@@ -34,8 +34,8 @@ function addCargoWeapon(ship: ShipComponent, weaponId: string): void {
 
 function crewOf(world: IWorld, shipEntity: Entity): Entity[] {
   const crew: Entity[] = [];
-  for (const e of world.query(['Crew', 'Owner'])) {
-    if (world.getComponent<OwnerComponent>(e, 'Owner')?.shipEntity === shipEntity) crew.push(e);
+  for (const e of world.query([Crew, Owner])) {
+    if (world.get(e, Owner)?.shipEntity === shipEntity) crew.push(e);
   }
   return crew;
 }
@@ -80,7 +80,7 @@ export function applyEventReward(world: IWorld, reward: EventReward, map: MapEff
     const crew = crewOf(world, shipEntity);
     if (crew.length > 0) {
       const target = pick(crew);
-      const member = world.getComponent<CrewComponent>(target, 'Crew');
+      const member = world.get(target, Crew);
       if (member !== undefined) {
         member.health -= reward.crewDamage;
         if (member.health <= 0) world.destroyEntity(target);
@@ -91,9 +91,8 @@ export function applyEventReward(world: IWorld, reward: EventReward, map: MapEff
   // ── System damage ────────────────────────────────────────────────────────
   if (reward.systemDamage !== undefined) {
     for (const [sysType, amount] of Object.entries(reward.systemDamage)) {
-      for (const e of world.query(['System', 'Owner'])) {
-        if (world.getComponent<OwnerComponent>(e, 'Owner')?.shipEntity !== shipEntity) continue;
-        const sys = world.getComponent<SystemComponent>(e, 'System');
+      for (const e of ownedBy(world, shipEntity, [System])) {
+        const sys = world.get(e, System);
         if (sys?.type === sysType) { sys.damageAmount += amount; break; }
       }
     }

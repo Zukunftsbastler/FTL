@@ -2,19 +2,19 @@ import { AssetLoader } from '../../utils/AssetLoader';
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { calculateWeaponCharge } from '../logic/WeaponMath';
+import { Cloak } from '../components/CloakComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position, type PositionComponent } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { Shield } from '../components/ShieldComponent';
+import { Ship } from '../components/ShipComponent';
+import { System } from '../components/SystemComponent';
+import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
+import { Reactor } from '../components/ReactorComponent';
+import { ownedBy, findShip } from '../logic/ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
-import type { CloakComponent } from '../components/CloakComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 import type { ProjectileComponent } from '../components/ProjectileComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { ShieldComponent } from '../components/ShieldComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
-import type { ReactorComponent } from '../components/ReactorComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 
 /**
@@ -67,7 +67,7 @@ export class CombatSystem {
     }
 
     for (const faction of (['PLAYER', 'ENEMY'] as const)) {
-      const shipEntity = this.findShipEntity(world, faction);
+      const shipEntity = findShip(world, faction)?.entity ?? null;
       if (shipEntity === null) continue;
       this.processShip(world, dt, shipEntity, faction === 'ENEMY');
     }
@@ -158,7 +158,7 @@ export class CombatSystem {
     // Missile ammo check: consume 1 missile per shot; block if none remain.
     const missileCost = tpl?.missileCost ?? 0;
     if (missileCost > 0) {
-      const ship = world.getComponent<ShipComponent>(shipEntity, 'Ship');
+      const ship = world.get(shipEntity, Ship);
       if (ship === undefined || ship.missiles < missileCost) {
         // No ammo — abort fire without clearing the target so the player can replenish.
         return;
@@ -168,7 +168,7 @@ export class CombatSystem {
 
     // Firing while cloaked terminates the cloak (unless stealth_weapons augment).
     if (!isEnemy) {
-      const cloak = world.getComponent<CloakComponent>(shipEntity, 'Cloak');
+      const cloak = world.get(shipEntity, Cloak);
       if (cloak?.isActive === true && !this.hasAugment(world, shipEntity, 'stealth_weapons')) {
         cloak.isActive      = false;
         cloak.durationTimer = 0;
@@ -180,8 +180,8 @@ export class CombatSystem {
     const { ox, oy } = this.getOrigin(world, shipEntity);
 
     // Target: centre of the target room.
-    const tPos  = world.getComponent<PositionComponent>(weapon.targetRoomEntity, 'Position');
-    const tRoom = world.getComponent<RoomComponent>(weapon.targetRoomEntity, 'Room');
+    const tPos  = world.get(weapon.targetRoomEntity, Position);
+    const tRoom = world.get(weapon.targetRoomEntity, Room);
     if (tPos === undefined || tRoom === undefined) return;
     const tx = tPos.x + (tRoom.width  * TILE_SIZE) / 2;
     const ty = tPos.y + (tRoom.height * TILE_SIZE) / 2;
@@ -237,7 +237,7 @@ export class CombatSystem {
 
     // Firing while cloaked terminates the cloak (unless stealth_weapons augment).
     if (!isEnemy) {
-      const cloak = world.getComponent<CloakComponent>(shipEntity, 'Cloak');
+      const cloak = world.get(shipEntity, Cloak);
       if (cloak?.isActive === true && !this.hasAugment(world, shipEntity, 'stealth_weapons')) {
         cloak.isActive      = false;
         cloak.durationTimer = 0;
@@ -246,30 +246,27 @@ export class CombatSystem {
     }
 
     // Find target ship entity.
-    const targetOwner = world.getComponent<OwnerComponent>(weapon.targetRoomEntity, 'Owner');
+    const targetOwner = world.get(weapon.targetRoomEntity, Owner);
     if (targetOwner === undefined) return;
     const targetShipEntity = targetOwner.shipEntity;
 
     // Get active shield layers on the target (beams reduce damage per layer, do NOT consume layers).
-    const shield = world.getComponent<ShieldComponent>(targetShipEntity, 'Shield');
+    const shield = world.get(targetShipEntity, Shield);
     const activeLayers = shield !== undefined ? Math.floor(shield.currentLayers) : 0;
     const effectiveDamage = Math.max(0, tpl.damage.hull - activeLayers);
 
     // Determine the beam's Y sweep from the target room centre.
-    const tPos  = world.getComponent<PositionComponent>(weapon.targetRoomEntity, 'Position');
-    const tRoom = world.getComponent<RoomComponent>(weapon.targetRoomEntity, 'Room');
+    const tPos  = world.get(weapon.targetRoomEntity, Position);
+    const tRoom = world.get(weapon.targetRoomEntity, Room);
     if (tPos === undefined || tRoom === undefined) return;
     const beamY = tPos.y + (tRoom.height * TILE_SIZE) / 2;
 
     // Instant multi-room damage: hit every target-ship room whose vertical span contains beamY.
     if (effectiveDamage > 0) {
-      const targetShip = world.getComponent<ShipComponent>(targetShipEntity, 'Ship');
-      for (const roomEntity of world.query(['Room', 'Position', 'Owner'])) {
-        const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-        if (owner?.shipEntity !== targetShipEntity) continue;
-
-        const pos  = world.getComponent<PositionComponent>(roomEntity, 'Position');
-        const room = world.getComponent<RoomComponent>(roomEntity, 'Room');
+      const targetShip = world.get(targetShipEntity, Ship);
+      for (const roomEntity of ownedBy(world, targetShipEntity, [Room, Position])) {
+        const pos  = world.get(roomEntity, Position);
+        const room = world.get(roomEntity, Room);
         if (pos === undefined || room === undefined) continue;
 
         const roomTop    = pos.y;
@@ -277,14 +274,14 @@ export class CombatSystem {
         if (beamY < roomTop || beamY > roomBottom) continue;
 
         // Apply system damage.
-        const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+        const sys = world.get(roomEntity, System);
         if (sys !== undefined && sys.maxCapacity > 0) {
           sys.maxCapacity  = Math.max(0, sys.maxCapacity  - effectiveDamage);
           sys.damageAmount = sys.damageAmount + effectiveDamage;
           if (sys.currentPower > sys.maxCapacity) {
             const lostPower = sys.currentPower - sys.maxCapacity;
             sys.currentPower = sys.maxCapacity;
-            const reactor = world.getComponent<ReactorComponent>(targetShipEntity, 'Reactor');
+            const reactor = world.get(targetShipEntity, Reactor);
             if (reactor !== undefined) reactor.currentPower += lostPower;
           }
         }
@@ -311,14 +308,11 @@ export class CombatSystem {
    * falling back to the first owned room if no WEAPONS room is found.
    */
   private getOrigin(world: IWorld, shipEntity: Entity): { ox: number; oy: number } {
-    const entities = world.query(['Room', 'System', 'Position', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [Room, System, Position])) {
+      const sys = world.get(entity, System);
       if (sys?.type !== 'WEAPONS') continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos !== undefined && room !== undefined) {
         return {
           ox: pos.x + (room.width  * TILE_SIZE) / 2,
@@ -327,11 +321,9 @@ export class CombatSystem {
       }
     }
     // Fallback: first room owned by this ship.
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of ownedBy(world, shipEntity, [Room, Position])) {
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos !== undefined && room !== undefined) {
         return {
           ox: pos.x + (room.width  * TILE_SIZE) / 2,
@@ -348,24 +340,12 @@ export class CombatSystem {
     return templates?.find((t) => t.id === templateId);
   }
 
-  private findShipEntity(world: IWorld, factionId: 'PLAYER' | 'ENEMY'): Entity | null {
-    const entities = world.query(['Ship', 'Faction']);
-    for (const entity of entities) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === factionId) return entity;
-    }
-    return null;
-  }
-
   /**
    * Returns effective power for the WEAPONS system (currentPower + zoltanBonus).
    */
   private getWeaponSystemPower(world: IWorld, shipEntity: Entity): number {
-    const entities = world.query(['System', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys?.type === 'WEAPONS') return sys.currentPower + sys.zoltanBonus;
     }
     return 0;
@@ -373,18 +353,15 @@ export class CombatSystem {
 
   /** Returns true if the given ship has the named augment installed. */
   private hasAugment(world: IWorld, shipEntity: Entity, augmentId: string): boolean {
-    const ship = world.getComponent<ShipComponent>(shipEntity, 'Ship');
+    const ship = world.get(shipEntity, Ship);
     return ship?.augments.includes(augmentId) ?? false;
   }
 
   /** Returns [entity, WeaponComponent] pairs for a given ship, sorted by entity ID. */
   private getShipWeapons(world: IWorld, shipEntity: Entity): Array<[Entity, WeaponComponent]> {
     const result: Array<[Entity, WeaponComponent]> = [];
-    const entities = world.query(['Weapon', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of ownedBy(world, shipEntity, [Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) result.push([entity, weapon]);
     }
     result.sort(([a], [b]) => a - b);

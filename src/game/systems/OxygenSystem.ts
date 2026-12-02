@@ -1,16 +1,17 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { calculateO2Change, equalizeO2, ROOM_EQ_RATE, SPACE_EQ_RATE } from '../logic/OxygenMath';
+import { Crew } from '../components/CrewComponent';
+import { Door, type DoorComponent } from '../components/DoorComponent';
+import { Oxygen, type OxygenComponent } from '../components/OxygenComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position } from '../components/PositionComponent';
+import { Room, type RoomComponent } from '../components/RoomComponent';
+import { Ship } from '../components/ShipComponent';
+import { System } from '../components/SystemComponent';
+import { ownedBy } from '../logic/ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { DoorComponent } from '../components/DoorComponent';
-import type { OxygenComponent } from '../components/OxygenComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 
 /** Cap dt to prevent huge simulation jumps if the tab was backgrounded. */
 const MAX_DT = 0.1;
@@ -66,9 +67,9 @@ export class OxygenSystem {
     // as venting — preventing the OXYGEN system from counteracting the drain.
     const ventingRooms = new Set<string>();
     const allDoors: Array<{ door: DoorComponent; sid: number }> = [];
-    for (const doorEntity of world.query(['Door', 'Owner'])) {
-      const door      = world.getComponent<DoorComponent>(doorEntity, 'Door');
-      const ownerComp = world.getComponent<OwnerComponent>(doorEntity, 'Owner');
+    for (const doorEntity of world.query([Door, Owner])) {
+      const door      = world.get(doorEntity, Door);
+      const ownerComp = world.get(doorEntity, Owner);
       if (door === undefined || ownerComp === undefined || !door.isOpen) continue;
       allDoors.push({ door, sid: ownerComp.shipEntity });
       // Direct airlock seeds.
@@ -95,13 +96,13 @@ export class OxygenSystem {
       const isPowered = this.isOxygenPoweredForShip(world, shipEntity);
 
       // Apply regen / decay (+ breach drain) to all rooms owned by this ship.
-      const entities = world.query(['Room', 'Oxygen', 'Owner']);
+      const entities = world.query([Room, Oxygen, Owner]);
       for (const entity of entities) {
-        const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+        const ownerComp = world.get(entity, Owner);
         if (ownerComp?.shipEntity !== shipEntity) continue;
 
-        const oxygen = world.getComponent<OxygenComponent>(entity, 'Oxygen');
-        const room   = world.getComponent<RoomComponent>(entity, 'Room');
+        const oxygen = world.get(entity, Oxygen);
+        const room   = world.get(entity, Room);
         if (oxygen === undefined || room === undefined) continue;
 
         // A room venting to space suppresses life-support regen and is treated
@@ -119,11 +120,11 @@ export class OxygenSystem {
           oxygen.level = Math.max(0, oxygen.level - FIRE_O2_DRAIN_RATE * dt);
 
           // Fire deals damage to the room's system and the ship's hull.
-          const sys = world.getComponent<SystemComponent>(entity, 'System');
+          const sys = world.get(entity, System);
           if (sys !== undefined) {
             sys.damageAmount = Math.min(sys.level, sys.damageAmount + FIRE_SYSTEM_DAMAGE_RATE * dt);
           }
-          const shipComp = world.getComponent<ShipComponent>(ownerComp.shipEntity, 'Ship');
+          const shipComp = world.get(ownerComp.shipEntity, Ship);
           if (shipComp !== undefined) {
             shipComp.currentHull = Math.max(0, shipComp.currentHull - FIRE_HULL_DAMAGE_RATE * dt);
           }
@@ -145,12 +146,8 @@ export class OxygenSystem {
       // Equalize O2 through open doors owned by this ship.
       // Doors connecting to (or adjacent to) a venting room use SPACE_EQ_RATE so
       // the drain outpaces OXYGEN system regeneration and propagates visibly.
-      const doorEntities = world.query(['Door', 'Owner']);
-      for (const entity of doorEntities) {
-        const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-        if (ownerComp?.shipEntity !== shipEntity) continue;
-
-        const door = world.getComponent<DoorComponent>(entity, 'Door');
+      for (const entity of ownedBy(world, shipEntity, [Door])) {
+        const door = world.get(entity, Door);
         if (door === undefined || !door.isOpen) continue;
 
         if (door.roomA !== 'SPACE' && door.roomB !== 'SPACE') {
@@ -195,11 +192,11 @@ export class OxygenSystem {
    */
   private buildOxygenMap(world: IWorld): Map<string, OxygenComponent> {
     const map = new Map<string, OxygenComponent>();
-    const entities = world.query(['Room', 'Oxygen', 'Owner']);
+    const entities = world.query([Room, Oxygen, Owner]);
     for (const entity of entities) {
-      const room   = world.getComponent<RoomComponent>(entity, 'Room');
-      const oxygen = world.getComponent<OxygenComponent>(entity, 'Oxygen');
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const room   = world.get(entity, Room);
+      const oxygen = world.get(entity, Oxygen);
+      const ownerComp = world.get(entity, Owner);
       if (room !== undefined && oxygen !== undefined && ownerComp !== undefined) {
         map.set(`${ownerComp.shipEntity}:${room.roomId}`, oxygen);
       }
@@ -210,9 +207,9 @@ export class OxygenSystem {
   /** Returns the set of unique ship entity IDs referenced by room Owner components. */
   private collectShipEntities(world: IWorld): Set<Entity> {
     const set = new Set<Entity>();
-    const entities = world.query(['Room', 'Owner']);
+    const entities = world.query([Room, Owner]);
     for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp !== undefined) set.add(ownerComp.shipEntity);
     }
     return set;
@@ -220,11 +217,8 @@ export class OxygenSystem {
 
   /** Returns true if the given ship has an OXYGEN system with ≥ 1 power. */
   private isOxygenPoweredForShip(world: IWorld, shipEntity: Entity): boolean {
-    const entities = world.query(['System', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys !== undefined && sys.type === 'OXYGEN') {
         return sys.currentPower > 0;
       }
@@ -239,10 +233,8 @@ export class OxygenSystem {
   private applyFireSpread(world: IWorld, shipEntity: Entity, dt: number): void {
     // Collect all rooms for this ship.
     const rooms: Array<{ entity: number; room: RoomComponent }> = [];
-    for (const entity of world.query(['Room', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of ownedBy(world, shipEntity, [Room])) {
+      const room = world.get(entity, Room);
       if (room !== undefined) rooms.push({ entity, room });
     }
 
@@ -276,11 +268,9 @@ export class OxygenSystem {
       left: number; top: number; right: number; bottom: number;
     }> = [];
 
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of ownedBy(world, shipEntity, [Room, Position])) {
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos === undefined || room === undefined) continue;
       roomBounds.push({
         roomId: room.roomId,
@@ -292,12 +282,10 @@ export class OxygenSystem {
     }
 
     // For each Lanius crew on this ship, drain the room they occupy.
-    for (const entity of world.query(['Crew', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+    for (const entity of ownedBy(world, shipEntity, [Crew, Position])) {
+      const crew = world.get(entity, Crew);
       if (crew?.race !== 'LANIUS') continue;
-      const pos = world.getComponent<PositionComponent>(entity, 'Position');
+      const pos = world.get(entity, Position);
       if (pos === undefined) continue;
 
       for (const rb of roomBounds) {

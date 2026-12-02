@@ -6,7 +6,7 @@ import {
   computeWeaponBar,
   weaponBoxX,
 } from '../../logic/CombatLayout';
-import { findPlayerShip } from '../../logic/PlayerShip';
+import { findPlayerShip } from '../../logic/ShipQueries';
 import { SYSPANEL_X, SYSTEM_COL_W } from '../PowerSystem';
 import { weaponDisplayName } from './WeaponName';
 import type { IRenderer } from '../../../engine/IRenderer';

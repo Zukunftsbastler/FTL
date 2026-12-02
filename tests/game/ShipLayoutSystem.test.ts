@@ -3,6 +3,7 @@ import { World } from '../../src/engine/World.ts';
 import { ShipLayoutSystem } from '../../src/game/systems/ShipLayoutSystem.ts';
 import { computeSafeZone, computeShipOrigin } from '../../src/game/logic/CombatLayout.ts';
 import { TILE_SIZE } from '../../src/game/constants.ts';
+import { Position } from '../../src/game/components/PositionComponent';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { DoorComponent } from '../../src/game/components/DoorComponent.ts';
 import type { FactionComponent } from '../../src/game/components/FactionComponent.ts';
@@ -45,7 +46,7 @@ function spawnRoom(
 }
 
 function pos(world: World, e: Entity): PositionComponent {
-  const p = world.getComponent<PositionComponent>(e, 'Position');
+  const p = world.get(e, Position);
   if (p === undefined) throw new Error('no position');
   return p;
 }

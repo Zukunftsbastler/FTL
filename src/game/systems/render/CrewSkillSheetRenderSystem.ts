@@ -1,8 +1,8 @@
 import { xpThresholdFor } from '../../logic/CrewXP';
+import { Crew, type CrewComponent } from '../../components/CrewComponent';
+import { Selectable } from '../../components/SelectableComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CrewComponent } from '../../components/CrewComponent';
-import type { SelectableComponent } from '../../components/SelectableComponent';
 
 const PANEL_X        = 12;
 const PANEL_Y        = 130;
@@ -34,9 +34,9 @@ export class CrewSkillSheetRenderSystem {
   }
 
   update(world: IWorld): void {
-    for (const entity of world.query(['Crew', 'Selectable'])) {
-      if (world.getComponent<SelectableComponent>(entity, 'Selectable')?.isSelected !== true) continue;
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+    for (const entity of world.query([Crew, Selectable])) {
+      if (world.get(entity, Selectable)?.isSelected !== true) continue;
+      const crew = world.get(entity, Crew);
       if (crew === undefined) continue;
       this.drawSheet(crew);
       return; // only one crew member can be selected

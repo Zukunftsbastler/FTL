@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 
 /** Marks an entity as the root ship entity and stores hull + resource statistics. */
@@ -44,3 +45,6 @@ export interface ShipComponent extends Component {
    */
   ftlCharge: number;
 }
+
+/** Typed key: `world.get(entity, Ship)`. */
+export const Ship = componentKey<ShipComponent>('Ship');

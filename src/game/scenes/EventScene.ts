@@ -1,5 +1,5 @@
 import { startEncounter } from '../logic/EncounterSetup';
-import { findPlayerShip } from '../logic/PlayerShip';
+import { findPlayerShip } from '../logic/ShipQueries';
 import { applyEventReward } from '../logic/RewardApplier';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';

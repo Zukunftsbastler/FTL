@@ -2,14 +2,15 @@ import { Time } from '../../../engine/Time';
 import { TILE_SIZE } from '../../constants';
 import { HULL_PAD } from '../../world/ShipGenerator';
 import { getShieldTexture } from '../../vfx/ShieldGenerator';
+import { Ship } from '../../components/ShipComponent';
+import { Faction } from '../../components/FactionComponent';
+import { Position } from '../../components/PositionComponent';
+import { Room } from '../../components/RoomComponent';
+import { Shield } from '../../components/ShieldComponent';
+import { ownedBy } from '../../logic/ShipQueries';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { FactionComponent } from '../../components/FactionComponent';
-import type { OwnerComponent } from '../../components/OwnerComponent';
-import type { PositionComponent } from '../../components/PositionComponent';
-import type { RoomComponent } from '../../components/RoomComponent';
-import type { ShieldComponent } from '../../components/ShieldComponent';
 import type { ProjectileSystem } from '../ProjectileSystem';
 
 /** Bubble padding relative to HULL_PAD, so the shield covers the hull nose and wing tips. */
@@ -50,9 +51,9 @@ export class ShieldRenderSystem {
   private drawShields(world: IWorld): void {
     const ctx = this.renderer.getContext();
 
-    for (const shipEntity of world.query(['Ship', 'Shield', 'Faction'])) {
-      const shield  = world.getComponent<ShieldComponent>(shipEntity, 'Shield');
-      const faction = world.getComponent<FactionComponent>(shipEntity, 'Faction');
+    for (const shipEntity of world.query([Ship, Shield, Faction])) {
+      const shield  = world.get(shipEntity, Shield);
+      const faction = world.get(shipEntity, Faction);
       if (shield === undefined || faction === undefined) continue;
 
       const bubbles = Math.floor(shield.currentLayers);
@@ -61,10 +62,9 @@ export class ShieldRenderSystem {
       if (tex === undefined) continue;
 
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const re of world.query(['Room', 'Position', 'Owner'])) {
-        if (world.getComponent<OwnerComponent>(re, 'Owner')?.shipEntity !== shipEntity) continue;
-        const pos  = world.getComponent<PositionComponent>(re, 'Position');
-        const room = world.getComponent<RoomComponent>(re, 'Room');
+      for (const re of ownedBy(world, shipEntity, [Room, Position])) {
+        const pos  = world.get(re, Position);
+        const room = world.get(re, Room);
         if (pos === undefined || room === undefined) continue;
         minX = Math.min(minX, pos.x);
         minY = Math.min(minY, pos.y);

@@ -1,14 +1,14 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { GameStateData } from '../../engine/GameState';
-import { findPlayerShip } from '../logic/PlayerShip';
+import { findPlayerShip } from '../logic/ShipQueries';
 import { TutorialSystem } from './TutorialSystem';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Room } from '../components/RoomComponent';
+import { System } from '../components/SystemComponent';
+import { Weapon } from '../components/WeaponComponent';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { WeaponType } from '../data/WeaponType';
 import type { ProjectileSystem } from './ProjectileSystem';
@@ -135,9 +135,9 @@ export class TutorialTriggerSystem {
   }
 
   private hazardTriggers(world: IWorld): void {
-    for (const entity of world.query(['Room', 'Owner'])) {
+    for (const entity of world.query([Room, Owner])) {
       if (!this.isPlayerOwned(world, entity)) continue;
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const room = world.get(entity, Room);
       if (room?.hasFire === true) TutorialSystem.showTutorial('tut_fire',
         'Fire detected! It will destroy systems and consume oxygen. Send crew to extinguish it, or open airlocks to vent the oxygen and smother the flames.',
         'CRITICAL');
@@ -149,9 +149,9 @@ export class TutorialTriggerSystem {
 
   /** "System damaged" and "system repaired" lessons. */
   private systemTriggers(world: IWorld): void {
-    for (const entity of world.query(['System', 'Owner'])) {
+    for (const entity of world.query([System, Owner])) {
       if (!this.isPlayerOwned(world, entity)) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+      const sys = world.get(entity, System);
       if (sys === undefined) continue;
 
       if (sys.damageAmount > 0) {
@@ -168,9 +168,9 @@ export class TutorialTriggerSystem {
   }
 
   private isPlayerOwned(world: IWorld, entity: Entity): boolean {
-    const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
+    const owner = world.get(entity, Owner);
     if (owner === undefined) return false;
-    return world.getComponent<FactionComponent>(owner.shipEntity, 'Faction')?.id === 'PLAYER';
+    return world.get(owner.shipEntity, Faction)?.id === 'PLAYER';
   }
 
   /**
@@ -179,9 +179,9 @@ export class TutorialTriggerSystem {
    */
   private findPlayerWeapon(world: IWorld, type: WeaponType): { name: string; anchorId: string } | null {
     const templates = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
-    for (const entity of world.query(['Weapon', 'Owner'])) {
+    for (const entity of world.query([Weapon, Owner])) {
       if (!this.isPlayerOwned(world, entity)) continue;
-      const weapon   = world.getComponent<WeaponComponent>(entity, 'Weapon');
+      const weapon   = world.get(entity, Weapon);
       const template = templates.find((t) => t.id === weapon?.templateId);
       if (weapon === undefined || template?.type !== type) continue;
       return { name: template.name, anchorId: `weapon_${weapon.templateId}` };

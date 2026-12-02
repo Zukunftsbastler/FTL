@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { SystemType } from '../data/SystemType';
 
@@ -35,3 +36,6 @@ export interface RoomComponent extends Component {
    */
   breachHealth: number;
 }
+
+/** Typed key: `world.get(entity, Room)`. */
+export const Room = componentKey<RoomComponent>('Room');

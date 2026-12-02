@@ -1,20 +1,23 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { GameStateData } from '../../engine/GameState';
 import { generateCombatReward } from '../logic/RewardGenerator';
+import { Projectile } from '../components/ProjectileComponent';
+import { Explosion } from '../components/ExplosionComponent';
+import { Room } from '../components/RoomComponent';
+import { TILE_SIZE } from '../constants';
+import { Boarder } from '../components/BoarderComponent';
+import { Crew } from '../components/CrewComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Pathfinding } from '../components/PathfindingComponent';
+import { Position } from '../components/PositionComponent';
+import { System } from '../components/SystemComponent';
+import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import type { Reward } from '../logic/RewardGenerator';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
-import { TILE_SIZE } from '../constants';
-import type { BoarderComponent } from '../components/BoarderComponent';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 
 // ── Modal layout constants ─────────────────────────────────────────────────────
@@ -238,15 +241,11 @@ export class VictorySystem {
    * when a new run starts.
    */
   destroyEnemyShip(world: IWorld): void {
-    let enemyShipEntity: number | undefined;
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === 'ENEMY') { enemyShipEntity = entity; break; }
-    }
+    const enemyShipEntity = findEnemyShip(world)?.entity;
 
     // Shots and explosions still in flight belong to the fight that just ended.
-    for (const entity of world.query(['Projectile'])) world.destroyEntity(entity);
-    for (const entity of world.query(['Explosion']))  world.destroyEntity(entity);
+    for (const entity of world.query([Projectile])) world.destroyEntity(entity);
+    for (const entity of world.query([Explosion]))  world.destroyEntity(entity);
 
     if (enemyShipEntity === undefined) return;
 
@@ -254,8 +253,8 @@ export class VictorySystem {
     // damage (or left behind by an FTL escape) boarders are lost with it — as in FTL.
     if (this.victoryIsCrewKill) this.returnBoardersHome(world, enemyShipEntity);
 
-    for (const entity of world.query(['Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Owner])) {
+      const owner = world.get(entity, Owner);
       if (owner?.shipEntity === enemyShipEntity) world.destroyEntity(entity);
     }
     world.destroyEntity(enemyShipEntity);
@@ -263,10 +262,10 @@ export class VictorySystem {
 
   /** Moves every boarder standing on `fromShip` back onto a room tile of its home ship. */
   private returnBoardersHome(world: IWorld, fromShip: Entity): void {
-    for (const entity of world.query(['Crew', 'Owner', 'Boarder', 'Position'])) {
-      const owner   = world.getComponent<OwnerComponent>(entity, 'Owner');
-      const boarder = world.getComponent<BoarderComponent>(entity, 'Boarder');
-      const pos     = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of world.query([Crew, Owner, Boarder, Position])) {
+      const owner   = world.get(entity, Owner);
+      const boarder = world.get(entity, Boarder);
+      const pos     = world.get(entity, Position);
       if (owner === undefined || boarder === undefined || pos === undefined) continue;
       if (owner.shipEntity !== fromShip) continue;
 
@@ -276,9 +275,9 @@ export class VictorySystem {
       owner.shipEntity = boarder.homeShip;
       pos.x = tile.x;
       pos.y = tile.y;
-      const path = world.getComponent<PathfindingComponent>(entity, 'Pathfinding');
+      const path = world.get(entity, Pathfinding);
       if (path !== undefined) path.path = [];
-      world.removeComponent(entity, 'Boarder');
+      world.removeComponent(entity, Boarder);
     }
   }
 
@@ -288,13 +287,11 @@ export class VictorySystem {
    */
   private findReturnTile(world: IWorld, shipEntity: Entity): { x: number; y: number } | null {
     let fallback: { x: number; y: number } | null = null;
-    for (const roomEntity of world.query(['Room', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const pos = world.getComponent<PositionComponent>(roomEntity, 'Position');
+    for (const roomEntity of ownedBy(world, shipEntity, [Room, Position])) {
+      const pos = world.get(roomEntity, Position);
       if (pos === undefined) continue;
       const tile = { x: pos.x + TILE_SIZE / 2, y: pos.y + TILE_SIZE / 2 };
-      const sys  = world.getComponent<SystemComponent>(roomEntity, 'System');
+      const sys  = world.get(roomEntity, System);
       if (sys?.type === 'TELEPORTER') return tile;
       fallback ??= tile;
     }
@@ -304,24 +301,14 @@ export class VictorySystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private isEnemyAlive(world: IWorld): boolean {
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id !== 'ENEMY') continue;
-      const ship = world.getComponent<ShipComponent>(entity, 'Ship');
-      return ship !== undefined && ship.currentHull > 0;
-    }
-    return false;
+    const enemy = findEnemyShip(world);
+    return enemy !== null && enemy.ship.currentHull > 0;
   }
 
   private isPlayerDefeated(world: IWorld): boolean {
     // Condition 1: player hull ≤ 0.
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id !== 'PLAYER') continue;
-      const ship = world.getComponent<ShipComponent>(entity, 'Ship');
-      if (ship !== undefined && ship.currentHull <= 0) return true;
-      break;
-    }
+    const player = findPlayerShip(world);
+    if (player !== null && player.ship.currentHull <= 0) return true;
 
     // Condition 2: no living player crew left — aboard or boarding.
     // Dead crew entities are destroyed by CrewSystem / ProjectileSystem, so count the living.
@@ -334,11 +321,11 @@ export class VictorySystem {
    */
   private countLivingCrew(world: IWorld, faction: 'PLAYER' | 'ENEMY'): number {
     let count = 0;
-    for (const entity of world.query(['Crew', 'Owner'])) {
-      const crew    = world.getComponent<CrewComponent>(entity, 'Crew');
-      const owner   = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Crew, Owner])) {
+      const crew    = world.get(entity, Crew);
+      const owner   = world.get(entity, Owner);
       if (crew === undefined || owner === undefined || crew.health <= 0) continue;
-      const boarder = world.getComponent<BoarderComponent>(entity, 'Boarder');
+      const boarder = world.get(entity, Boarder);
       const side    = boarder?.homeShip ?? owner.shipEntity;
       if (this.getShipFaction(world, side) === faction) count++;
     }
@@ -346,7 +333,7 @@ export class VictorySystem {
   }
 
   private getShipFaction(world: IWorld, shipEntity: number): string | undefined {
-    const faction = world.getComponent<FactionComponent>(shipEntity, 'Faction');
+    const faction = world.get(shipEntity, Faction);
     return faction?.id;
   }
 

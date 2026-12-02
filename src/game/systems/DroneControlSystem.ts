@@ -1,16 +1,17 @@
 import { Time } from '../../engine/Time';
 import { AssetLoader } from '../../utils/AssetLoader';
 import { TILE_SIZE } from '../constants';
+import { Drone, type DroneComponent } from '../components/DroneComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner, type OwnerComponent } from '../components/OwnerComponent';
+import { Position, type PositionComponent } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { System, type SystemComponent } from '../components/SystemComponent';
+import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import type { ShipComponent } from '../components/ShipComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
-import type { DroneComponent } from '../components/DroneComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 import type { ProjectileComponent } from '../components/ProjectileComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 import type { DroneTemplate } from '../data/DroneTemplate';
 
 /** Pixels from the target ship's centre that external drones orbit. */
@@ -66,8 +67,8 @@ export class DroneControlSystem {
    * in the next fight costs a new drone part). Enemy drones are removed with their ship.
    */
   recallPlayerDrones(world: IWorld): void {
-    for (const entity of world.query(['Drone'])) {
-      const drone = world.getComponent<DroneComponent>(entity, 'Drone');
+    for (const entity of world.query([Drone])) {
+      const drone = world.get(entity, Drone);
       if (drone?.ownerFaction === 'PLAYER') world.destroyEntity(entity);
     }
     this.deployedCombat   = false;
@@ -83,9 +84,9 @@ export class DroneControlSystem {
     }
 
     // ── Per-frame drone AI ──────────────────────────────────────────────────────
-    for (const entity of world.query(['Drone', 'Position', 'Owner'])) {
-      const drone = world.getComponent<DroneComponent>(entity, 'Drone');
-      const pos   = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of world.query([Drone, Position, Owner])) {
+      const drone = world.get(entity, Drone);
+      const pos   = world.get(entity, Position);
       if (drone === undefined || pos === undefined) continue;
 
       switch (drone.droneType) {
@@ -110,8 +111,9 @@ export class DroneControlSystem {
   // ── Activation ─────────────────────────────────────────────────────────────
 
   private tryDeployDrones(world: IWorld): void {
-    const { shipEntity, ship } = this.getPlayerShip(world);
-    if (shipEntity === undefined || ship === undefined) return;
+    const player = findPlayerShip(world);
+    if (player === null) return;
+    const { entity: shipEntity, ship } = player;
 
     // Check DRONE_CONTROL system is powered.
     if (!this.isDroneControlPowered(world, shipEntity)) return;
@@ -169,7 +171,7 @@ export class DroneControlSystem {
       y: spawnPos.y,
     };
 
-    const { shipEntity } = this.getPlayerShip(world);
+    const shipEntity = findPlayerShip(world)?.entity;
     if (shipEntity === undefined) return false;
 
     const ownerComp: OwnerComponent = { _type: 'Owner', shipEntity };
@@ -307,23 +309,14 @@ export class DroneControlSystem {
 
   // ── World query helpers ────────────────────────────────────────────────────
 
-  private getPlayerShip(world: IWorld): { shipEntity: number | undefined; ship: ShipComponent | undefined } {
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id !== 'PLAYER') continue;
-      return { shipEntity: entity, ship: world.getComponent<ShipComponent>(entity, 'Ship') };
-    }
-    return { shipEntity: undefined, ship: undefined };
-  }
-
   private getPlayerShipCentre(world: IWorld): { x: number; y: number } | null {
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Position, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== 'PLAYER') continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos !== undefined && room !== undefined) {
         return {
           x: pos.x + (room.width  * TILE_SIZE) / 2,
@@ -335,13 +328,13 @@ export class DroneControlSystem {
   }
 
   private getEnemyShipCentre(world: IWorld): { x: number; y: number } | null {
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Position, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== 'ENEMY') continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos !== undefined && room !== undefined) {
         return {
           x: pos.x + (room.width  * TILE_SIZE) / 2,
@@ -357,15 +350,15 @@ export class DroneControlSystem {
   ): { cx: number; cy: number; system: SystemComponent | undefined } | null {
     let best: { cx: number; cy: number; system: SystemComponent; damage: number } | null = null;
 
-    for (const entity of world.query(['Room', 'Position', 'Owner', 'System'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Position, Owner, System])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== 'PLAYER') continue;
 
-      const sys  = world.getComponent<SystemComponent>(entity, 'System');
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const sys  = world.get(entity, System);
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (sys === undefined || pos === undefined || room === undefined) continue;
       if (sys.damageAmount <= 0) continue;
 
@@ -394,13 +387,13 @@ export class DroneControlSystem {
     factionId: 'PLAYER' | 'ENEMY',
   ): Array<{ entity: number; cx: number; cy: number }> {
     const result: Array<{ entity: number; cx: number; cy: number }> = [];
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Position, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== factionId) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos !== undefined && room !== undefined) {
         result.push({
           entity,
@@ -413,10 +406,8 @@ export class DroneControlSystem {
   }
 
   private isDroneControlPowered(world: IWorld, shipEntity: number): boolean {
-    for (const entity of world.query(['System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys?.type === 'DRONE_CONTROL') return sys.currentPower > 0;
     }
     return false;

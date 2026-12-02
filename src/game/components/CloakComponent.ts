@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 
 /**
@@ -17,3 +18,6 @@ export interface CloakComponent extends Component {
   /** Cooldown length in seconds after deactivation. */
   readonly maxCooldown: number;
 }
+
+/** Typed key: `world.get(entity, Cloak)`. */
+export const Cloak = componentKey<CloakComponent>('Cloak');

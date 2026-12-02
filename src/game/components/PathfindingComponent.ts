@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { GridCoord } from '../data/GridCoord';
 
@@ -16,3 +17,6 @@ export interface PathfindingComponent extends Component {
   /** Ordered list of grid waypoints from current position to target (Sprint 5). */
   path: GridCoord[];
 }
+
+/** Typed key: `world.get(entity, Pathfinding)`. */
+export const Pathfinding = componentKey<PathfindingComponent>('Pathfinding');

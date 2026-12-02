@@ -1,11 +1,11 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { getRaceStats } from '../logic/CrewStats';
+import { Crew } from '../components/CrewComponent';
+import { Oxygen } from '../components/OxygenComponent';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { OxygenComponent } from '../components/OxygenComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
 
 /** O2 level below which crew begin taking suffocation damage. */
 const SUFFOCATION_THRESHOLD = 5;
@@ -28,12 +28,12 @@ export class CrewSystem {
     // so we can look up O2 for any pixel position without nested queries.
     const roomData = this.collectRoomData(world);
 
-    const crewEntities = world.query(['Crew', 'Position']);
+    const crewEntities = world.query([Crew, Position]);
     const toDestroy: number[] = [];
 
     for (const entity of crewEntities) {
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
+      const crew = world.get(entity, Crew);
+      const pos  = world.get(entity, Position);
       if (crew === undefined || pos === undefined) continue;
 
       const room = this.getRoomAtPosition(pos.x, pos.y, roomData);
@@ -67,11 +67,11 @@ export class CrewSystem {
     world: IWorld,
   ): Array<{ left: number; top: number; right: number; bottom: number; o2: number; hasFire: boolean }> {
     const result: Array<{ left: number; top: number; right: number; bottom: number; o2: number; hasFire: boolean }> = [];
-    const entities = world.query(['Room', 'Oxygen', 'Position']);
+    const entities = world.query([Room, Oxygen, Position]);
     for (const entity of entities) {
-      const pos    = world.getComponent<PositionComponent>(entity, 'Position');
-      const room   = world.getComponent<RoomComponent>(entity, 'Room');
-      const oxygen = world.getComponent<OxygenComponent>(entity, 'Oxygen');
+      const pos    = world.get(entity, Position);
+      const room   = world.get(entity, Room);
+      const oxygen = world.get(entity, Oxygen);
       if (pos === undefined || room === undefined || oxygen === undefined) continue;
       result.push({
         left:    pos.x,

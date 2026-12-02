@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { Entity } from '../../engine/Entity';
 
@@ -14,3 +15,6 @@ export interface BoarderComponent extends Component {
   /** The ship entity this crew member belongs to and returns to. */
   readonly homeShip: Entity;
 }
+
+/** Typed key: `world.get(entity, Boarder)`. */
+export const Boarder = componentKey<BoarderComponent>('Boarder');

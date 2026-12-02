@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 
 /** Tracks the live state of an in-progress explosion animation. */
@@ -16,3 +17,6 @@ export interface ExplosionComponent extends Component {
   /** Number of frame columns in the spritesheet grid. */
   readonly columns: number;
 }
+
+/** Typed key: `world.get(entity, Explosion)`. */
+export const Explosion = componentKey<ExplosionComponent>('Explosion');

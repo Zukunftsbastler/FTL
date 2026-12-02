@@ -1,11 +1,11 @@
 import { GameStateData } from '../../../engine/GameState';
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
 import { ENEMY_PANEL_W, TOP_BAR_H } from '../../logic/CombatLayout';
+import { Cloak, type CloakComponent } from '../../components/CloakComponent';
+import { findPlayerShip, findEnemyShip } from '../../logic/ShipQueries';
+import type { ShipComponent } from '../../components/ShipComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CloakComponent } from '../../components/CloakComponent';
-import type { FactionComponent } from '../../components/FactionComponent';
-import type { ShipComponent } from '../../components/ShipComponent';
 import type { CombatHudLayout } from './CombatHudLayout';
 
 const DASH_FONT = '13px monospace';
@@ -26,22 +26,12 @@ export class TopBarRenderSystem {
   }
 
   update(world: IWorld): void {
-    let player: ShipComponent | undefined;
-    let enemy:  ShipComponent | undefined;
-    let cloak:  CloakComponent | undefined;
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      const ship    = world.getComponent<ShipComponent>(entity, 'Ship');
-      if (faction?.id === 'PLAYER') {
-        player = ship;
-        cloak  = world.getComponent<CloakComponent>(entity, 'Cloak');
-      } else if (faction?.id === 'ENEMY') {
-        enemy = ship;
-      }
-    }
+    const player = findPlayerShip(world);
+    const enemy  = findEnemyShip(world);
+    const cloak  = player !== null ? world.get(player.entity, Cloak) : undefined;
 
-    if (player !== undefined) this.drawResources(player);
-    if (enemy  !== undefined) this.drawEnemy(enemy);
+    if (player !== null)     this.drawResources(player.ship);
+    if (enemy  !== null)     this.drawEnemy(enemy.ship);
     if (cloak  !== undefined) this.drawCloak(cloak);
   }
 

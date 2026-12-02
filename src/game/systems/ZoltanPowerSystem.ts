@@ -1,10 +1,10 @@
 import { TILE_SIZE } from '../constants';
+import { Crew } from '../components/CrewComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { System, type SystemComponent } from '../components/SystemComponent';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 
 /**
  * Manages the Zoltan passive power ability.
@@ -20,8 +20,8 @@ import type { SystemComponent } from '../components/SystemComponent';
 export class ZoltanPowerSystem {
   update(world: IWorld): void {
     // ── 1. Reset zoltanBonus on all systems ───────────────────────────────────
-    for (const entity of world.query(['System'])) {
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of world.query([System])) {
+      const sys = world.get(entity, System);
       if (sys !== undefined) sys.zoltanBonus = 0;
     }
 
@@ -29,14 +29,14 @@ export class ZoltanPowerSystem {
     const rooms = this.collectRoomData(world);
 
     // ── 3. Apply +1 zoltanBonus for each Zoltan in a system room ─────────────
-    for (const entity of world.query(['Crew', 'Position', 'Owner'])) {
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+    for (const entity of world.query([Crew, Position, Owner])) {
+      const crew = world.get(entity, Crew);
       if (crew?.race !== 'ZOLTAN') continue;
 
-      const pos = world.getComponent<PositionComponent>(entity, 'Position');
+      const pos = world.get(entity, Position);
       if (pos === undefined) continue;
 
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
 
       // Find the room this Zoltan occupies (on their own ship).
@@ -70,10 +70,10 @@ export class ZoltanPowerSystem {
       system: SystemComponent | undefined;
     }> = [];
 
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
-      const pos     = world.getComponent<PositionComponent>(entity, 'Position');
-      const room    = world.getComponent<RoomComponent>(entity, 'Room');
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Position, Owner])) {
+      const pos     = world.get(entity, Position);
+      const room    = world.get(entity, Room);
+      const ownerComp = world.get(entity, Owner);
       if (pos === undefined || room === undefined || ownerComp === undefined) continue;
 
       result.push({
@@ -82,7 +82,7 @@ export class ZoltanPowerSystem {
         top:    pos.y,
         right:  pos.x + room.width  * TILE_SIZE,
         bottom: pos.y + room.height * TILE_SIZE,
-        system: world.getComponent<SystemComponent>(entity, 'System'),
+        system: world.get(entity, System),
       });
     }
     return result;

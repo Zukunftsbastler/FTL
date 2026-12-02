@@ -1,8 +1,7 @@
 import { AssetLoader } from '../../utils/AssetLoader';
+import { System } from '../components/SystemComponent';
+import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { SystemType } from '../data/SystemType';
 import type { StoreInventory, StoreItem } from '../data/StoreInventory';
@@ -68,18 +67,11 @@ export class StoreGenerator {
 
   private static getPlayerSystemTypes(world: IWorld): Set<string> {
     const owned = new Set<string>();
-    // Find player ship entity.
-    let playerShipEntity: number | null = null;
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === 'PLAYER') { playerShipEntity = entity; break; }
-    }
-    if (playerShipEntity === null) return owned;
+    const player = findPlayerShip(world);
+    if (player === null) return owned;
 
-    for (const entity of world.query(['System', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (owner?.shipEntity !== playerShipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, player.entity, [System])) {
+      const sys = world.get(entity, System);
       if (sys !== undefined) owned.add(sys.type);
     }
     return owned;

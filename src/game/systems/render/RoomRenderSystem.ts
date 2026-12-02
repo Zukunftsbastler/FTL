@@ -1,14 +1,15 @@
 import { TILE_SIZE } from '../../constants';
+import { Crew } from '../../components/CrewComponent';
+import { Cloak } from '../../components/CloakComponent';
+import { Faction } from '../../components/FactionComponent';
+import { Owner } from '../../components/OwnerComponent';
+import { Oxygen } from '../../components/OxygenComponent';
+import { Position, type PositionComponent } from '../../components/PositionComponent';
+import { Room } from '../../components/RoomComponent';
+import { System, type SystemComponent } from '../../components/SystemComponent';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CloakComponent } from '../../components/CloakComponent';
-import type { FactionComponent } from '../../components/FactionComponent';
-import type { OwnerComponent } from '../../components/OwnerComponent';
-import type { OxygenComponent } from '../../components/OxygenComponent';
-import type { PositionComponent } from '../../components/PositionComponent';
-import type { RoomComponent } from '../../components/RoomComponent';
-import type { SystemComponent } from '../../components/SystemComponent';
 import type { ProjectileSystem } from '../ProjectileSystem';
 
 const LABEL_COLOR = '#88aadd';
@@ -38,20 +39,20 @@ export class RoomRenderSystem {
     const playerRoomsWithCrew = this.buildPlayerRoomsWithCrew(world);
 
     const cloakedShips = new Set<Entity>();
-    for (const shipEntity of world.query(['Cloak'])) {
-      if (world.getComponent<CloakComponent>(shipEntity, 'Cloak')?.isActive === true) cloakedShips.add(shipEntity);
+    for (const shipEntity of world.query([Cloak])) {
+      if (world.get(shipEntity, Cloak)?.isActive === true) cloakedShips.add(shipEntity);
     }
 
-    for (const entity of world.query(['Room', 'Position'])) {
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of world.query([Room, Position])) {
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos === undefined || room === undefined) continue;
 
       const pw = room.width  * TILE_SIZE;
       const ph = room.height * TILE_SIZE;
 
       // O2 overlay — red tint proportional to depletion.
-      const oxygen = world.getComponent<OxygenComponent>(entity, 'Oxygen');
+      const oxygen = world.get(entity, Oxygen);
       if (oxygen !== undefined && oxygen.level < 100) {
         const alpha = ((100 - oxygen.level) / 100) * O2_OVERLAY_MAX_ALPHA;
         this.renderer.drawRect(pos.x, pos.y, pw, ph, `rgba(200,30,30,${alpha.toFixed(3)})`, true);
@@ -65,7 +66,7 @@ export class RoomRenderSystem {
       if (room.system !== undefined) {
         this.renderer.drawText(room.system, pos.x + pw / 2, pos.y + ph / 2, LABEL_FONT, LABEL_COLOR, 'center');
 
-        const system = world.getComponent<SystemComponent>(entity, 'System');
+        const system = world.get(entity, System);
         if (system !== undefined) {
           this.renderer.drawText(
             this.buildPowerBar(system.currentPower, system.maxCapacity),
@@ -77,7 +78,7 @@ export class RoomRenderSystem {
         }
       }
 
-      const roomOwner = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const roomOwner = world.get(entity, Owner);
       if (roomOwner !== undefined && cloakedShips.has(roomOwner.shipEntity)) {
         this.renderer.drawRect(pos.x, pos.y, pw, ph, CLOAK_OVERLAY, true);
       }
@@ -121,25 +122,25 @@ export class RoomRenderSystem {
   /** Room entities of the player ship that contain at least one player crew member. */
   private buildPlayerRoomsWithCrew(world: IWorld): Set<Entity> {
     const isPlayerOwned = (e: Entity): boolean => {
-      const owner = world.getComponent<OwnerComponent>(e, 'Owner');
+      const owner = world.get(e, Owner);
       return owner !== undefined
-        && world.getComponent<FactionComponent>(owner.shipEntity, 'Faction')?.id === 'PLAYER';
+        && world.get(owner.shipEntity, Faction)?.id === 'PLAYER';
     };
 
     const crewPositions: Array<{ x: number; y: number }> = [];
-    for (const entity of world.query(['Crew', 'Position', 'Owner'])) {
+    for (const entity of world.query([Crew, Position, Owner])) {
       if (!isPlayerOwned(entity)) continue;
-      const pos = world.getComponent<PositionComponent>(entity, 'Position');
+      const pos = world.get(entity, Position);
       if (pos !== undefined) crewPositions.push({ x: pos.x, y: pos.y });
     }
 
     const result = new Set<Entity>();
     if (crewPositions.length === 0) return result;
 
-    for (const entity of world.query(['Room', 'Position', 'Owner'])) {
+    for (const entity of world.query([Room, Position, Owner])) {
       if (!isPlayerOwned(entity)) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos === undefined || room === undefined) continue;
       const rw = room.width  * TILE_SIZE;
       const rh = room.height * TILE_SIZE;

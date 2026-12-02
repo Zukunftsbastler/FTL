@@ -2,19 +2,20 @@ import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { awardXP } from '../logic/CrewXP';
 import { FIRE_HEALTH_INITIAL, BREACH_HEALTH_INITIAL } from './OxygenSystem';
+import { Crew } from '../components/CrewComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position } from '../components/PositionComponent';
+import { Projectile, type ProjectileComponent } from '../components/ProjectileComponent';
+import { Reactor } from '../components/ReactorComponent';
+import { Room } from '../components/RoomComponent';
+import { Shield } from '../components/ShieldComponent';
+import { Ship } from '../components/ShipComponent';
+import { System } from '../components/SystemComponent';
+import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
 import type { ExplosionSystem } from './ExplosionSystem';
 import type { ParticleSystem } from './ParticleSystem';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { ProjectileComponent } from '../components/ProjectileComponent';
-import type { ReactorComponent } from '../components/ReactorComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { ShieldComponent } from '../components/ShieldComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 
 /** Direct HP dealt to every crew member standing in a room hit by a projectile. */
 const CREW_HIT_DAMAGE = 15;
@@ -126,10 +127,10 @@ export class ProjectileSystem {
     this.playerMissileHitEnemyThisUpdate = false;
     const dt = Math.min(Time.deltaTime, MAX_DT);
 
-    const entities = world.query(['Projectile', 'Position']);
+    const entities = world.query([Projectile, Position]);
     for (const entity of entities) {
-      const proj = world.getComponent<ProjectileComponent>(entity, 'Projectile');
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
+      const proj = world.get(entity, Projectile);
+      const pos  = world.get(entity, Position);
       if (proj === undefined || pos === undefined) continue;
 
       // ── Accuracy roll (once per projectile) ───────────────────────────────
@@ -162,10 +163,8 @@ export class ProjectileSystem {
 
             // Reactive tutorial: player MISSILE successfully hitting enemy.
             if (proj.weaponType === 'MISSILE' && !proj.isEnemyOrigin) {
-              const missileOwner = world.getComponent<OwnerComponent>(proj.targetRoomEntity, 'Owner');
-              const missileFac   = world.getComponent<FactionComponent>(
-                missileOwner?.shipEntity ?? -1, 'Faction',
-              );
+              const missileOwner = world.get(proj.targetRoomEntity, Owner);
+              const missileFac   = world.get(missileOwner?.shipEntity ?? -1, Faction);
               if (missileFac?.id === 'ENEMY') {
                 this.playerMissileHitEnemyThisUpdate = true;
               }
@@ -255,10 +254,10 @@ export class ProjectileSystem {
     // Missiles pierce shields.
     if (proj.weaponType === 'MISSILE') return false;
 
-    const ownerComp = world.getComponent<OwnerComponent>(targetRoomEntity, 'Owner');
+    const ownerComp = world.get(targetRoomEntity, Owner);
     if (ownerComp === undefined) return false;
 
-    const shield = world.getComponent<ShieldComponent>(ownerComp.shipEntity, 'Shield');
+    const shield = world.get(ownerComp.shipEntity, Shield);
     if (shield === undefined) return false;
 
     const activeLayers = Math.floor(shield.currentLayers);
@@ -274,7 +273,7 @@ export class ProjectileSystem {
       activeLayers === 1 &&
       !proj.isEnemyOrigin
     ) {
-      const fac = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const fac = world.get(ownerComp.shipEntity, Faction);
       if (fac?.id === 'ENEMY') {
         this.laserCollapsedEnemyShieldThisUpdate = true;
       }
@@ -294,10 +293,8 @@ export class ProjectileSystem {
    * temporarily disrupting shield recharge until repaired.
    */
   private applyIonToShieldsSystem(world: IWorld, shipEntity: number, ionDamage: number): void {
-    for (const roomEntity of world.query(['System', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+    for (const roomEntity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(roomEntity, System);
       if (sys?.type === 'SHIELDS') {
         sys.damageAmount += ionDamage;
         return;
@@ -306,9 +303,9 @@ export class ProjectileSystem {
   }
 
   private getTargetShipEvasion(world: IWorld, targetRoomEntity: number): number {
-    const ownerComp = world.getComponent<OwnerComponent>(targetRoomEntity, 'Owner');
+    const ownerComp = world.get(targetRoomEntity, Owner);
     if (ownerComp === undefined) return 0;
-    const ship = world.getComponent<ShipComponent>(ownerComp.shipEntity, 'Ship');
+    const ship = world.get(ownerComp.shipEntity, Ship);
     return ship?.evasion ?? 0;
   }
 
@@ -316,16 +313,16 @@ export class ProjectileSystem {
     world: IWorld,
     originalTarget: number,
   ): { entity: number; x: number; y: number } | null {
-    const ownerComp = world.getComponent<OwnerComponent>(originalTarget, 'Owner');
+    const ownerComp = world.get(originalTarget, Owner);
     if (ownerComp === undefined) return null;
 
     const candidates: Array<{ entity: number; x: number; y: number }> = [];
-    for (const roomEntity of world.query(['Room', 'Position', 'Owner'])) {
+    for (const roomEntity of world.query([Room, Position, Owner])) {
       if (roomEntity === originalTarget) continue;
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
+      const owner = world.get(roomEntity, Owner);
       if (owner?.shipEntity !== ownerComp.shipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(roomEntity, 'Position');
-      const room = world.getComponent<RoomComponent>(roomEntity, 'Room');
+      const pos  = world.get(roomEntity, Position);
+      const room = world.get(roomEntity, Room);
       if (pos === undefined || room === undefined) continue;
       candidates.push({
         entity: roomEntity,
@@ -341,9 +338,9 @@ export class ProjectileSystem {
   private applyImpact(world: IWorld, proj: ProjectileComponent): void {
     if (proj.targetRoomEntity === undefined) return;
 
-    const room      = world.getComponent<RoomComponent>(proj.targetRoomEntity, 'Room');
-    const system    = world.getComponent<SystemComponent>(proj.targetRoomEntity, 'System');
-    const ownerComp = world.getComponent<OwnerComponent>(proj.targetRoomEntity, 'Owner');
+    const room      = world.get(proj.targetRoomEntity, Room);
+    const system    = world.get(proj.targetRoomEntity, System);
+    const ownerComp = world.get(proj.targetRoomEntity, Owner);
 
     // Physical damage: reduce system capacity by actual weapon damage (clamped to remaining capacity).
     if (proj.damage > 0 && system !== undefined && system.maxCapacity > 0) {
@@ -355,7 +352,7 @@ export class ProjectileSystem {
         system.currentPower = system.maxCapacity;
         // Refund the lost power to the ship's reactor so it isn't permanently leaked.
         if (ownerComp !== undefined) {
-          const reactor = world.getComponent<ReactorComponent>(ownerComp.shipEntity, 'Reactor');
+          const reactor = world.get(ownerComp.shipEntity, Reactor);
           if (reactor !== undefined) reactor.currentPower += lostPower;
         }
       }
@@ -368,7 +365,7 @@ export class ProjectileSystem {
 
     if (proj.damage > 0) {
       if (ownerComp === undefined) return;
-      const ship = world.getComponent<ShipComponent>(ownerComp.shipEntity, 'Ship');
+      const ship = world.get(ownerComp.shipEntity, Ship);
       if (ship !== undefined && ship.currentHull > 0) {
         ship.currentHull -= proj.damage;
         if (ship.currentHull < 0) ship.currentHull = 0;
@@ -398,8 +395,8 @@ export class ProjectileSystem {
    * the hit room.  Destroys any crew whose health reaches 0.
    */
   private damageCrew(world: IWorld, targetRoomEntity: number, damage: number): void {
-    const roomPos  = world.getComponent<PositionComponent>(targetRoomEntity, 'Position');
-    const roomComp = world.getComponent<RoomComponent>(targetRoomEntity, 'Room');
+    const roomPos  = world.get(targetRoomEntity, Position);
+    const roomComp = world.get(targetRoomEntity, Room);
     if (roomPos === undefined || roomComp === undefined) return;
 
     const left   = roomPos.x;
@@ -408,11 +405,11 @@ export class ProjectileSystem {
     const bottom = roomPos.y + roomComp.height * TILE_SIZE;
 
     const toDestroy: number[] = [];
-    for (const crewEntity of world.query(['Crew', 'Position'])) {
-      const pos  = world.getComponent<PositionComponent>(crewEntity, 'Position');
+    for (const crewEntity of world.query([Crew, Position])) {
+      const pos  = world.get(crewEntity, Position);
       if (pos === undefined) continue;
       if (pos.x >= left && pos.x < right && pos.y >= top && pos.y < bottom) {
-        const crew = world.getComponent<CrewComponent>(crewEntity, 'Crew');
+        const crew = world.get(crewEntity, Crew);
         if (crew === undefined) continue;
         crew.health -= damage;
         if (crew.health <= 0) toDestroy.push(crewEntity);
@@ -422,27 +419,20 @@ export class ProjectileSystem {
   }
 
   private awardGunneryXP(world: IWorld): void {
-    // Locate the player ship entity.
-    let playerShipEntity: number | undefined;
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === 'PLAYER') { playerShipEntity = entity; break; }
-    }
+    const playerShipEntity = findPlayerShip(world)?.entity;
     if (playerShipEntity === undefined) return;
 
     // Find the WEAPONS room entity owned by the player ship.
     let weaponsRoomEntity: number | undefined;
-    for (const entity of world.query(['Room', 'System', 'Owner'])) {
-      const owner  = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (owner?.shipEntity !== playerShipEntity) continue;
-      const system = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, playerShipEntity, [Room, System])) {
+      const system = world.get(entity, System);
       if (system?.type === 'WEAPONS') { weaponsRoomEntity = entity; break; }
     }
     if (weaponsRoomEntity === undefined) return;
 
     // Get the room bounds so we can check if a crew member is inside.
-    const roomPos  = world.getComponent<PositionComponent>(weaponsRoomEntity, 'Position');
-    const roomComp = world.getComponent<RoomComponent>(weaponsRoomEntity, 'Room');
+    const roomPos  = world.get(weaponsRoomEntity, Position);
+    const roomComp = world.get(weaponsRoomEntity, Room);
     if (roomPos === undefined || roomComp === undefined) return;
 
     const left   = roomPos.x;
@@ -451,13 +441,11 @@ export class ProjectileSystem {
     const bottom = roomPos.y + roomComp.height * TILE_SIZE;
 
     // Award XP to any player crew member currently inside the WEAPONS room.
-    for (const entity of world.query(['Crew', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (owner?.shipEntity !== playerShipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of ownedBy(world, playerShipEntity, [Crew, Position])) {
+      const pos  = world.get(entity, Position);
       if (pos === undefined) continue;
       if (pos.x >= left && pos.x < right && pos.y >= top && pos.y < bottom) {
-        const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+        const crew = world.get(entity, Crew);
         if (crew !== undefined) awardXP(crew, 'gunnery', 1);
       }
     }

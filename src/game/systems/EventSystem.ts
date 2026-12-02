@@ -1,14 +1,13 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { GameStateData } from '../../engine/GameState';
+import { Crew } from '../components/CrewComponent';
+import { System } from '../components/SystemComponent';
+import { findPlayerShip } from '../logic/ShipQueries';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 import type { ChoiceRequirement, EventChoice, EventReward, EventTemplate } from '../data/EventTemplate';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { FactionComponent } from '../components/FactionComponent';
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 const MODAL_W       = 660;
@@ -303,8 +302,8 @@ export class EventSystem {
 
     if (kind === 'crew') {
       const race = parts[1];
-      return world.query(['Crew']).some((e) => {
-        const crew = world.getComponent<CrewComponent>(e, 'Crew');
+      return world.query([Crew]).some((e) => {
+        const crew = world.get(e, Crew);
         return crew?.race === race;
       });
     }
@@ -312,20 +311,15 @@ export class EventSystem {
     if (kind === 'system') {
       const sysType = parts[1];
       const level   = parseInt(parts[2], 10);
-      return world.query(['System']).some((e) => {
-        const sys = world.getComponent<SystemComponent>(e, 'System');
+      return world.query([System]).some((e) => {
+        const sys = world.get(e, System);
         return sys !== undefined && sys.type === sysType && sys.maxCapacity >= level;
       });
     }
 
     if (kind === 'scrap') {
       const amount = parseInt(parts[1], 10);
-      return world.query(['Ship', 'Faction']).some((e) => {
-        const faction = world.getComponent<FactionComponent>(e, 'Faction');
-        if (faction?.id !== 'PLAYER') return false;
-        const ship = world.getComponent<ShipComponent>(e, 'Ship');
-        return (ship?.scrap ?? 0) >= amount;
-      });
+      return (findPlayerShip(world)?.ship.scrap ?? 0) >= amount;
     }
 
     if (kind === 'drone') {
@@ -351,8 +345,8 @@ export class EventSystem {
     // ── Installed system ──────────────────────────────────────────────────────
     if (req.system !== undefined) {
       const { type, minLevel } = req.system;
-      const has = world.query(['System']).some((e) => {
-        const sys = world.getComponent<SystemComponent>(e, 'System');
+      const has = world.query([System]).some((e) => {
+        const sys = world.get(e, System);
         return sys !== undefined && sys.type === type && sys.maxCapacity >= minLevel;
       });
       if (!has) return false;
@@ -361,8 +355,8 @@ export class EventSystem {
     // ── Crew race ─────────────────────────────────────────────────────────────
     if (req.crewRace !== undefined) {
       const race = req.crewRace;
-      const has  = world.query(['Crew']).some((e) => {
-        const crew = world.getComponent<CrewComponent>(e, 'Crew');
+      const has  = world.query([Crew]).some((e) => {
+        const crew = world.get(e, Crew);
         return crew?.race === race;
       });
       if (!has) return false;
@@ -371,14 +365,7 @@ export class EventSystem {
     // ── Resources ─────────────────────────────────────────────────────────────
     if (req.resource !== undefined) {
       const r = req.resource;
-      let playerShip: ShipComponent | undefined;
-      for (const entity of world.query(['Ship', 'Faction'])) {
-        const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-        if (faction?.id === 'PLAYER') {
-          playerShip = world.getComponent<ShipComponent>(entity, 'Ship');
-          break;
-        }
-      }
+      const playerShip = findPlayerShip(world)?.ship;
       if (playerShip === undefined) return false;
       if (r.scrap      !== undefined && playerShip.scrap      < r.scrap)      return false;
       if (r.fuel       !== undefined && playerShip.fuel       < r.fuel)       return false;
@@ -388,14 +375,7 @@ export class EventSystem {
 
     // ── Max hull percent ──────────────────────────────────────────────────────
     if (req.maxHullPercent !== undefined) {
-      let playerShip: ShipComponent | undefined;
-      for (const entity of world.query(['Ship', 'Faction'])) {
-        const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-        if (faction?.id === 'PLAYER') {
-          playerShip = world.getComponent<ShipComponent>(entity, 'Ship');
-          break;
-        }
-      }
+      const playerShip = findPlayerShip(world)?.ship;
       if (playerShip === undefined) return false;
       const hullPct = (playerShip.currentHull / Math.max(playerShip.maxHull, 1)) * 100;
       if (hullPct > req.maxHullPercent) return false;

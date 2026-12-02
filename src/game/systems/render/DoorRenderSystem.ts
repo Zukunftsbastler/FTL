@@ -1,8 +1,8 @@
 import { TILE_SIZE } from '../../constants';
+import { Door } from '../../components/DoorComponent';
+import { Position } from '../../components/PositionComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { DoorComponent } from '../../components/DoorComponent';
-import type { PositionComponent } from '../../components/PositionComponent';
 
 const DOOR_THICK    = 8;
 const DOOR_HALF     = Math.floor(DOOR_THICK / 2);
@@ -23,9 +23,9 @@ export class DoorRenderSystem {
   }
 
   update(world: IWorld): void {
-    for (const entity of world.query(['Door', 'Position'])) {
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const door = world.getComponent<DoorComponent>(entity, 'Door');
+    for (const entity of world.query([Door, Position])) {
+      const pos  = world.get(entity, Position);
+      const door = world.get(entity, Door);
       if (pos === undefined || door === undefined) continue;
 
       if (door.isVertical) {

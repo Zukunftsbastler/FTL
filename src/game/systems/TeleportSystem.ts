@@ -1,14 +1,15 @@
 import { TILE_SIZE } from '../constants';
+import { Crew } from '../components/CrewComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Pathfinding } from '../components/PathfindingComponent';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { Selectable } from '../components/SelectableComponent';
+import { System } from '../components/SystemComponent';
+import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
 import type { BoarderComponent } from '../components/BoarderComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SelectableComponent } from '../components/SelectableComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 
 /**
  * Handles crew teleportation from the player TELEPORTER room to a random enemy room.
@@ -28,14 +29,8 @@ export class TeleportSystem {
   update(world: IWorld): void {
     if (!this.input.isKeyJustPressed('KeyT')) return;
 
-    // Find the player and enemy ship entities.
-    let playerShipEntity: number | undefined;
-    let enemyShipEntity:  number | undefined;
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if      (faction?.id === 'PLAYER') playerShipEntity = entity;
-      else if (faction?.id === 'ENEMY')  enemyShipEntity  = entity;
-    }
+    const playerShipEntity = findPlayerShip(world)?.entity;
+    const enemyShipEntity  = findEnemyShip(world)?.entity;
     if (playerShipEntity === undefined || enemyShipEntity === undefined) return;
 
     // TELEPORTER system must exist and be powered.
@@ -52,14 +47,14 @@ export class TeleportSystem {
     const { left, top, right, bottom } = teleporterBounds;
 
     // Teleport every selected player crew member standing in the TELEPORTER room.
-    for (const crewEntity of world.query(['Crew', 'Selectable', 'Position', 'Owner'])) {
-      const selectable = world.getComponent<SelectableComponent>(crewEntity, 'Selectable');
+    for (const crewEntity of world.query([Crew, Selectable, Position, Owner])) {
+      const selectable = world.get(crewEntity, Selectable);
       if (selectable?.isSelected !== true) continue;
 
-      const owner = world.getComponent<OwnerComponent>(crewEntity, 'Owner');
+      const owner = world.get(crewEntity, Owner);
       if (owner?.shipEntity !== playerShipEntity) continue;
 
-      const pos = world.getComponent<PositionComponent>(crewEntity, 'Position');
+      const pos = world.get(crewEntity, Position);
       if (pos === undefined) continue;
 
       // Crew must be inside the TELEPORTER room.
@@ -79,7 +74,7 @@ export class TeleportSystem {
       world.addComponent(crewEntity, boarder);
 
       // Clear pathfinding — the old ship's layout is no longer valid.
-      const pathComp = world.getComponent<PathfindingComponent>(crewEntity, 'Pathfinding');
+      const pathComp = world.get(crewEntity, Pathfinding);
       if (pathComp !== undefined) {
         pathComp.path    = [];
         pathComp.targetX = 0;
@@ -94,10 +89,8 @@ export class TeleportSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private isTeleporterPowered(world: IWorld, shipEntity: number): boolean {
-    for (const roomEntity of world.query(['System', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+    for (const roomEntity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(roomEntity, System);
       if (sys?.type === 'TELEPORTER' && sys.currentPower > 0) return true;
     }
     return false;
@@ -107,13 +100,11 @@ export class TeleportSystem {
     world: IWorld,
     shipEntity: number,
   ): { left: number; top: number; right: number; bottom: number } | null {
-    for (const roomEntity of world.query(['Room', 'Position', 'System', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+    for (const roomEntity of ownedBy(world, shipEntity, [Room, Position, System])) {
+      const sys = world.get(roomEntity, System);
       if (sys?.type !== 'TELEPORTER') continue;
-      const pos  = world.getComponent<PositionComponent>(roomEntity, 'Position');
-      const room = world.getComponent<RoomComponent>(roomEntity, 'Room');
+      const pos  = world.get(roomEntity, Position);
+      const room = world.get(roomEntity, Room);
       if (pos === undefined || room === undefined) return null;
       return {
         left:   pos.x,
@@ -130,11 +121,9 @@ export class TeleportSystem {
     enemyShipEntity: number,
   ): Array<{ x: number; y: number }> {
     const result: Array<{ x: number; y: number }> = [];
-    for (const roomEntity of world.query(['Room', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (owner?.shipEntity !== enemyShipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(roomEntity, 'Position');
-      const room = world.getComponent<RoomComponent>(roomEntity, 'Room');
+    for (const roomEntity of ownedBy(world, enemyShipEntity, [Room, Position])) {
+      const pos  = world.get(roomEntity, Position);
+      const room = world.get(roomEntity, Room);
       if (pos === undefined || room === undefined) continue;
       // Land on the centre of a random tile. The room centre of a 2×2 room is a tile
       // corner, which leaves the crew member between four tiles.

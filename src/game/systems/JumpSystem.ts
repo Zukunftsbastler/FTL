@@ -3,15 +3,14 @@ import { TILE_SIZE } from '../constants';
 import { ENEMY_PANEL_W } from '../logic/CombatLayout';
 import { GameStateData } from '../../engine/GameState';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
+import { Crew } from '../components/CrewComponent';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { System } from '../components/SystemComponent';
+import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
 
 // ── FTL button layout ─────────────────────────────────────────────────────────
 export const FTL_BTN_W     = 160;
@@ -87,18 +86,9 @@ export class JumpSystem {
    * Returns the updated charge (0.0–1.0).
    */
   private chargeFtlDrive(world: IWorld, dt: number): number {
-    let playerShipEntity: number | null = null;
-    let playerShip: ShipComponent | undefined;
-
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === 'PLAYER') {
-        playerShipEntity = entity;
-        playerShip       = world.getComponent<ShipComponent>(entity, 'Ship');
-        break;
-      }
-    }
-    if (playerShip === undefined || playerShipEntity === null) return 0;
+    const player = findPlayerShip(world);
+    if (player === null) return 0;
+    const { entity: playerShipEntity, ship: playerShip } = player;
 
     // Gather system data and room bounds for ENGINES and PILOTING.
     let enginePower   = 0;
@@ -106,12 +96,10 @@ export class JumpSystem {
     let engineBounds:  { x: number; y: number; w: number; h: number } | null = null;
     let pilotingBounds: { x: number; y: number; w: number; h: number } | null = null;
 
-    for (const entity of world.query(['System', 'Position', 'Room', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerShipEntity) continue;
-      const sys  = world.getComponent<SystemComponent>(entity, 'System');
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of ownedBy(world, playerShipEntity, [System, Position, Room])) {
+      const sys  = world.get(entity, System);
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (sys === undefined || pos === undefined || room === undefined) continue;
 
       if (sys.type === 'ENGINES') {
@@ -153,10 +141,8 @@ export class JumpSystem {
     shipEntity: number,
     bounds: { x: number; y: number; w: number; h: number },
   ): boolean {
-    for (const entity of world.query(['Crew', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const pos = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of ownedBy(world, shipEntity, [Crew, Position])) {
+      const pos = world.get(entity, Position);
       if (pos === undefined) continue;
       if (
         pos.x >= bounds.x && pos.x < bounds.x + bounds.w &&

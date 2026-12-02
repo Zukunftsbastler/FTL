@@ -1,7 +1,7 @@
+import { Position, type PositionComponent } from '../components/PositionComponent';
+import { Projectile, type ProjectileComponent } from '../components/ProjectileComponent';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { ProjectileComponent } from '../components/ProjectileComponent';
 
 /**
  * Renders all in-flight projectiles with procedural VFX:
@@ -20,9 +20,9 @@ export class ProjectileRenderSystem {
     const ctx = this.renderer.getContext();
     ctx.save();
 
-    for (const entity of world.query(['Projectile', 'Position'])) {
-      const proj = world.getComponent<ProjectileComponent>(entity, 'Projectile');
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of world.query([Projectile, Position])) {
+      const proj = world.get(entity, Projectile);
+      const pos  = world.get(entity, Position);
       if (proj === undefined || pos === undefined) continue;
 
       // Skip projectiles that have already reached their destination.

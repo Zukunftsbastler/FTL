@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { Entity } from '../../engine/Entity';
 
@@ -10,3 +11,6 @@ export interface OwnerComponent extends Component {
   /** The ship root entity this entity belongs to. Mutable to support crew boarding/teleportation. */
   shipEntity: Entity;
 }
+
+/** Typed key: `world.get(entity, Owner)`. */
+export const Owner = componentKey<OwnerComponent>('Owner');

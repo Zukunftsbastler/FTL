@@ -2,16 +2,17 @@ import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { getRaceStats } from '../logic/CrewStats';
 import { Pathfinder } from '../../utils/Pathfinder';
+import { Crew } from '../components/CrewComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Pathfinding } from '../components/PathfindingComponent';
+import { Position } from '../components/PositionComponent';
+import { Door } from '../components/DoorComponent';
+import { Room } from '../components/RoomComponent';
+import { Selectable } from '../components/SelectableComponent';
+import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { DoorComponent } from '../components/DoorComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SelectableComponent } from '../components/SelectableComponent';
 
 /** Base linear movement speed in pixels per second (~2.3 tiles/s at TILE_SIZE=35). */
 const CREW_SPEED = 80;
@@ -63,8 +64,8 @@ export class MovementSystem {
    */
   private syncDoorStates(world: IWorld): void {
     const allInteriorPairs = new Set<string>();
-    for (const entity of world.query(['Door', 'Owner'])) {
-      const door = world.getComponent<DoorComponent>(entity, 'Door');
+    for (const entity of world.query([Door, Owner])) {
+      const door = world.get(entity, Door);
       if (door === undefined) continue;
       if (door.roomA === 'SPACE' || door.roomB === 'SPACE') continue;
       // Include every interior door regardless of isOpen — friendly crew pass through freely.
@@ -82,11 +83,7 @@ export class MovementSystem {
     const mouse = this.input.getMousePosition();
 
     // Resolve the player ship entity and its pixel origin.
-    let playerShipEntity: number | undefined;
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === 'PLAYER') { playerShipEntity = entity; break; }
-    }
+    const playerShipEntity = findPlayerShip(world)?.entity;
     if (playerShipEntity === undefined) return;
 
     const origin = this.getShipOrigin(world, playerShipEntity);
@@ -95,19 +92,19 @@ export class MovementSystem {
     const targetGridX = Math.floor((mouse.x - origin.x) / TILE_SIZE);
     const targetGridY = Math.floor((mouse.y - origin.y) / TILE_SIZE);
 
-    const entities = world.query(['Crew', 'Selectable', 'Pathfinding', 'Position', 'Owner']);
+    const entities = world.query([Crew, Selectable, Pathfinding, Position, Owner]);
 
     for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
 
       // Only allow commanding PLAYER crew.
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== 'PLAYER') continue;
 
-      const selectable  = world.getComponent<SelectableComponent>(entity, 'Selectable');
-      const pathfinding = world.getComponent<PathfindingComponent>(entity, 'Pathfinding');
-      const pos         = world.getComponent<PositionComponent>(entity, 'Position');
+      const selectable  = world.get(entity, Selectable);
+      const pathfinding = world.get(entity, Pathfinding);
+      const pos         = world.get(entity, Position);
       if (selectable === undefined || pathfinding === undefined || pos === undefined) continue;
       if (!selectable.isSelected) continue;
 
@@ -131,15 +128,15 @@ export class MovementSystem {
 
   private advanceCrewAlongPaths(world: IWorld): void {
     const dt = Time.deltaTime;
-    const entities = world.query(['Crew', 'Pathfinding', 'Position', 'Owner']);
+    const entities = world.query([Crew, Pathfinding, Position, Owner]);
 
     for (const entity of entities) {
-      const ownerComp   = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const ownerComp   = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
 
-      const crew        = world.getComponent<CrewComponent>(entity, 'Crew');
-      const pos         = world.getComponent<PositionComponent>(entity, 'Position');
-      const pathfinding = world.getComponent<PathfindingComponent>(entity, 'Pathfinding');
+      const crew        = world.get(entity, Crew);
+      const pos         = world.get(entity, Position);
+      const pathfinding = world.get(entity, Pathfinding);
       if (pos === undefined || pathfinding === undefined) continue;
       if (pathfinding.path.length === 0) continue; // nothing to do
 
@@ -188,11 +185,9 @@ export class MovementSystem {
    *   originY = roomPos.y - room.y * TILE_SIZE
    */
   private getShipOrigin(world: IWorld, shipEntity: number): { x: number; y: number } | null {
-    for (const re of world.query(['Room', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(re, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(re, 'Position');
-      const room = world.getComponent<RoomComponent>(re, 'Room');
+    for (const re of ownedBy(world, shipEntity, [Room, Position])) {
+      const pos  = world.get(re, Position);
+      const room = world.get(re, Room);
       if (pos !== undefined && room !== undefined) {
         return { x: pos.x - room.x * TILE_SIZE, y: pos.y - room.y * TILE_SIZE };
       }

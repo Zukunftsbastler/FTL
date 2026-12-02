@@ -6,17 +6,16 @@ import {
   computeWeaponBar,
   weaponBoxX,
 } from '../../logic/CombatLayout';
-import { findPlayerShip } from '../../logic/PlayerShip';
+import { findPlayerShip, ownedBy } from '../../logic/ShipQueries';
 import { SYSPANEL_X, SYSTEM_COL_W } from '../PowerSystem';
 import { findWeaponTemplate } from './WeaponName';
+import { Crew } from '../../components/CrewComponent';
+import { Position } from '../../components/PositionComponent';
+import { Room } from '../../components/RoomComponent';
+import { System, type SystemComponent } from '../../components/SystemComponent';
 import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CrewComponent } from '../../components/CrewComponent';
-import type { OwnerComponent } from '../../components/OwnerComponent';
-import type { PositionComponent } from '../../components/PositionComponent';
-import type { RoomComponent } from '../../components/RoomComponent';
-import type { SystemComponent } from '../../components/SystemComponent';
 import type { WeaponComponent } from '../../components/WeaponComponent';
 import type { PowerSystem } from '../PowerSystem';
 import type { TargetingSystem } from '../TargetingSystem';
@@ -92,9 +91,9 @@ export class TooltipRenderSystem {
   }
 
   private crewCard(world: IWorld, mouse: Point): Card | null {
-    for (const entity of world.query(['Crew', 'Position'])) {
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
+    for (const entity of world.query([Crew, Position])) {
+      const pos  = world.get(entity, Position);
+      const crew = world.get(entity, Crew);
       if (pos === undefined || crew === undefined) continue;
       const dx = mouse.x - pos.x;
       const dy = mouse.y - pos.y;
@@ -119,11 +118,10 @@ export class TooltipRenderSystem {
   private systemRoomCard(world: IWorld, mouse: Point): Card | null {
     const player = findPlayerShip(world);
     if (player === null) return null;
-    for (const entity of world.query(['Room', 'System', 'Position', 'Owner'])) {
-      if (world.getComponent<OwnerComponent>(entity, 'Owner')?.shipEntity !== player.entity) continue;
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
-      const sys  = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, player.entity, [Room, System, Position])) {
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
+      const sys  = world.get(entity, System);
       if (pos === undefined || room === undefined || sys === undefined) continue;
       if (mouse.x >= pos.x && mouse.x < pos.x + room.width * TILE_SIZE
        && mouse.y >= pos.y && mouse.y < pos.y + room.height * TILE_SIZE) {

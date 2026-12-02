@@ -1,8 +1,8 @@
 import { Time } from '../../engine/Time';
 import { getExplosionMaxAge, EXPLOSION_FRAME_COUNT, EXPLOSION_GRID_COLS } from '../vfx/ExplosionGenerator';
+import { Explosion, type ExplosionComponent } from '../components/ExplosionComponent';
+import { Position, type PositionComponent } from '../components/PositionComponent';
 import type { IWorld } from '../../engine/IWorld';
-import type { ExplosionComponent } from '../components/ExplosionComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 
 /**
  * Advances every active explosion entity's age counter.
@@ -15,8 +15,8 @@ export class ExplosionSystem {
     const dt = Time.deltaTime;
     const toDestroy: number[] = [];
 
-    for (const entity of world.query(['Explosion', 'Position'])) {
-      const explosion = world.getComponent<ExplosionComponent>(entity, 'Explosion');
+    for (const entity of world.query([Explosion, Position])) {
+      const explosion = world.get(entity, Explosion);
       if (explosion === undefined) continue;
       explosion.age += dt;
       if (explosion.age >= explosion.maxAge) {

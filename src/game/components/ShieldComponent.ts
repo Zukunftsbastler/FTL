@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 
 /**
@@ -14,3 +15,6 @@ export interface ShieldComponent extends Component {
   /** Integer maximum layers derived from calculateMaxShields(SHIELDS system power). */
   maxLayers: number;
 }
+
+/** Typed key: `world.get(entity, Shield)`. */
+export const Shield = componentKey<ShieldComponent>('Shield');

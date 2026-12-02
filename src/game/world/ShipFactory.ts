@@ -1,6 +1,11 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { TILE_SIZE } from '../constants';
 import { allocatePower } from '../logic/PowerMath';
+import { Room, type RoomComponent } from '../components/RoomComponent';
+import { Position, type PositionComponent } from '../components/PositionComponent';
+import { ShipGenerator } from './ShipGenerator';
+import { ownedBy } from '../logic/ShipQueries';
+import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IWorld } from '../../engine/IWorld';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
@@ -8,19 +13,15 @@ import type { CrewTemplate } from '../data/CrewTemplate';
 import type { ShipComponent } from '../components/ShipComponent';
 import type { FactionComponent } from '../components/FactionComponent';
 import type { ReactorComponent } from '../components/ReactorComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { RoomComponent } from '../components/RoomComponent';
 import type { SystemComponent } from '../components/SystemComponent';
 import type { OxygenComponent } from '../components/OxygenComponent';
 import type { DoorComponent } from '../components/DoorComponent';
 import type { CrewComponent } from '../components/CrewComponent';
 import type { SelectableComponent } from '../components/SelectableComponent';
 import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 import type { WeaponComponent } from '../components/WeaponComponent';
 import type { CloakComponent } from '../components/CloakComponent';
 import type { ShieldComponent } from '../components/ShieldComponent';
-import { ShipGenerator } from './ShipGenerator';
 
 /**
  * System types in the order they should receive auto-power on spawn.
@@ -328,11 +329,9 @@ export class ShipFactory {
     let spawnX = 0;
     let spawnY = 0;
     let found  = false;
-    for (const re of world.query(['Room', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(re, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(re, 'Position');
-      const room = world.getComponent<RoomComponent>(re, 'Room');
+    for (const re of ownedBy(world, shipEntity, [Room, Position])) {
+      const pos  = world.get(re, Position);
+      const room = world.get(re, Room);
       if (pos === undefined || room === undefined) continue;
       spawnX = pos.x + (room.width  * TILE_SIZE) / 2;
       spawnY = pos.y + (room.height * TILE_SIZE) / 2;

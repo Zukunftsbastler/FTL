@@ -1,10 +1,10 @@
 import { TILE_SIZE } from '../constants';
+import { Door } from '../components/DoorComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position } from '../components/PositionComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
-import type { DoorComponent } from '../components/DoorComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
 
 /**
  * Toggles doors open/closed when the player left-clicks near one.
@@ -32,14 +32,14 @@ export class DoorSystem {
     if (!this.input.isMouseJustPressed(0)) return;
 
     const mouse   = this.input.getMousePosition();
-    const entities = world.query(['Door', 'Position', 'Owner']);
+    const entities = world.query([Door, Position, Owner]);
 
     for (const entity of entities) {
-      const pos   = world.getComponent<PositionComponent>(entity, 'Position');
-      const door  = world.getComponent<DoorComponent>(entity, 'Door');
-      const owner = world.getComponent<OwnerComponent>(entity, 'Owner');
+      const pos   = world.get(entity, Position);
+      const door  = world.get(entity, Door);
+      const owner = world.get(entity, Owner);
       if (pos === undefined || door === undefined || owner === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(owner.shipEntity, 'Faction');
+      const faction = world.get(owner.shipEntity, Faction);
       if (faction?.id !== 'PLAYER') continue;
 
       // Compute the pixel centre of the door marker.

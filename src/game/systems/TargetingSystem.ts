@@ -1,16 +1,15 @@
 import { TILE_SIZE }      from '../constants';
 import { TutorialSystem } from './TutorialSystem';
 import { WEAPON_BOX_H, WEAPON_BOX_MARGIN, WEAPON_BOX_W, computeWeaponBar } from '../logic/CombatLayout';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { System } from '../components/SystemComponent';
+import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
+import { findPlayerShip, findEnemyShip, ownedBy } from '../logic/ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 
 /**
  * Manages the two-step weapon targeting interaction:
@@ -122,7 +121,7 @@ export class TargetingSystem {
     if (this.selectedWeaponEntity !== null) {
       const targetEntity = this.getEnemyRoomAtMouse(world, mouse.x, mouse.y);
       if (targetEntity !== null) {
-        const weapon = world.getComponent<WeaponComponent>(this.selectedWeaponEntity, 'Weapon');
+        const weapon = world.get(this.selectedWeaponEntity, Weapon);
         if (weapon !== undefined) {
           weapon.targetRoomEntity = targetEntity;
           TutorialSystem.showTutorial('tut_sensors',
@@ -180,15 +179,12 @@ export class TargetingSystem {
 
   /** Returns [entity, WeaponComponent] pairs for all player-owned weapons, in entity-ID order. */
   getPlayerWeapons(world: IWorld): Array<[Entity, WeaponComponent]> {
-    const playerEntity = this.findShipEntity(world, 'PLAYER');
+    const playerEntity = findPlayerShip(world)?.entity ?? null;
     if (playerEntity === null) return [];
 
     const result: Array<[Entity, WeaponComponent]> = [];
-    const entities = world.query(['Weapon', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerEntity) continue;
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of ownedBy(world, playerEntity, [Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) result.push([entity, weapon]);
     }
     // Stable insertion-order (entity IDs are assigned sequentially).
@@ -198,38 +194,22 @@ export class TargetingSystem {
 
   /** Returns the current power allocated to the player's WEAPONS system, or 0 if absent. */
   private getWeaponSystemPower(world: IWorld): number {
-    const playerEntity = this.findShipEntity(world, 'PLAYER');
+    const playerEntity = findPlayerShip(world)?.entity ?? null;
     if (playerEntity === null) return 0;
-    const entities = world.query(['System', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, playerEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys?.type === 'WEAPONS') return sys.currentPower;
     }
     return 0;
   }
 
-  private findShipEntity(world: IWorld, factionId: 'PLAYER' | 'ENEMY'): Entity | null {
-    const entities = world.query(['Ship', 'Faction']);
-    for (const entity of entities) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === factionId) return entity;
-    }
-    return null;
-  }
-
   private getEnemyRoomAtMouse(world: IWorld, mx: number, my: number): Entity | null {
-    const enemyShipEntity = this.findShipEntity(world, 'ENEMY');
+    const enemyShipEntity = findEnemyShip(world)?.entity ?? null;
     if (enemyShipEntity === null) return null;
 
-    const entities = world.query(['Room', 'Position', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== enemyShipEntity) continue;
-
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of ownedBy(world, enemyShipEntity, [Room, Position])) {
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos === undefined || room === undefined) continue;
 
       const right  = pos.x + room.width  * TILE_SIZE;

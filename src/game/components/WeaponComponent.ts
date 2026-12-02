@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { Entity } from '../../engine/Entity';
 
@@ -44,3 +45,6 @@ export interface WeaponComponent extends Component {
    */
   chargeRateMultiplier: number;
 }
+
+/** Typed key: `world.get(entity, Weapon)`. */
+export const Weapon = componentKey<WeaponComponent>('Weapon');

@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 
 /** Attached to the ship entity. Tracks the ship's reactor power budget. */
@@ -8,3 +9,6 @@ export interface ReactorComponent extends Component {
   /** Unallocated power available for distribution to systems. */
   currentPower: number;
 }
+
+/** Typed key: `world.get(entity, Reactor)`. */
+export const Reactor = componentKey<ReactorComponent>('Reactor');

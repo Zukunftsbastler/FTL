@@ -1,14 +1,15 @@
 import { TILE_SIZE } from '../constants';
+import { Boarder } from '../components/BoarderComponent';
+import { Crew } from '../components/CrewComponent';
+import { Oxygen } from '../components/OxygenComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Pathfinding, type PathfindingComponent } from '../components/PathfindingComponent';
+import { Position, type PositionComponent } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { System } from '../components/SystemComponent';
+import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
+import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OxygenComponent } from '../components/OxygenComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 import type { GridCoord } from '../data/GridCoord';
 
 /** Weight assigned to high-priority rooms (SHIELDS, WEAPONS, critical OXYGEN). */
@@ -34,10 +35,10 @@ export class EnemyAISystem {
   private readonly lastTargetPerWeapon = new Map<number, number>();
 
   update(world: IWorld): void {
-    const enemyShipEntity = this.findShipEntity(world, 'ENEMY');
+    const enemyShipEntity = findEnemyShip(world)?.entity ?? null;
     if (enemyShipEntity === null) return;
 
-    const playerShipEntity = this.findShipEntity(world, 'PLAYER');
+    const playerShipEntity = findPlayerShip(world)?.entity ?? null;
     if (playerShipEntity === null) return;
 
     // ── 1. Power enemy weapons ──────────────────────────────────────────────
@@ -104,7 +105,7 @@ export class EnemyAISystem {
 
     // Purge stale entries for weapons that no longer exist.
     for (const weaponEntity of this.lastTargetPerWeapon.keys()) {
-      if (world.getComponent<WeaponComponent>(weaponEntity, 'Weapon') === undefined) {
+      if (world.get(weaponEntity, Weapon) === undefined) {
         this.lastTargetPerWeapon.delete(weaponEntity);
       }
     }
@@ -124,7 +125,7 @@ export class EnemyAISystem {
     let totalO2 = 0;
     let o2Count = 0;
     for (const roomEntity of playerRooms) {
-      const o2 = world.getComponent<OxygenComponent>(roomEntity, 'Oxygen');
+      const o2 = world.get(roomEntity, Oxygen);
       if (o2 !== undefined) { totalO2 += o2.level; o2Count++; }
     }
     const avgO2 = o2Count > 0 ? totalO2 / o2Count : 100;
@@ -133,7 +134,7 @@ export class EnemyAISystem {
     const result: Array<{ entity: number; weight: number }> = [];
 
     for (const roomEntity of playerRooms) {
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+      const sys = world.get(roomEntity, System);
       let weight = NORMAL_PRIORITY_WEIGHT;
 
       if (sys !== undefined) {
@@ -196,16 +197,13 @@ export class EnemyAISystem {
     // Determine which rooms are currently manned.
     const mannedRooms = this.getMannedRooms(world, enemyShipEntity);
 
-    const crewEntities = world.query(['Crew', 'Pathfinding', 'Position', 'Owner']);
-    for (const crewEntity of crewEntities) {
-      const ownerComp = world.getComponent<OwnerComponent>(crewEntity, 'Owner');
-      if (ownerComp?.shipEntity !== enemyShipEntity) continue;
+    for (const crewEntity of ownedBy(world, enemyShipEntity, [Crew, Pathfinding, Position])) {
       // Player boarders stand on this ship but do not take orders from its AI.
-      if (world.getComponent(crewEntity, 'Boarder') !== undefined) continue;
+      if (world.get(crewEntity, Boarder) !== undefined) continue;
 
-      const crew        = world.getComponent<CrewComponent>(crewEntity, 'Crew');
-      const pathfinding = world.getComponent<PathfindingComponent>(crewEntity, 'Pathfinding');
-      const pos         = world.getComponent<PositionComponent>(crewEntity, 'Position');
+      const crew        = world.get(crewEntity, Crew);
+      const pathfinding = world.get(crewEntity, Pathfinding);
+      const pos         = world.get(crewEntity, Position);
       if (crew === undefined || pathfinding === undefined || pos === undefined) continue;
 
       // Skip crew that are already moving (have a non-empty path).
@@ -255,8 +253,8 @@ export class EnemyAISystem {
     crewPos: PositionComponent,
     targetRoomEntity: number,
   ): void {
-    const tRoom = world.getComponent<RoomComponent>(targetRoomEntity, 'Room');
-    const tPos  = world.getComponent<PositionComponent>(targetRoomEntity, 'Position');
+    const tRoom = world.get(targetRoomEntity, Room);
+    const tPos  = world.get(targetRoomEntity, Position);
     if (tRoom === undefined || tPos === undefined) return;
 
     // Derive the enemy ship's pixel origin from the target room's stored position.
@@ -287,20 +285,16 @@ export class EnemyAISystem {
     shipEntity: number,
     systemType: string,
   ): number | null {
-    for (const roomEntity of world.query(['Room', 'System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+    for (const roomEntity of ownedBy(world, shipEntity, [Room, System])) {
+      const sys = world.get(roomEntity, System);
       if (sys?.type === systemType) return roomEntity;
     }
     return null;
   }
 
   private isSystemPowered(world: IWorld, shipEntity: number, systemType: string): boolean {
-    for (const entity of world.query(['System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys?.type === systemType) return sys.currentPower > 0;
     }
     return false;
@@ -314,10 +308,8 @@ export class EnemyAISystem {
     let worstEntity: number | null = null;
     let worstDamage = 0;
 
-    for (const roomEntity of world.query(['Room', 'System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(roomEntity, 'System');
+    for (const roomEntity of ownedBy(world, shipEntity, [Room, System])) {
+      const sys = world.get(roomEntity, System);
       if (sys === undefined) continue;
       if (sys.damageAmount > worstDamage) {
         worstDamage = sys.damageAmount;
@@ -335,20 +327,15 @@ export class EnemyAISystem {
   private getMannedRooms(world: IWorld, shipEntity: number): Set<number> {
     const manned = new Set<number>();
 
-    for (const crewEntity of world.query(['Crew', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(crewEntity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      if (world.getComponent(crewEntity, 'Boarder') !== undefined) continue; // boarders do not man
+    for (const crewEntity of ownedBy(world, shipEntity, [Crew, Position])) {
+      if (world.get(crewEntity, Boarder) !== undefined) continue; // boarders do not man
 
-      const crewPos = world.getComponent<PositionComponent>(crewEntity, 'Position');
+      const crewPos = world.get(crewEntity, Position);
       if (crewPos === undefined) continue;
 
-      for (const roomEntity of world.query(['Room', 'Position', 'Owner'])) {
-        const rOwner = world.getComponent<OwnerComponent>(roomEntity, 'Owner');
-        if (rOwner?.shipEntity !== shipEntity) continue;
-
-        const rPos  = world.getComponent<PositionComponent>(roomEntity, 'Position');
-        const rRoom = world.getComponent<RoomComponent>(roomEntity, 'Room');
+      for (const roomEntity of ownedBy(world, shipEntity, [Room, Position])) {
+        const rPos  = world.get(roomEntity, Position);
+        const rRoom = world.get(roomEntity, Room);
         if (rPos === undefined || rRoom === undefined) continue;
 
         if (
@@ -368,18 +355,10 @@ export class EnemyAISystem {
 
   // ── Ship / weapon helpers ─────────────────────────────────────────────────
 
-  private findShipEntity(world: IWorld, faction: 'PLAYER' | 'ENEMY'): number | null {
-    for (const entity of world.query(['Ship', 'Faction'])) {
-      const factionComp = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (factionComp?.id === faction) return entity;
-    }
-    return null;
-  }
-
   private getShipRooms(world: IWorld, shipEntity: number): number[] {
     const result: number[] = [];
-    for (const entity of world.query(['Room', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Room, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp?.shipEntity === shipEntity) result.push(entity);
     }
     return result;
@@ -387,10 +366,8 @@ export class EnemyAISystem {
 
   private getShipWeapons(world: IWorld, shipEntity: number): Array<[number, WeaponComponent]> {
     const result: Array<[number, WeaponComponent]> = [];
-    for (const entity of world.query(['Weapon', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of ownedBy(world, shipEntity, [Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) result.push([entity, weapon]);
     }
     result.sort(([a], [b]) => a - b);
@@ -399,10 +376,8 @@ export class EnemyAISystem {
 
   /** Returns effective WEAPONS system power (currentPower + zoltanBonus) for a ship. */
   private getWeaponSystemPower(world: IWorld, shipEntity: number): number {
-    for (const entity of world.query(['System', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== shipEntity) continue;
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+    for (const entity of ownedBy(world, shipEntity, [System])) {
+      const sys = world.get(entity, System);
       if (sys?.type === 'WEAPONS') return sys.currentPower + sys.zoltanBonus;
     }
     return 0;

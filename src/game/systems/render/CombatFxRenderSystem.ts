@@ -1,9 +1,9 @@
 import { TILE_SIZE } from '../../constants';
+import { Position } from '../../components/PositionComponent';
+import { Room } from '../../components/RoomComponent';
+import { Weapon } from '../../components/WeaponComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { PositionComponent } from '../../components/PositionComponent';
-import type { RoomComponent } from '../../components/RoomComponent';
-import type { WeaponComponent } from '../../components/WeaponComponent';
 import type { CombatSystem } from '../CombatSystem';
 import type { ProjectileSystem } from '../ProjectileSystem';
 
@@ -35,11 +35,11 @@ export class CombatFxRenderSystem {
       this.renderer.drawLine(mp.x - 16, mp.y - 4, mp.x + 16, mp.y + 4, '#ff4444', 1);
     }
 
-    for (const entity of world.query(['Weapon'])) {
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of world.query([Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon?.targetRoomEntity === undefined) continue;
-      const pos  = world.getComponent<PositionComponent>(weapon.targetRoomEntity, 'Position');
-      const room = world.getComponent<RoomComponent>(weapon.targetRoomEntity, 'Room');
+      const pos  = world.get(weapon.targetRoomEntity, Position);
+      const room = world.get(weapon.targetRoomEntity, Room);
       if (pos === undefined || room === undefined) continue;
       this.drawCrosshair(
         Math.round(pos.x + (room.width  * TILE_SIZE) / 2),

@@ -1,7 +1,7 @@
 import { GameStateData } from '../../../engine/GameState';
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
 import { BOTTOM_HUD_H } from '../../logic/CombatLayout';
-import { findPlayerShip } from '../../logic/PlayerShip';
+import { findPlayerShip } from '../../logic/ShipQueries';
 import {
   SYSPANEL_PIP_GAP,
   SYSPANEL_PIP_H,
@@ -11,10 +11,10 @@ import {
   SYSTEM_COL_W,
 } from '../PowerSystem';
 import { UI_PANEL_BORDER } from './CombatHudLayout';
+import { Reactor, type ReactorComponent } from '../../components/ReactorComponent';
 import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { ReactorComponent } from '../../components/ReactorComponent';
 import type { PowerSystem } from '../PowerSystem';
 
 const REACTOR_PANEL_X = 4;
@@ -47,7 +47,7 @@ export class PowerPanelRenderSystem {
   update(world: IWorld): void {
     const player = findPlayerShip(world);
     if (player === null) return;
-    const reactor = world.getComponent<ReactorComponent>(player.entity, 'Reactor');
+    const reactor = world.get(player.entity, Reactor);
     if (reactor === undefined) return;
 
     this.drawSystemColumns(world, player.entity);

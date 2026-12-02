@@ -1,11 +1,13 @@
 import { TILE_SIZE } from '../constants';
+import { Crew } from '../components/CrewComponent';
+import { Faction } from '../components/FactionComponent';
+import { Owner } from '../components/OwnerComponent';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { Selectable } from '../components/SelectableComponent';
+import { ownedBy } from '../logic/ShipQueries';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { SelectableComponent } from '../components/SelectableComponent';
 
 /**
  * Handles crew selection via left mouse click.
@@ -28,13 +30,13 @@ export class SelectionSystem {
     const mouse = this.input.getMousePosition();
 
     // ── Cursor: pointer when hovering a PLAYER crew member ───────────────────
-    for (const entity of world.query(['Crew', 'Selectable', 'Position', 'Owner'])) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
+    for (const entity of world.query([Crew, Selectable, Position, Owner])) {
+      const ownerComp = world.get(entity, Owner);
       if (ownerComp === undefined) continue;
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== 'PLAYER') continue;
 
-      const pos = world.getComponent<PositionComponent>(entity, 'Position');
+      const pos = world.get(entity, Position);
       if (pos === undefined) continue;
       const dx = mouse.x - pos.x;
       const dy = mouse.y - pos.y;
@@ -46,14 +48,14 @@ export class SelectionSystem {
 
     if (!this.input.isMouseJustPressed(0)) return;
 
-    const entities = world.query(['Crew', 'Selectable', 'Position', 'Owner']);
+    const entities = world.query([Crew, Selectable, Position, Owner]);
 
     for (const entity of entities) {
-      const ownerComp  = world.getComponent<OwnerComponent>(entity, 'Owner');
-      const selectable = world.getComponent<SelectableComponent>(entity, 'Selectable');
+      const ownerComp  = world.get(entity, Owner);
+      const selectable = world.get(entity, Selectable);
       if (ownerComp === undefined || selectable === undefined) continue;
 
-      const faction = world.getComponent<FactionComponent>(ownerComp.shipEntity, 'Faction');
+      const faction = world.get(ownerComp.shipEntity, Faction);
       if (faction?.id !== 'PLAYER') {
         // Enemy crew can never be selected.
         selectable.isSelected = false;
@@ -68,7 +70,7 @@ export class SelectionSystem {
       const clickGridX = Math.floor((mouse.x - origin.x) / TILE_SIZE);
       const clickGridY = Math.floor((mouse.y - origin.y) / TILE_SIZE);
 
-      const pos = world.getComponent<PositionComponent>(entity, 'Position');
+      const pos = world.get(entity, Position);
       if (pos === undefined) { selectable.isSelected = false; continue; }
 
       const crewGridX = Math.floor((pos.x - origin.x) / TILE_SIZE);
@@ -86,11 +88,9 @@ export class SelectionSystem {
    *   originX = roomPos.x - room.x * TILE_SIZE
    */
   private getShipOrigin(world: IWorld, shipEntity: number): { x: number; y: number } | null {
-    for (const re of world.query(['Room', 'Position', 'Owner'])) {
-      const owner = world.getComponent<OwnerComponent>(re, 'Owner');
-      if (owner?.shipEntity !== shipEntity) continue;
-      const pos  = world.getComponent<PositionComponent>(re, 'Position');
-      const room = world.getComponent<RoomComponent>(re, 'Room');
+    for (const re of ownedBy(world, shipEntity, [Room, Position])) {
+      const pos  = world.get(re, Position);
+      const room = world.get(re, Room);
       if (pos !== undefined && room !== undefined) {
         return { x: pos.x - room.x * TILE_SIZE, y: pos.y - room.y * TILE_SIZE };
       }

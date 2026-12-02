@@ -1,3 +1,4 @@
+import { componentKey } from '../../engine/ComponentKey';
 import type { Component } from '../../engine/Component';
 import type { CrewClass } from '../data/CrewClass';
 import type { CrewRace } from '../data/CrewRace';
@@ -26,3 +27,6 @@ export interface CrewComponent extends Component {
   /** Accumulated XP per skill — used to level up skills over time. */
   xp: CrewXP;
 }
+
+/** Typed key: `world.get(entity, Crew)`. */
+export const Crew = componentKey<CrewComponent>('Crew');

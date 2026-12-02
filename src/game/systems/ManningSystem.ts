@@ -1,13 +1,12 @@
 import { TILE_SIZE } from '../constants';
+import { Crew } from '../components/CrewComponent';
+import { Position } from '../components/PositionComponent';
+import { Room } from '../components/RoomComponent';
+import { Ship } from '../components/ShipComponent';
+import { System } from '../components/SystemComponent';
+import { Weapon } from '../components/WeaponComponent';
+import { findPlayerShip, ownedBy } from '../logic/ShipQueries';
 import type { IWorld } from '../../engine/IWorld';
-import type { CrewComponent } from '../components/CrewComponent';
-import type { FactionComponent } from '../components/FactionComponent';
-import type { OwnerComponent } from '../components/OwnerComponent';
-import type { PositionComponent } from '../components/PositionComponent';
-import type { RoomComponent } from '../components/RoomComponent';
-import type { ShipComponent } from '../components/ShipComponent';
-import type { SystemComponent } from '../components/SystemComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
 
 /**
  * Manning buff rates per skill point.
@@ -39,29 +38,25 @@ const MAX_EVASION = 0.50;
 export class ManningSystem {
   update(world: IWorld): void {
     // ── 1. Reset all buffs ────────────────────────────────────────────────────
-    for (const entity of world.query(['Weapon'])) {
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of world.query([Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon !== undefined) weapon.chargeRateMultiplier = 1.0;
     }
 
-    const playerShipEntity = this.findPlayerShipEntity(world);
+    const playerShipEntity = findPlayerShip(world)?.entity ?? null;
     if (playerShipEntity === null) return;
 
     // Note: evasion is reset to 0 by EvasionSystem each frame (runs before ManningSystem).
     // ManningSystem only adds crew-skill bonuses on top of the EvasionSystem baseline.
-    const ship = world.getComponent<ShipComponent>(playerShipEntity, 'Ship');
+    const ship = world.get(playerShipEntity, Ship);
 
     // ── 2. Build room-bounds snapshot for the player ship ─────────────────────
     const rooms = this.collectPlayerRooms(world, playerShipEntity);
 
     // ── 3. Apply buffs for each player crew member ────────────────────────────
-    const crewEntities = world.query(['Crew', 'Position', 'Owner']);
-    for (const entity of crewEntities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerShipEntity) continue;
-
-      const crew = world.getComponent<CrewComponent>(entity, 'Crew');
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
+    for (const entity of ownedBy(world, playerShipEntity, [Crew, Position])) {
+      const crew = world.get(entity, Crew);
+      const pos  = world.get(entity, Position);
       if (crew === undefined || pos === undefined) continue;
 
       const room = this.getRoomAtPosition(pos.x, pos.y, rooms);
@@ -87,24 +82,12 @@ export class ManningSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private applyGunneryBuff(world: IWorld, playerShipEntity: number, gunnerySkill: number): void {
-    const entities = world.query(['Weapon', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerShipEntity) continue;
-      const weapon = world.getComponent<WeaponComponent>(entity, 'Weapon');
+    for (const entity of ownedBy(world, playerShipEntity, [Weapon])) {
+      const weapon = world.get(entity, Weapon);
       if (weapon === undefined) continue;
       // Stack additively if multiple gunners are present (rare but possible).
       weapon.chargeRateMultiplier += gunnerySkill * GUNNERY_MULT_PER_SKILL;
     }
-  }
-
-  private findPlayerShipEntity(world: IWorld): number | null {
-    const entities = world.query(['Ship', 'Faction']);
-    for (const entity of entities) {
-      const faction = world.getComponent<FactionComponent>(entity, 'Faction');
-      if (faction?.id === 'PLAYER') return entity;
-    }
-    return null;
   }
 
   private collectPlayerRooms(
@@ -121,16 +104,12 @@ export class ManningSystem {
       systemPowered: boolean;
     }> = [];
 
-    const entities = world.query(['Room', 'Position', 'Owner']);
-    for (const entity of entities) {
-      const ownerComp = world.getComponent<OwnerComponent>(entity, 'Owner');
-      if (ownerComp?.shipEntity !== playerShipEntity) continue;
-
-      const pos  = world.getComponent<PositionComponent>(entity, 'Position');
-      const room = world.getComponent<RoomComponent>(entity, 'Room');
+    for (const entity of ownedBy(world, playerShipEntity, [Room, Position])) {
+      const pos  = world.get(entity, Position);
+      const room = world.get(entity, Room);
       if (pos === undefined || room === undefined) continue;
 
-      const sys = world.getComponent<SystemComponent>(entity, 'System');
+      const sys = world.get(entity, System);
       result.push({
         left:          pos.x,
         top:           pos.y,
