@@ -1,5 +1,6 @@
 import { TILE_SIZE }      from '../constants';
 import { TutorialSystem } from './TutorialSystem';
+import { WEAPON_BOX_H, WEAPON_BOX_MARGIN, WEAPON_BOX_W, computeWeaponBar } from '../logic/CombatLayout';
 import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -10,13 +11,6 @@ import type { PositionComponent } from '../components/PositionComponent';
 import type { RoomComponent } from '../components/RoomComponent';
 import type { SystemComponent } from '../components/SystemComponent';
 import type { WeaponComponent } from '../components/WeaponComponent';
-
-// ── Weapon UI layout constants ────────────────────────────────────────────────
-// Must match the values used in RenderSystem.drawWeaponUI().
-export const WEAPON_BOX_W      = 130;
-export const WEAPON_BOX_H      = 65;
-export const WEAPON_BOX_MARGIN = 8;
-export const WEAPON_BOX_BOTTOM = 10; // distance from bottom of canvas
 
 /**
  * Manages the two-step weapon targeting interaction:
@@ -39,7 +33,7 @@ export class TargetingSystem {
     this.renderer = renderer;
   }
 
-  /** Exposed so RenderSystem can highlight the selected weapon box. */
+  /** Exposed so WeaponBarRenderSystem can highlight the selected weapon box. */
   getSelectedWeaponEntity(): Entity | null {
     return this.selectedWeaponEntity;
   }
@@ -50,12 +44,10 @@ export class TargetingSystem {
     const mouse      = this.input.getMousePosition();
 
     const { width: canvasW, height: canvasH } = this.renderer.getCanvasSize();
-    const boxBaseY = canvasH - WEAPON_BOX_H - WEAPON_BOX_BOTTOM;
     const playerWeapons = this.getPlayerWeapons(world);
-    const totalWeaponsW = playerWeapons.length * (WEAPON_BOX_W + WEAPON_BOX_MARGIN) - WEAPON_BOX_MARGIN;
-    const weaponStartX  = playerWeapons.length > 0
-      ? Math.round(canvasW / 2 - totalWeaponsW / 2)
-      : WEAPON_BOX_MARGIN;
+    const bar           = computeWeaponBar(playerWeapons.length, canvasW, canvasH);
+    const boxBaseY      = bar.y;
+    const weaponStartX  = bar.startX;
 
     // ── Cursor (runs every frame before any click guard) ─────────────────────
     this.updateCursor(world, playerWeapons, boxBaseY, weaponStartX, mouse);

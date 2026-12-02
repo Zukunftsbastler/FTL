@@ -1,6 +1,6 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
-import { ENEMY_PANEL_W } from './RenderSystem';
+import { ENEMY_PANEL_W } from '../logic/CombatLayout';
 import { GameStateData } from '../../engine/GameState';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import type { IInput } from '../../engine/IInput';

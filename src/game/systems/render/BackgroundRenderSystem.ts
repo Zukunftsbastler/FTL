@@ -1,0 +1,76 @@
+import { Time } from '../../../engine/Time';
+import { GameStateData } from '../../../engine/GameState';
+import type { IRenderer } from '../../../engine/IRenderer';
+
+/** Star scroll speed, pixels per second (leftward). */
+const STAR_SPEED = 10;
+const STAR_COUNT = 150;
+
+/** Combat backdrop: slowly drifting planet and a scrolling star field. */
+export class BackgroundRenderSystem {
+  private readonly renderer: IRenderer;
+  private readonly stars: Array<{ x: number; y: number; size: number; opacity: number }>;
+  /** Planet centre and drift speed (much slower than the stars for parallax). */
+  private readonly planet: { x: number; y: number; speed: number };
+
+  constructor(renderer: IRenderer) {
+    this.renderer = renderer;
+    const { width, height } = renderer.getCanvasSize();
+    this.stars = Array.from({ length: STAR_COUNT }, () => ({
+      x:       Math.random() * width,
+      y:       Math.random() * height,
+      size:    Math.random() * 1.5 + 0.5,
+      opacity: Math.random() * 0.6 + 0.2,
+    }));
+    this.planet = {
+      x:     width  * (0.65 + Math.random() * 0.25),
+      y:     height * (0.10 + Math.random() * 0.80),
+      speed: 1.5,
+    };
+  }
+
+  update(): void {
+    this.drawPlanet();
+    this.drawStarfield();
+  }
+
+  private drawPlanet(): void {
+    const pc = GameStateData.cachedPlanet;
+    if (pc === null) return;
+
+    const dt = Time.deltaTime;
+    const { width, height } = this.renderer.getCanvasSize();
+
+    // The offscreen canvas is larger than the sphere; centre it on (planet.x, planet.y).
+    const halfW = pc.width  / 2;
+    const halfH = pc.height / 2;
+
+    // Drift left; wrap back to the right when fully off-screen.
+    this.planet.x -= this.planet.speed * dt;
+    if (this.planet.x + halfW < 0) {
+      this.planet.x = width + halfW;
+      this.planet.y = height * 0.10 + Math.random() * height * 0.80;
+    }
+
+    this.renderer.getContext().drawImage(pc, this.planet.x - halfW, this.planet.y - halfH);
+  }
+
+  private drawStarfield(): void {
+    const dt = Time.deltaTime;
+    const { width, height } = this.renderer.getCanvasSize();
+
+    for (const star of this.stars) {
+      star.x -= STAR_SPEED * dt;
+      if (star.x < -2) {
+        star.x = width + 2;
+        star.y = Math.random() * height;
+      }
+      this.renderer.drawRect(
+        Math.round(star.x), Math.round(star.y),
+        Math.ceil(star.size), Math.ceil(star.size),
+        `rgba(200,210,255,${star.opacity.toFixed(2)})`,
+        true,
+      );
+    }
+  }
+}

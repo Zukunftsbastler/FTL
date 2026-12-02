@@ -1,8 +1,9 @@
 import { TILE_SIZE } from '../constants';
+import { fillHullSilhouette } from './HullSilhouette';
 
 /**
  * Pixels of canvas padding around the room bounding box.
- * Exported so RenderSystem can position the hull sprite correctly.
+ * Exported so HullRenderSystem can position the hull sprite correctly.
  */
 export const HULL_PAD = 100;
 
@@ -198,37 +199,10 @@ export class ShipGenerator {
       const localLeft   = HULL_PAD;
       const localRight  = HULL_PAD + roomBoundsW;
       const localBottom = HULL_PAD + roomBoundsH;
-      const localMidY   = HULL_PAD + roomBoundsH / 2;
-      const nacW = 30, nacH = 14, nacGap = 26;
-
       mCtx.fillStyle = '#ffffff';
 
-      // ── Chassis polygon (drawn first — rooms overlap it perfectly) ───────────
-      mCtx.beginPath();
-      if (faction === 'PLAYER') {
-        // Nose points right; wings flare rear-left.
-        mCtx.moveTo(localLeft,        HULL_PAD - 40);    // rear top wing
-        mCtx.lineTo(localRight + 60,  localMidY);        // nose tip
-        mCtx.lineTo(localLeft,        localBottom + 40); // rear bottom wing
-        mCtx.lineTo(localLeft - 20,   localMidY);        // rear notch
-      } else {
-        // Nose points left; wings flare rear-right.
-        mCtx.moveTo(localRight,       HULL_PAD - 40);    // rear top wing
-        mCtx.lineTo(localLeft - 60,   localMidY);        // nose tip
-        mCtx.lineTo(localRight,       localBottom + 40); // rear bottom wing
-        mCtx.lineTo(localRight + 20,  localMidY);        // rear notch
-      }
-      mCtx.closePath();
-      mCtx.fill();
-
-      // ── Engine nacelles (thick blocks behind the ship rear) ──────────────────
-      if (faction === 'PLAYER') {
-        mCtx.fillRect(localLeft - nacW, localMidY - nacGap - nacH / 2, nacW, nacH);
-        mCtx.fillRect(localLeft - nacW, localMidY + nacGap - nacH / 2, nacW, nacH);
-      } else {
-        mCtx.fillRect(localRight,       localMidY - nacGap - nacH / 2, nacW, nacH);
-        mCtx.fillRect(localRight,       localMidY + nacGap - nacH / 2, nacW, nacH);
-      }
+      // ── Chassis polygon + engine nacelles (rooms are drawn on top) ─────────
+      fillHullSilhouette(mCtx, faction === 'PLAYER' ? 'PLAYER' : 'ENEMY', localLeft, HULL_PAD, localRight, localBottom);
 
       // ── Room interiors (drawn on top — always fully inside the chassis) ──────
       for (const r of rooms) {

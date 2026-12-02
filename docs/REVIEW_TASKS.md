@@ -130,7 +130,7 @@ out of it. Each task is written so that one agent can take it on its own.
 ECS lets many agents work in parallel only if a typical task touches one system file and its test.
 Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.ts` (1,608 lines).
 
-### [x] P2-1 Scenes instead of the god loop
+### [x] P2-1 Scenes instead of the god loop — bca9bfb
 - Move each game state into `src/game/scenes/<State>Scene.ts` with its ordered system list and its
   enter/exit logic (`enterCombat`, `startNewRun`, reward application). `main.ts` only runs the loop
   and switches scenes.
@@ -145,10 +145,17 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   **For agents:** a new screen = a new `<Name>Scene.ts` + one `router.register` line in `main.ts`;
   a new combat system = construct it in `GameSystems.ts` and call it in `CombatScene.update`.
 
-### [ ] P2-2 Split `RenderSystem`
+### [x] P2-2 Split `RenderSystem`
 - Split by layer into separate systems: Background, Hull, Rooms, Doors, Crew, Shields, CombatFx,
   and HUD parts (TopBar, CrewRoster, PowerPanel, WeaponBar, Tooltips).
 - Move the hull silhouette (duplicated today in `RenderSystem.drawHulls` and `ShipGenerator`) into one shared function.
+- **Done:** `RenderSystem` (1,608 → 99 lines) only runs the layers in order. 14 layer systems in
+  `src/game/systems/render/` (Background, Hull, Room, Door, Crew, Drone, CombatFx, Shield, TopBar,
+  CrewRoster, PowerPanel, CrewSkillSheet, WeaponBar, Tooltip), plus `CombatHudLayout` (HUD tree,
+  solved once per frame). Hull outline: `world/HullSilhouette.ts`. Weapon bar geometry, previously
+  computed three times, is `computeWeaponBar` in `logic/CombatLayout.ts` (also used by
+  TargetingSystem). Setter injection into RenderSystem replaced by constructor parameters.
+  Removed the dead sprite layer (no entity has a Sprite component).
 
 ### [ ] P2-3 Separate logic from presentation
 - Ten "systems" (Map, Upgrade, Event, Victory, Hangar, SectorMap, Jump, Tutorial, Power, Targeting)
@@ -188,6 +195,8 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
 - Ships sit close together; the large bright planet competes with the enemy ship.
 - Top bar: enemy name, cloak, FTL button and enemy hull float unaligned.
 - The legal link overlaps the power panel.
+- Shield bubbles are huge (HULL_PAD 100 × 2.5 padding): the player bubble covers half the screen
+  and overlaps the enemy ship (`render/ShieldRenderSystem.ts`, `SHIELD_HULL_SCALE`).
 - Narrow windows (~1100 px): ships are wider than their half of the safe zone and overlap the left
   pillar and each other. `ShipLayoutSystem` centres but does not scale; add a fit-to-zone scale.
 

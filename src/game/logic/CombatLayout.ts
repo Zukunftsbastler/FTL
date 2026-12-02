@@ -74,3 +74,35 @@ export function computeShipOrigin(
     y: Math.round(centreY - (grid.h * TILE_SIZE) / 2),
   };
 }
+
+/** Width of the enemy status panel at the right end of the top bar. */
+export const ENEMY_PANEL_W = 300;
+
+// ── Weapon bar (bottom centre) ────────────────────────────────────────────────
+
+export const WEAPON_BOX_W      = 130;
+export const WEAPON_BOX_H      = 65;
+export const WEAPON_BOX_MARGIN = 8;
+/** Distance of the weapon boxes from the bottom of the canvas. */
+export const WEAPON_BOX_BOTTOM = 10;
+
+/** Geometry of the weapon bar for `count` weapon boxes, centred horizontally. */
+export interface WeaponBarLayout {
+  readonly startX: number;
+  readonly y: number;
+  readonly totalW: number;
+}
+
+export function computeWeaponBar(count: number, canvasW: number, canvasH: number): WeaponBarLayout {
+  const totalW = count * (WEAPON_BOX_W + WEAPON_BOX_MARGIN) - WEAPON_BOX_MARGIN;
+  return {
+    startX: count > 0 ? Math.round(canvasW / 2 - totalW / 2) : WEAPON_BOX_MARGIN,
+    y:      canvasH - WEAPON_BOX_H - WEAPON_BOX_BOTTOM,
+    totalW,
+  };
+}
+
+/** Left edge of weapon box `index` in a bar starting at `startX`. */
+export function weaponBoxX(startX: number, index: number): number {
+  return startX + index * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
+}

@@ -104,10 +104,8 @@ export function createGameSystems(
   const map         = new MapSystem();
   const particles   = new ParticleSystem(renderer);
   const explosions  = new ExplosionSystem();
-  const render      = new RenderSystem(renderer, targeting, input, projectiles);
+  const render      = new RenderSystem(renderer, input, targeting, projectiles, combat, power);
 
-  render.setCombatSystem(combat);         // beam displays
-  render.setPowerSystem(power);           // system power panel
   projectiles.setParticleSystem(particles);   // shield sparks
   projectiles.setExplosionSystem(explosions); // hit explosions
 
