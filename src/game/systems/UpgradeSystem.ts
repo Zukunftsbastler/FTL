@@ -287,7 +287,7 @@ export class UpgradeSystem {
     renderer.drawText('STORE', width / 2, 26, TITLE_F, '#ffffff', 'center');
     const resPills = [
       `SCRAP  ${ship.scrap}`, `FUEL  ${ship.fuel}`,
-      `MSL  ${ship.missiles}`, `HULL  ${ship.currentHull}/${ship.maxHull}`,
+      `MSL  ${ship.missiles}`, `HULL  ${Math.ceil(ship.currentHull)}/${ship.maxHull}`,
     ];
     ctx.font = FONT;
     const resWidths = resPills.map((t) => ctx.measureText(t).width + PILL_PAD * 2);

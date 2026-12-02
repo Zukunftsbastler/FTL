@@ -42,7 +42,7 @@ export class TopBarRenderSystem {
     let pillX   = (this.layout.getBounds('player-panel')?.x ?? 0) + 12;
 
     const resources = [
-      `HULL ${ship.currentHull}/${ship.maxHull}`,
+      `HULL ${Math.ceil(ship.currentHull)}/${ship.maxHull}`,
       `FUEL ${ship.fuel}`,
       `MSL ${ship.missiles}`,
       `SCRAP ${ship.scrap}`,
@@ -68,7 +68,7 @@ export class TopBarRenderSystem {
     const y      = Math.round(TOP_BAR_H / 2) + 6;
     const bounds = this.layout.getBounds('enemy-panel');
     const ex     = bounds !== undefined ? bounds.x + bounds.w / 2 : width - 150;
-    this.renderer.drawText(`ENEMY HULL ${ship.currentHull}/${ship.maxHull}`, ex, y, DASH_FONT, '#ff6644', 'center');
+    this.renderer.drawText(`ENEMY HULL ${Math.ceil(ship.currentHull)}/${ship.maxHull}`, ex, y, DASH_FONT, '#ff6644', 'center');
     this.renderer.drawText(ship.name.toUpperCase(), width / 2, y, '13px monospace', '#ff9966', 'center');
   }
 

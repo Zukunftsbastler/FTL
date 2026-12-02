@@ -123,7 +123,7 @@ out of it. Each task is written so that one agent can take it on its own.
   drones, map and run-scoped tutorial state; `DroneControlSystem.recallPlayerDrones` runs on every
   jump (victory, FTL escape, next fight) and re-enables deployment (FTL: each deployment costs a part).
 
-### [ ] P1-11 Multi-shot weapons fire a single projectile (found during P2-4)
+### [x] P1-11 Multi-shot weapons fire a single projectile (found during P2-4)
 - `WeaponTemplate.projectiles` (e.g. `burst_laser_2: 3`) is never read; `CombatSystem` spawns one
   projectile per volley. With a 12 s cooldown against ~2 s shield recharge, the starting Burst Laser
   can never get through even one shield layer: in a browser test (before and after P2-4) neither
@@ -131,6 +131,21 @@ out of it. Each task is written so that one agent can take it on its own.
 - Fix: spawn `projectiles` shots per volley (small time/offset spread), each checked against shields.
 - Related, check while there: an enemy ship without an OXYGEN room (`rebel_a`) slowly suffocates its
   own crew, so fights end in "crew eliminated" without a single hit.
+- **Done:** `CombatSystem.fireWeapon` spawns `tpl.projectiles` shots per volley (missile cost stays
+  per volley); `logic/VolleyMath.volleyStartPoints` lines them up 40 px apart so they reach the
+  shields one after another. Browser check: the starting Burst Laser now takes the enemy from 10 to
+  ~4 hull in 30 s. Also: hull values became fractional through fire damage and were shown raw
+  ("4.0001/10"); displays now round up. The O2 question is split out as P1-12.
+  Tests: `tests/game/CombatSystem.test.ts` (first system test with a stubbed `fetch` for the weapon
+  data), `tests/game/VolleyMath.test.ts`.
+
+### [ ] P1-12 Enemy crews suffocate on ships without an OXYGEN room (design decision needed)
+- `rebel_a` (the standard enemy) has only SHIELDS, WEAPONS, ENGINES. `OxygenSystem` decays O2 in
+  every room of a ship whose OXYGEN system is missing or unpowered, so the enemy crew dies by itself
+  and fights end in "Enemy crew eliminated" without the player doing anything.
+- Options: (a) give every crewed enemy template an OXYGEN room (data, plus `EnemyScaler` layout);
+  (b) ships without an OXYGEN system keep their atmosphere (no O2 simulation), only an unpowered or
+  damaged OXYGEN system drains it. FTL-like is (a); (b) is the smaller change.
 
 ---
 
@@ -172,7 +187,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   should execute them. Example: the map writes a `JumpRequest`, `JumpSystem` executes it.
 - Pure logic becomes unit-testable without a canvas.
 
-### [x] P2-4 World helpers instead of copy-paste
+### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.
 - A children-by-owner index in `World` replaces nested `query` loops (159 `world.query` calls, many inside other query loops).
 - Typed component keys (`world.get(e, Room)` instead of `getComponent<RoomComponent>(e, 'Room')`) remove string typos and casts.

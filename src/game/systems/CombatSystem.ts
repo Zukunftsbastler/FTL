@@ -12,6 +12,7 @@ import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { Reactor } from '../components/ReactorComponent';
 import { ownedBy, findShip } from '../logic/ShipQueries';
+import { volleyStartPoints, type Point } from '../logic/VolleyMath';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { ProjectileComponent } from '../components/ProjectileComponent';
@@ -139,7 +140,7 @@ export class CombatSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   /**
-   * Resets charge and spawns a traveling Projectile entity.
+   * Resets charge and spawns the volley: `tpl.projectiles` traveling Projectile entities.
    * For enemy weapons, clears targetRoomEntity after firing so EnemyAISystem
    * can assign a new target for the next shot.
    *
@@ -186,12 +187,32 @@ export class CombatSystem {
     const tx = tPos.x + (tRoom.width  * TILE_SIZE) / 2;
     const ty = tPos.y + (tRoom.height * TILE_SIZE) / 2;
 
-    // Spawn projectile entity.
+    // One projectile per shot; a volley's shots fly in a row and hit one after another.
+    const starts = volleyStartPoints({ x: ox, y: oy }, { x: tx, y: ty }, tpl?.projectiles ?? 1);
+    for (const start of starts) {
+      this.spawnProjectile(world, weapon, isEnemy, tpl, start, tx, ty);
+    }
+
+    // Clear target for enemy weapons so AI picks a fresh room next shot.
+    if (isEnemy) {
+      weapon.targetRoomEntity = undefined;
+    }
+  }
+
+  private spawnProjectile(
+    world: IWorld,
+    weapon: WeaponComponent,
+    isEnemy: boolean,
+    tpl: WeaponTemplate | undefined,
+    start: Point,
+    tx: number,
+    ty: number,
+  ): void {
     const projEntity = world.createEntity();
     const projComp: ProjectileComponent = {
       _type:            'Projectile',
-      originX:          ox,
-      originY:          oy,
+      originX:          start.x,
+      originY:          start.y,
       targetX:          tx,
       targetY:          ty,
       speed:            PROJECTILE_SPEED,
@@ -207,15 +228,10 @@ export class CombatSystem {
       breachChance:     tpl?.breachChance ?? 0,
       history:          [],
     };
-    const posComp: PositionComponent = { _type: 'Position', x: ox, y: oy };
+    const posComp: PositionComponent = { _type: 'Position', x: start.x, y: start.y };
 
     world.addComponent(projEntity, projComp);
     world.addComponent(projEntity, posComp);
-
-    // Clear target for enemy weapons so AI picks a fresh room next shot.
-    if (isEnemy) {
-      weapon.targetRoomEntity = undefined;
-    }
   }
 
   /**
