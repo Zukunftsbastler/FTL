@@ -21,8 +21,8 @@ const MEDBOT_HEAL_RATE = 1.0;
  *   - `engi_medbot_dispersal`: Heals ALL crew 1 HP/s while Medbay is powered.
  *
  * Effects handled elsewhere (not per-frame):
- *   - `weapon_pre_igniter`:  Full charge on combat start — applied in main.ts/enterCombat().
- *   - `scrap_recovery_arm`:  10% more scrap — applied in main.ts/applyRewardEffects().
+ *   - `weapon_pre_igniter`:  Full charge on combat start — applied in logic/EncounterSetup.ts.
+ *   - `scrap_recovery_arm`:  10% more scrap — applied in logic/RewardApplier.ts.
  *   - `stealth_weapons`:     No cloak break on fire — checked in CombatSystem.
  *   - `zoltan_shield`:       Super-shield buffer — reserved for future SprintSystem.
  */

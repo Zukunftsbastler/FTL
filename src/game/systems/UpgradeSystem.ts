@@ -76,7 +76,7 @@ export class UpgradeSystem {
     input: IInput,
     onBack: () => void,
   ): void {
-    // Background (star map + dark overlay) is rendered by main.ts before this call.
+    // Background (star map + dark overlay) is drawn by the scene (MapBackdrop) before this call.
     const { width, height } = renderer.getCanvasSize();
     const hitboxes: Hitbox[] = [];
     const ctx = renderer.getContext();
@@ -255,7 +255,7 @@ export class UpgradeSystem {
     onLeave: () => void,
     _onUpgrade?: () => void,
   ): void {
-    // Background (star map + dark overlay) is rendered by main.ts before this call.
+    // Background (star map + dark overlay) is drawn by the scene (MapBackdrop) before this call.
     const { width, height } = renderer.getCanvasSize();
     const ctx = renderer.getContext();
 

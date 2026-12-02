@@ -1,7 +1,7 @@
 /** Player-selected run difficulty. */
 export type Difficulty = 'EASY' | 'NORMAL' | 'HARD';
 
-/** The top-level game screens. main.ts switches between them. */
+/** The top-level game screens. SceneRouter switches between them (one Scene each). */
 export type GameState =
   | 'HANGAR'
   | 'STAR_MAP'
@@ -93,7 +93,7 @@ export const GameStateData: {
   currentStore:           null,
   narrativeFlags:         [],
   jumpsInCurrentSector:   0,
-  currentStoryId:         null, // set to a random story ID in main.ts after assets load
+  currentStoryId:         null, // set to a random story ID by RunSetup.startNewRun
   difficulty:             'NORMAL' as Difficulty,
   uiAnchors:              {},
   playerShipTemplateId:   '',

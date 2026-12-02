@@ -42,10 +42,10 @@ const GO_BTN_TEXT   = '#ff4444';
  * Handles end-of-combat conditions: Victory (enemy hull → 0) and Game Over (player hull → 0
  * or all player crew dead).
  *
- * Usage pattern in main.ts:
+ * Usage (see CombatScene, VictoryScene, GameOverScene):
  *   • During COMBAT: call `checkCombatEnd(world)` each frame.
  *     It returns 'VICTORY', 'GAME_OVER', or null.
- *   • During VICTORY state: call `drawVictory(renderer, input, world, onCollect)`.
+ *   • During VICTORY state: call `drawVictory(renderer, input, onCollect)`.
  *   • During GAME_OVER state: call `drawGameOver(renderer, input)` and handle the restart button.
  *   • Call `reset()` when starting a new combat session.
  */
@@ -234,7 +234,8 @@ export class VictorySystem {
 
   /**
    * Destroys all ECS entities belonging to the enemy ship.
-   * Called from main.ts when the player clicks "Collect & Jump".
+   * Called when the player collects the reward, at the start of the next encounter and
+   * when a new run starts.
    */
   destroyEnemyShip(world: IWorld): void {
     let enemyShipEntity: number | undefined;

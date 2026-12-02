@@ -18,7 +18,7 @@ out of it. Each task is written so that one agent can take it on its own.
 
 ## Phase 1 — Bug fixes (independent, low risk)
 
-### [x] P1-1 Clamp delta time once, centrally
+### [x] P1-1 Clamp delta time once, centrally — 0b40f0d
 - **Problem:** Only 4 of 15 time-driven systems clamp `Time.deltaTime`. When the browser tab
   was in the background, the next frame carries e.g. 60 s: the FTL drive fills instantly, crew
   can suffocate in one frame, shields jump to full.
@@ -26,7 +26,7 @@ out of it. Each task is written so that one agent can take it on its own.
 - **Fix:** Clamp inside `Time.tick()` (`MAX_DELTA = 0.1` s). The local clamps in the systems become redundant; they can stay.
 - **Done when:** A unit test shows `tick(now, now - 60000)` yields `deltaTime === 0.1`.
 
-### [x] P1-2 Input consumption: one click, one receiver
+### [x] P1-2 Input consumption: one click, one receiver — 0b40f0d
 - **Problem:** Door, Targeting, Selection, Power and Movement systems all read the same click
   in the same frame. The tutorial modal is drawn at the end of the frame, so clicking
   "UNDERSTOOD" (or a weapon box, or the power panel) also deselects the crew.
@@ -37,7 +37,7 @@ out of it. Each task is written so that one agent can take it on its own.
   handle. An open tutorial modal handles its button first and swallows every click.
 - **Done when:** With crew selected, clicking a weapon box, the power panel, or "UNDERSTOOD" keeps the crew selected.
 
-### [x] P1-3 Star map drawn as a backdrop must not react to clicks
+### [x] P1-3 Star map drawn as a backdrop must not react to clicks — 0b40f0d
 - **Problem:** STORE and UPGRADE (ship overview) call `mapSystem.drawStarMap` as a background
   with no-op callbacks, but `drawStarMap` still handles node clicks. *Reproduced:* one click into an
   empty area of the Ship Overview jumped the ship (fuel 26 → 25) and skipped the encounter.
@@ -45,7 +45,7 @@ out of it. Each task is written so that one agent can take it on its own.
 - **Fix:** An `interactive: false` option. With it, the map renders only (no tooltips, no clicks).
 - **Done when:** Clicking anywhere in the Store/Ship Overview never changes fuel or the current node.
 
-### [x] P1-4 Jumping requires fuel
+### [x] P1-4 Jumping requires fuel — 0b40f0d
 - **Problem:** `deductFuel` does `Math.max(0, fuel - 1)`. Nothing checks for fuel before the jump, so jumps at 0 fuel are free.
 - **Files:** `src/game/systems/MapSystem.ts`.
 - **Fix:** At 0 fuel, nodes are not jumpable. Show an "OUT OF FUEL" banner with a WAIT button.
@@ -53,7 +53,7 @@ out of it. Each task is written so that one agent can take it on its own.
   reached the current beacon. This is close to FTL's "wait for help".
 - **Done when:** At 0 fuel a node click does nothing and WAIT is the only way on.
 
-### [x] P1-5 Crew-wipe win/lose conditions never fire
+### [x] P1-5 Crew-wipe win/lose conditions never fire — 0b40f0d
 - **Problem:** Dead crew is removed with `destroyEntity` (`CrewSystem`, `ProjectileSystem`), but
   `VictorySystem` counts *existing* crew with `health <= 0`. After the removal the count is 0, so
   neither "enemy crew killed → victory" nor "all own crew dead → game over" can ever trigger.
@@ -62,7 +62,7 @@ out of it. Each task is written so that one agent can take it on its own.
   during this fight (automated ships start with none).
 - **Done when:** Unit tests cover: enemy crew all removed → VICTORY (crew kill); player crew all removed → GAME_OVER; crewless enemy → no victory.
 
-### [x] P1-6 Teleported crew counts as enemy crew
+### [x] P1-6 Teleported crew counts as enemy crew — 0b40f0d
 - **Problem:** `TeleportSystem` re-parents `Owner` to the enemy ship. Boarders then count as
   enemy crew (blocking the crew-kill victory they are fighting for) and no longer count as player
   crew. After a crew-kill victory they are deleted with the enemy ship. In FTL they come back in
@@ -74,14 +74,14 @@ out of it. Each task is written so that one agent can take it on its own.
 - **Done when:** Unit test: player boarder on enemy ship does not prevent crew-kill victory and is back on the player ship after `destroyEnemyShip`.
 - **Known limitation (unchanged):** Boarders cannot be controlled on the enemy ship (no pathfinder for it).
 
-### [x] P1-7 Projectiles outlive the fight
+### [x] P1-7 Projectiles outlive the fight — 0b40f0d
 - **Problem:** Projectiles have no `Owner`, so `destroyEnemyShip` does not remove them. Enemy
   shots still in flight at victory hit the player at the start of the next fight.
 - **Files:** `src/game/systems/VictorySystem.ts`.
 - **Fix:** `destroyEnemyShip` also removes all `Projectile` and `Explosion` entities.
 - **Done when:** Unit test: projectiles are gone after `destroyEnemyShip`.
 
-### [x] P1-8 Sharp rendering on HiDPI/Retina screens
+### [x] P1-8 Sharp rendering on HiDPI/Retina screens — 0b40f0d
 - **Problem:** The canvas ignores `devicePixelRatio`; on a Retina Mac every line and glyph is upscaled and blurry.
 - **Files:** `src/engine/Renderer.ts`, `src/main.ts`.
 - **Fix:** Back-buffer = CSS size × DPR, `ctx.setTransform(dpr…)`, re-applied on resize.
@@ -95,7 +95,7 @@ out of it. Each task is written so that one agent can take it on its own.
 - `TeleportSystem` dropped every boarder on the same room centre → random tile per room.
 - Out of fuel: map shows an "OUT OF FUEL" panel with a WAIT button (fleet advances, then rebel fight or random event) instead of a dead end.
 
-### [x] P1-9 Layout breaks on window resize
+### [x] P1-9 Layout breaks on window resize — 0b40f0d
 - **Problem:** The enemy spawn position is computed once at startup and assumes a 3×2 ship
   (`main.ts`). The HUD layout constants (250/50/120 px) exist three times (`main.ts` twice,
   `RenderSystem.ts`). Ship entities store absolute pixel positions, so a resize leaves them in place.
@@ -109,7 +109,7 @@ out of it. Each task is written so that one agent can take it on its own.
   `tests/game/ShipLayoutSystem.test.ts`). Side effect: ships sit 5 px lower, because `main.ts`
   used 120 px for the bottom HUD while the HUD is 110 px.
 
-### [x] P1-10 Small correctness items
+### [x] P1-10 Small correctness items — 0b40f0d
 - Combat tutorial names Kestrel weapons literally (`weapon_burst_laser_2`, `weapon_artemis_missile` in `main.ts`) → derive from the equipped weapons.
 - Ship Overview tutorial says "Buy upgrades here", the screen header says "upgrades available in stores" (`main.ts` `tut_upgrades`).
 - Tutorial texts repeat their type ("WARNING: WARNING: …") — the badge already shows it.
@@ -130,12 +130,20 @@ out of it. Each task is written so that one agent can take it on its own.
 ECS lets many agents work in parallel only if a typical task touches one system file and its test.
 Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.ts` (1,608 lines).
 
-### [ ] P2-1 Scenes instead of the god loop
+### [x] P2-1 Scenes instead of the god loop
 - Move each game state into `src/game/scenes/<State>Scene.ts` with its ordered system list and its
   enter/exit logic (`enterCombat`, `startNewRun`, reward application). `main.ts` only runs the loop
   and switches scenes.
 - Move reward application (`applyRewardEffects`, `applyRewardAndJump`) into `src/game/logic/RewardApplier.ts`.
 - Move the reactive tutorial triggers (≈80 lines in `main.ts`) into `TutorialTriggerSystem.ts`.
+- **Done:** `main.ts` (922 → 151 lines) loads assets and runs the frame loop. `SceneRouter` +
+  one scene per state in `src/game/scenes/` (Combat holds the system order and the tactical pause).
+  `GameSystems.ts` is the composition root. Logic moved to `logic/RunSetup.ts`,
+  `logic/EncounterSetup.ts`, `logic/RewardApplier.ts`, `logic/PlayerShip.ts`,
+  `world/RandomPlanet.ts`. All tutorial texts that react to the game are in `TutorialTriggerSystem`.
+  Tests: `SceneRouter`, `RewardApplier`.
+  **For agents:** a new screen = a new `<Name>Scene.ts` + one `router.register` line in `main.ts`;
+  a new combat system = construct it in `GameSystems.ts` and call it in `CombatScene.update`.
 
 ### [ ] P2-2 Split `RenderSystem`
 - Split by layer into separate systems: Background, Hull, Rooms, Doors, Crew, Shields, CombatFx,

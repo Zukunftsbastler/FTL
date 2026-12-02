@@ -27,7 +27,7 @@ const TYPE_COLORS: Record<string, string> = {
  *
  * Call `draw()` each frame while in the SECTOR_MAP_SELECTION state.
  * When the player clicks a valid next-sector node, `onSelect` is called
- * with the chosen SectorNode so main.ts can advance the game state.
+ * with the chosen SectorNode so SectorSelectionScene can advance the game state.
  */
 export class SectorMapSystem {
   draw(
