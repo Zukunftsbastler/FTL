@@ -70,7 +70,10 @@ export function generateStarMap(
   const start = nodes[0];
   const exit  = nodes[n - 1];
   start.label = 'START'; start.visibility = 'VISITED'; start.nodeType = 'EVENT';
-  exit.label  = 'EXIT';  exit.visibility  = 'VISIBLE'; exit.nodeType  = 'EVENT'; exit.isExit = true;
+  exit.visibility = 'VISIBLE'; exit.isExit = true;
+  // In the last sector the flagship waits at the exit (logic/FinalBattle).
+  exit.label    = sector?.type === 'BOSS' ? 'FLAGSHIP' : 'EXIT';
+  exit.nodeType = sector?.type === 'BOSS' ? 'COMBAT' : 'EVENT';
 
   placeStores(nodes.slice(1, n - 1), rng);
 

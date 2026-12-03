@@ -9,6 +9,7 @@ export type GameState =
   | 'COMBAT'
   | 'VICTORY'
   | 'GAME_OVER'
+  | 'RUN_WON'
   | 'UPGRADE'
   | 'STORE'
   | 'EVENT';

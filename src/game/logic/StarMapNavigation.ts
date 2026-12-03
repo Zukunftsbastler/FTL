@@ -1,4 +1,5 @@
 import { NarrativeSystem } from '../systems/NarrativeSystem';
+import { FLAGSHIP_ID, isFinalSector } from './FinalBattle';
 import { applyIonStorm } from './IonStorm';
 import { findPlayerShip } from './ShipQueries';
 import { REBEL_START_X, generateStarMap, pickRandomSector } from './StarMapGenerator';
@@ -77,7 +78,7 @@ export function jumpTo(world: IWorld, nodeId: number): MapOutcome | null {
 
   // Beacons already cleared are safe, wherever the fleet is.
   if (wasVisited) return { kind: 'EVENT', eventId: 'safe_passage' };
-  if (node.isExit) return { kind: 'EXIT' };
+  if (node.isExit) return isFinalSector(map) ? { kind: 'COMBAT', shipId: FLAGSHIP_ID } : { kind: 'EXIT' };
   if (node.x <= map.rebelFleetX) return { kind: 'COMBAT', shipId: 'rebel_a' };
 
   // Quest markers and story beats never replace stores, the exit or known distress calls.

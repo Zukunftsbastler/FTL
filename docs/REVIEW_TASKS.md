@@ -258,7 +258,7 @@ out of it. Each task is written so that one agent can take it on its own.
   (`ShipQueries.crewFaction`); enemy crew AI walks real paths. No pathfinder is injected any
   more (GameSystems, RunSetup). Test: `MovementSystem.test.ts`; `InputStub` can click.
 
-### [x] P1-20 Sub-systems draw reactor power (found in REVIEW_EXTENDED_ANALYSIS.md, E1)
+### [x] P1-20 Sub-systems draw reactor power (found in REVIEW_EXTENDED_ANALYSIS.md, E1) — 976a959
 - PILOTING (and SENSORS/DOORS, if a ship has them) took a reactor bar at spawn. Once it was
   damaged or ionized, the power panel could not power it again, so autopilot and dodge were lost
   for the rest of the fight. In the original, sub-systems draw no reactor power: their power is
@@ -270,18 +270,24 @@ out of it. Each task is written so that one agent can take it on its own.
   use intact PILOTING bars. The P1-16 reactor bars were taken back out of ships.json.
   Test: `Subsystems.test.ts`.
 
-### [x] P1-21 Enemy never re-powers its systems (found in REVIEW_EXTENDED_ANALYSIS.md, E2)
+### [x] P1-21 Enemy never re-powers its systems (found in REVIEW_EXTENDED_ANALYSIS.md, E2) — 976a959
 - Power returned to the enemy reactor (after damage, ion, ion storm) stayed there. A repaired
   enemy shield stayed off for the rest of the fight.
 - **Done:** `logic/ShipPowerPlan` (`POWER_PRIORITY`, `fillByPriority`, `repowerShip`);
   `ShipFactory` uses it at spawn, `EnemyAISystem` calls `repowerShip` every frame before
   powering weapons. Test: `Subsystems.test.ts`.
 
-### [ ] P1-22 Sector 8 has no exit: softlock at the end of the run (found in REVIEW_EXTENDED_ANALYSIS.md, E3)
+### [x] P1-22 Sector 8 has no exit: softlock at the end of the run (found in REVIEW_EXTENDED_ANALYSIS.md, E3)
 - `SectorGenerator` builds level 8 with `nextNodeIds: []`; `StarMapScene` sends the EXIT beacon
   to `SECTOR_MAP_SELECTION` unconditionally. There is no final fight and no victory screen.
 - Fix as in the original: the last sector's exit leads to a final boss fight; beating it ends
   the run with a victory screen.
+- **Done:** `logic/FinalBattle` (`FLAGSHIP_ID`, `isFinalSector` = the star map's sector is the
+  BOSS sector). Its exit beacon is labelled FLAGSHIP and `jumpTo` returns a fight against the new
+  `rebel_flagship` template (6 rooms, 4 crew, scaled like every enemy). Destroying it or killing
+  its crew returns the new state `RUN_WON` from `VictorySystem`; `GameOverScene` shows the
+  won/lost variant. Still simpler than the original: one phase, no fleet chase across the
+  map. Test: `FinalBattle.test.ts`.
 
 ### [ ] P1-23 Store sells systems that cannot be installed (found in REVIEW_EXTENDED_ANALYSIS.md, E4 + E11)
 - kestrel_a (7 rooms) and slug_cruiser (5 rooms) have no empty rooms, so every system purchase

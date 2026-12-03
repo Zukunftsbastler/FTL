@@ -138,7 +138,8 @@ async function init(): Promise<void> {
   router.register('SECTOR_MAP_SELECTION', new SectorSelectionScene(ctx));
   router.register('COMBAT',               new CombatScene(ctx));
   router.register('VICTORY',              new VictoryScene(ctx));
-  router.register('GAME_OVER',            new GameOverScene(ctx));
+  router.register('GAME_OVER',            new GameOverScene(ctx, 'LOST'));
+  router.register('RUN_WON',              new GameOverScene(ctx, 'WON'));
   router.register('EVENT',                new EventScene(ctx));
   router.register('UPGRADE',              new ShipOverviewScene(ctx));
   router.register('STORE',                new StoreScene(ctx));

@@ -1,4 +1,5 @@
 import { AssetLoader } from '../../utils/AssetLoader';
+import { FLAGSHIP_ID } from '../logic/FinalBattle';
 import { generateCombatReward } from '../logic/RewardGenerator';
 import { Projectile } from '../components/ProjectileComponent';
 import { Explosion } from '../components/ExplosionComponent';
@@ -25,7 +26,7 @@ import type { WeaponTemplate } from '../data/WeaponTemplate';
  *
  * Usage (see CombatScene, VictoryScene):
  *   • During COMBAT: call `checkCombatEnd(world)` each frame.
- *     It returns 'VICTORY', 'GAME_OVER', or null.
+ *     It returns 'VICTORY', 'RUN_WON', 'GAME_OVER', or null.
  *   • After VICTORY: `getReward()` / `wasCrewKill()` feed VictoryScreen (ui/).
  *   • Call `reset()` when starting a new combat session.
  */
@@ -58,9 +59,11 @@ export class VictorySystem {
 
   /**
    * Checks if the combat should end this frame.
-   * @returns 'VICTORY' if enemy hull is 0, 'GAME_OVER' if player is defeated, null otherwise.
+   * @returns 'VICTORY' if the enemy is destroyed or its crew is dead ('RUN_WON' if that enemy
+   *          is the flagship of the final battle), 'GAME_OVER' if the player is defeated,
+   *          null otherwise.
    */
-  checkCombatEnd(world: IWorld): 'VICTORY' | 'GAME_OVER' | null {
+  checkCombatEnd(world: IWorld): 'VICTORY' | 'RUN_WON' | 'GAME_OVER' | null {
     if (this.triggered) return null;
 
     if (this.isPlayerDefeated(world)) {
@@ -76,7 +79,7 @@ export class VictorySystem {
       this.pendingReward = generateCombatReward(
         world.resource(Run).sectorNumber, weaponIds, 'CREW_KILL', world.resource(Settings).difficulty,
       );
-      return 'VICTORY';
+      return this.victoryOutcome(world);
     }
 
     // Hull Destruction: enemy hull reaches 0.
@@ -87,7 +90,7 @@ export class VictorySystem {
       this.pendingReward = generateCombatReward(
         world.resource(Run).sectorNumber, weaponIds, 'HULL', world.resource(Settings).difficulty,
       );
-      return 'VICTORY';
+      return this.victoryOutcome(world);
     }
 
     return null;
@@ -159,6 +162,11 @@ export class VictorySystem {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+
+  /** Beating the flagship ends the run; any other enemy leaves a reward. */
+  private victoryOutcome(world: IWorld): 'VICTORY' | 'RUN_WON' {
+    return findEnemyShip(world)?.ship.id === FLAGSHIP_ID ? 'RUN_WON' : 'VICTORY';
+  }
 
   private isEnemyAlive(world: IWorld): boolean {
     const enemy = findEnemyShip(world);
