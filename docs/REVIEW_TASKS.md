@@ -585,3 +585,48 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   Done: `docs/sprints/INDEX.md`, one line per sprint, names the gaps and points to this file for everything after Sprint 79.
 - [x] Room lookups by pixel were written five times (EnemyAI, Targeting, Crew, Repair, Zoltan; noted in P1-26).
   Done: all use `logic/ShipRooms` (`roomAt` per ship, `roomAtPoint` for any ship, `roomContains`).
+
+---
+
+## Phase 4 — Art overhaul: everything drawn as SVG (after Housekeeping)
+
+Goal (from the user): one coherent look. Menus grow into each other, and power routing is
+visible (the reactor feeds the systems through conduits that light up when they draw power).
+Ships and crew should look like real objects and figures without clutter. The same applies to
+star-map paths and every menu. The art must be original: it follows those qualities, not
+another game's drawings.
+
+Technique: art is built as SVG strings by pure functions (`src/engine/svg/Svg.ts`,
+`src/game/art/`). The functions need no DOM, so they can be tested, and agents can work on one
+picture without touching the others. At runtime the strings are rasterized once through
+`data:image/svg+xml` images, because the CSP allows `data:` but not `blob:`, and cached as
+canvases. Text stays canvas-drawn, because SVG-as-image cannot use the Barlow webfont.
+Dev page: `/tools/svg-mockup.html` (combat screen) and `?view=gallery` (all ships, races and
+icons).
+
+### [ ] P4-0 Visual direction: mock-up for approval
+- Art builders: `Svg.ts`, `ArtPalette`, `ShipArt`, `CrewArt`, `SystemIconArt`; mock-up page in `tools/`.
+- Wait for the user's go before porting.
+
+### [ ] P4-1 `SvgRaster` in the engine
+- Async rasterizer: SVG string → `HTMLCanvasElement`, cached by key (id + size + params); preload step before the first frame; tests for the builders (well-formed output, mirrored layouts, every race/system has art).
+
+### [ ] P4-2 Ships in combat
+- `ShipArt` replaces the WebGL hull (`ShipGenerator`) and `HullSilhouette` drawing; light room floors, doors, system icons in rooms (powered/unpowered/damaged); shields fit the new hull.
+- Data: every ship has PILOTING at x=0, so player ships (nose right) have the cockpit at the stern. Mirror kestrel_a and slug_cruiser in `ships.json` (rooms `x' = W - x - w`, vertical doors `x' = W - x`, horizontal doors `x' = W - 1 - x`); connectivity tests must stay green.
+- Enemy ships should differ in shape by class (fighter, scout, assault…), not only in size.
+
+### [ ] P4-3 Crew figures
+- `CrewArt` per race and faction with walk frames; selection ring; portraits in crew cards.
+
+### [ ] P4-4 Integrated combat HUD
+- Status plate (hull band, shields, evasion, O₂) with resource tabs; crew cards on a rail; power console: reactor tube → conduit → system columns, lit up to the last powered system, sub-systems without conduit; weapons bus from the WEAPONS column into the weapon rack; FTL plate; enemy plate. Same click geometry as today (PowerPanel, weapon slots).
+
+### [ ] P4-5 Star map
+- Beacons as objects (station, nebula, store), curved lanes, travelled path, fleet front as a drawn edge.
+
+### [ ] P4-6 Menus
+- Shared SVG panel kit (plates, tabs, buttons); Hangar, Event, Store, Ship overview, Game over, Tutorial use it.
+
+### [ ] P4-7 Projectiles, drones, effects
+- Projectiles and drones as small SVG objects; review explosions and shield hits for fit.
