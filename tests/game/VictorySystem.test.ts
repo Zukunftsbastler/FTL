@@ -74,7 +74,7 @@ function spawnProjectile(world: World): Entity {
     _type: 'Projectile', originX: 0, originY: 0, targetX: 0, targetY: 0, speed: 1, damage: 1,
     targetRoomEntity: undefined, isEnemyOrigin: true, accuracy: 1, neverMisses: false,
     weaponType: 'LASER', visualType: 'LASER', ionDamage: 0, fireChance: 0, breachChance: 0,
-    history: [],
+    history: [], accuracyRolled: false, missMarker: null,
   };
   world.addComponent(e, proj);
   return e;

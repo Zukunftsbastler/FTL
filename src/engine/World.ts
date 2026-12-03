@@ -1,9 +1,11 @@
 import type { Component } from './Component';
 import type { ComponentKey } from './ComponentKey';
 import type { Entity } from './Entity';
+import type { EventKey } from './EventKey';
 import type { AnyComponentKey, IWorld } from './IWorld';
 
 const NO_ENTITIES: ReadonlySet<Entity> = new Set();
+const NO_EVENTS: readonly never[] = [];
 
 /** Concrete ECS world. Manages entity lifecycle and component storage. */
 export class World implements IWorld {
@@ -12,6 +14,10 @@ export class World implements IWorld {
   private readonly store: Map<Entity, Map<string, Component>> = new Map();
   /** Index: component _type → entities that own it. Lets query() scan only the rarest type. */
   private readonly byType: Map<string, Set<Entity>> = new Map();
+  /** Events emitted this frame, by event name. Become readable after flushEvents(). */
+  private pendingEvents: Map<string, unknown[]> = new Map();
+  /** Events readable this frame (emitted during the previous one). */
+  private currentEvents: Map<string, unknown[]> = new Map();
 
   createEntity(): Entity {
     const id = this.nextEntityId++;
@@ -73,5 +79,30 @@ export class World implements IWorld {
     // Index sets keep insertion order of the component, not of the entity: sort so results
     // are deterministic (creation order) regardless of when components were added.
     return result.sort((a, b) => a - b);
+  }
+
+  emit<T>(key: EventKey<T>, event: T): void {
+    let list = this.pendingEvents.get(key.name);
+    if (list === undefined) {
+      list = [];
+      this.pendingEvents.set(key.name, list);
+    }
+    list.push(event);
+  }
+
+  read<T>(key: EventKey<T>): readonly T[] {
+    const list = this.currentEvents.get(key.name);
+    // Lists are keyed by event name and only emit<T>() with a key of that name adds to
+    // them, so every element is a T.
+    return list === undefined ? NO_EVENTS : (list as T[]);
+  }
+
+  /**
+   * Makes this frame's events readable and drops the ones read this frame.
+   * Called once per frame by the frame loop (not by systems), after all scenes ran.
+   */
+  flushEvents(): void {
+    this.currentEvents = this.pendingEvents;
+    this.pendingEvents = new Map();
   }
 }

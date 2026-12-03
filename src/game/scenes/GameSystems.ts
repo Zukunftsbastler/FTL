@@ -85,7 +85,7 @@ export interface GameSystems {
   readonly hangar:    HangarSystem;
 }
 
-/** Composition root: creates all systems and wires the remaining setter injections. */
+/** Composition root: creates all systems. Systems talk through world events, not references. */
 export function createGameSystems(
   world: IWorld,
   renderer: IRenderer,
@@ -104,10 +104,7 @@ export function createGameSystems(
   const map         = new MapSystem();
   const particles   = new ParticleSystem(renderer);
   const explosions  = new ExplosionSystem();
-  const render      = new RenderSystem(renderer, input, targeting, projectiles, combat, power);
-
-  projectiles.setParticleSystem(particles);   // shield sparks
-  projectiles.setExplosionSystem(explosions); // hit explosions
+  const render      = new RenderSystem(renderer, input, targeting, power);
 
   return {
     targeting,
@@ -133,7 +130,7 @@ export function createGameSystems(
     crew:       new CrewSystem(),
     repair:     new RepairSystem(),
     victory:    new VictorySystem(),
-    tutorialTriggers: new TutorialTriggerSystem(projectiles),
+    tutorialTriggers: new TutorialTriggerSystem(),
     render,
     projectileRender: new ProjectileRenderSystem(renderer),
     explosionRender:  new ExplosionRenderSystem(renderer),

@@ -141,7 +141,7 @@ out of it. Each task is written so that one agent can take it on its own.
   Tests: `tests/game/CombatSystem.test.ts` (first system test with a stubbed `fetch` for the weapon
   data), `tests/game/VolleyMath.test.ts`.
 
-### [x] P1-12 Enemy crews suffocate on ships without an OXYGEN room
+### [x] P1-12 Enemy crews suffocate on ships without an OXYGEN room — c0643f2
 - `rebel_a` (the standard enemy) has only SHIELDS, WEAPONS, ENGINES. `OxygenSystem` decays O2 in
   every room of a ship whose OXYGEN system is missing or unpowered, so the enemy crew dies by itself
   and fights end in "Enemy crew eliminated" without the player doing anything.
@@ -219,6 +219,12 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   (`setCombatSystem`, `setParticleSystem` …) and the `getAndClear…` flags.
 - `GameStateData`, the static `TutorialSystem` and the private sets in `ProjectileSystem`
   (`evaluatedProjectiles`, `missMap`) become resources/components, so a new run is a clean reset and systems are testable.
+- Done (step 1): `world.emit(key, event)` / `world.read(key)` with typed `EventKey`s; events are
+  readable during the next frame, exactly once (`World.flushEvents()` in the frame loop).
+  Events in `src/game/events/`: `ShieldHit`, `RoomHit`, `BeamFired`. ProjectileSystem no longer
+  knows ParticleSystem, ExplosionSystem, render layers or tutorials; CombatSystem no longer feeds
+  CombatFxRenderSystem. Shot state (`accuracyRolled`, `missMarker`) lives on ProjectileComponent.
+  Documented in ENGINE_API.md §3. Open: `GameStateData` and static `TutorialSystem` as resources.
 
 ### [ ] P2-6 System tests
 - A small World fixture (spawn ship from template without DOM) plus tests per system. This is what lets agents verify their own changes.

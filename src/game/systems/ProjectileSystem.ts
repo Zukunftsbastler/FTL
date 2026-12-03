@@ -3,7 +3,6 @@ import { TILE_SIZE } from '../constants';
 import { awardXP } from '../logic/CrewXP';
 import { FIRE_HEALTH_INITIAL, BREACH_HEALTH_INITIAL } from './OxygenSystem';
 import { Crew } from '../components/CrewComponent';
-import { Faction } from '../components/FactionComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
 import { Projectile, type ProjectileComponent } from '../components/ProjectileComponent';
@@ -12,9 +11,9 @@ import { Room } from '../components/RoomComponent';
 import { Shield } from '../components/ShieldComponent';
 import { Ship } from '../components/ShipComponent';
 import { System } from '../components/SystemComponent';
+import { RoomHit } from '../events/RoomHitEvent';
+import { ShieldHit } from '../events/ShieldHitEvent';
 import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
-import type { ExplosionSystem } from './ExplosionSystem';
-import type { ParticleSystem } from './ParticleSystem';
 import type { IWorld } from '../../engine/IWorld';
 
 /** Direct HP dealt to every crew member standing in a room hit by a projectile. */
@@ -51,80 +50,15 @@ const NEAR_MISS_CHANCE = 0.08;
  *   • Damage still applies (to the new room).
  *
  * On HIT — shield check first:
- *   • If target ship has ≥ 1 shield layer: deplete 1 layer, destroy projectile (no hull damage).
- *     Ship is added to shieldHitShips for the visual flash in RenderSystem.
- *   • Else: damage system damageAmount, reduce hull — add room to impactedRooms for flash.
+ *   • If target ship has ≥ 1 shield layer: deplete 1 layer, destroy projectile (no hull damage),
+ *     emit ShieldHit.
+ *   • Else: damage system damageAmount, reduce hull, emit RoomHit.
+ *
+ * Effects (sparks, explosions, flashes, tutorial hints) listen to those events; this system
+ * knows none of them.
  */
 export class ProjectileSystem {
-  /** Injected after construction — used to spawn impact spark bursts. */
-  private particleSystem: ParticleSystem | null = null;
-  /** Injected after construction — used to spawn noise-dissolve explosion VFX. */
-  private explosionSystem: ExplosionSystem | null = null;
-
-  /** Room entities damaged this frame — cleared at start of each update(). */
-  private readonly impactedRooms = new Set<number>();
-
-  /** Ship entities whose shields absorbed a hit this frame — cleared each update(). */
-  private readonly shieldHitShips = new Set<number>();
-
-  /**
-   * True if a player LASER hit collapsed the enemy's last shield layer this update.
-   * Read + cleared by `getAndClearLaserCollapsedEnemyShield()`.
-   */
-  private laserCollapsedEnemyShieldThisUpdate = false;
-
-  /**
-   * True if a player MISSILE successfully hit the enemy ship (bypassed shields) this update.
-   * Read + cleared by `getAndClearPlayerMissileHitEnemy()`.
-   */
-  private playerMissileHitEnemyThisUpdate = false;
-
-  /**
-   * Projectile entities already evaluated for accuracy (Set cleared when entity destroyed).
-   */
-  private readonly evaluatedProjectiles = new Set<number>();
-
-  /**
-   * Maps projectile entity → display position for "MISS" text.
-   * Entry removed when the projectile is destroyed.
-   */
-  private readonly missMap = new Map<number, { displayX: number; displayY: number }>();
-
-  setParticleSystem(ps: ParticleSystem): void { this.particleSystem = ps; }
-  setExplosionSystem(es: ExplosionSystem): void { this.explosionSystem = es; }
-
-  getImpactedRooms(): ReadonlySet<number> { return this.impactedRooms; }
-  getShieldHitShips(): ReadonlySet<number> { return this.shieldHitShips; }
-
-  /** Returns true (and clears the flag) if a player laser just collapsed an enemy shield layer to 0. */
-  getAndClearLaserCollapsedEnemyShield(): boolean {
-    const v = this.laserCollapsedEnemyShieldThisUpdate;
-    this.laserCollapsedEnemyShieldThisUpdate = false;
-    return v;
-  }
-
-  /** Returns true (and clears the flag) if a player missile just hit the enemy ship this update. */
-  getAndClearPlayerMissileHitEnemy(): boolean {
-    const v = this.playerMissileHitEnemyThisUpdate;
-    this.playerMissileHitEnemyThisUpdate = false;
-    return v;
-  }
-
-  /**
-   * Returns canvas positions where "MISS" should be rendered this frame.
-   * Each entry is the centre of the room that was originally targeted.
-   */
-  getMissDisplays(): ReadonlyArray<{ x: number; y: number }> {
-    const result: Array<{ x: number; y: number }> = [];
-    for (const d of this.missMap.values()) result.push({ x: d.displayX, y: d.displayY });
-    return result;
-  }
-
   update(world: IWorld): void {
-    this.impactedRooms.clear();
-    this.shieldHitShips.clear();
-    this.laserCollapsedEnemyShieldThisUpdate = false;
-    this.playerMissileHitEnemyThisUpdate = false;
     const dt = Math.min(Time.deltaTime, MAX_DT);
 
     const entities = world.query([Projectile, Position]);
@@ -134,9 +68,9 @@ export class ProjectileSystem {
       if (proj === undefined || pos === undefined) continue;
 
       // ── Accuracy roll (once per projectile) ───────────────────────────────
-      if (!this.evaluatedProjectiles.has(entity)) {
-        this.evaluatedProjectiles.add(entity);
-        this.evaluateAccuracy(world, entity, proj);
+      if (!proj.accuracyRolled) {
+        proj.accuracyRolled = true;
+        this.evaluateAccuracy(world, proj);
       }
 
       const dx   = proj.targetX - pos.x;
@@ -148,32 +82,21 @@ export class ProjectileSystem {
         pos.x = proj.targetX;
         pos.y = proj.targetY;
 
-        if (this.missMap.has(entity)) {
-          // Complete miss — no damage, "MISS" text already shown while in flight.
-          this.missMap.delete(entity);
-        } else if (proj.targetRoomEntity !== undefined) {
+        // A complete miss (targetRoomEntity cleared by the roll) flies off without effect.
+        if (proj.targetRoomEntity !== undefined) {
           // Check shields before applying damage.
           const shielded = this.checkAndAbsorbShield(world, proj.targetRoomEntity, proj);
-          if (shielded) {
-            // Shield absorbed the hit — spawn sparks at the impact point.
-            this.particleSystem?.spawnBurst(proj.targetX, proj.targetY, 10);
-          } else {
+          if (!shielded) {
             this.applyImpact(world, proj);
-            this.impactedRooms.add(proj.targetRoomEntity);
-
-            // Reactive tutorial: player MISSILE successfully hitting enemy.
-            if (proj.weaponType === 'MISSILE' && !proj.isEnemyOrigin) {
-              const missileOwner = world.get(proj.targetRoomEntity, Owner);
-              const missileFac   = world.get(missileOwner?.shipEntity ?? -1, Faction);
-              if (missileFac?.id === 'ENEMY') {
-                this.playerMissileHitEnemyThisUpdate = true;
-              }
-            }
-
-            // Spawn noise-dissolve explosion scaled by weapon damage.
-            this.explosionSystem?.spawnExplosion(
-              world, proj.targetX, proj.targetY, proj.weaponType, proj.damage,
-            );
+            world.emit(RoomHit, {
+              roomEntity: proj.targetRoomEntity,
+              shipEntity: world.get(proj.targetRoomEntity, Owner)?.shipEntity ?? -1,
+              x: proj.targetX,
+              y: proj.targetY,
+              weaponType: proj.weaponType,
+              damage: proj.damage,
+              fromPlayer: !proj.isEnemyOrigin,
+            });
             // Deal direct hit damage to all crew in the room.
             if (proj.damage > 0) {
               this.damageCrew(world, proj.targetRoomEntity, CREW_HIT_DAMAGE);
@@ -185,7 +108,6 @@ export class ProjectileSystem {
           }
         }
 
-        this.evaluatedProjectiles.delete(entity);
         world.destroyEntity(entity);
       } else {
         const nx = dx / dist;
@@ -205,22 +127,20 @@ export class ProjectileSystem {
    * Rolls accuracy vs evasion for a newly spawned projectile.
    * Mutates proj.targetX/Y and proj.targetRoomEntity on miss/near-miss.
    */
-  private evaluateAccuracy(world: IWorld, entity: number, proj: ProjectileComponent): void {
+  private evaluateAccuracy(world: IWorld, proj: ProjectileComponent): void {
     if (proj.neverMisses || proj.targetRoomEntity === undefined) return;
 
     const evasion   = this.getTargetShipEvasion(world, proj.targetRoomEntity);
     const hitChance = Math.max(0.05, Math.min(1.0, proj.accuracy - evasion));
 
     if (Math.random() > hitChance) {
-      // Full miss.
-      const displayX = proj.targetX;
-      const displayY = proj.targetY;
+      // Full miss: "MISS" is drawn over the room it aimed at while it flies past.
+      proj.missMarker = { x: proj.targetX, y: proj.targetY };
       const dx = proj.targetX - proj.originX;
       const dy = proj.targetY - proj.originY;
       proj.targetX = proj.originX + dx * MISS_OVERSHOOT_FACTOR;
       proj.targetY = proj.originY + dy * MISS_OVERSHOOT_FACTOR;
       proj.targetRoomEntity = undefined;
-      this.missMap.set(entity, { displayX, displayY });
       return;
     }
 
@@ -237,7 +157,7 @@ export class ProjectileSystem {
 
   /**
    * If the ship owning `targetRoomEntity` has an active shield layer, deplete it
-   * and record the ship for the visual flash.
+   * and emit ShieldHit.
    *
    * Weapon-type rules:
    *   MISSILE — bypasses shields entirely (returns false immediately).
@@ -265,19 +185,14 @@ export class ProjectileSystem {
 
     // Deplete one layer and reset fractional progress.
     shield.currentLayers = activeLayers - 1;
-    this.shieldHitShips.add(ownerComp.shipEntity);
-
-    // Reactive tutorial: player LASER collapsing enemy's last shield layer.
-    if (
-      proj.weaponType === 'LASER' &&
-      activeLayers === 1 &&
-      !proj.isEnemyOrigin
-    ) {
-      const fac = world.get(ownerComp.shipEntity, Faction);
-      if (fac?.id === 'ENEMY') {
-        this.laserCollapsedEnemyShieldThisUpdate = true;
-      }
-    }
+    world.emit(ShieldHit, {
+      shipEntity: ownerComp.shipEntity,
+      x: proj.targetX,
+      y: proj.targetY,
+      weaponType: proj.weaponType,
+      layersLeft: activeLayers - 1,
+      fromPlayer: !proj.isEnemyOrigin,
+    });
 
     // ION: additionally damage the SHIELDS system (power disruption).
     if (proj.ionDamage > 0) {
@@ -386,11 +301,6 @@ export class ProjectileSystem {
   }
 
   /**
-   * Finds the PLAYER ship entity, then finds any crew member currently occupying the
-   * WEAPONS room, and awards them +1 gunnery XP.
-   * Called once per confirmed player-projectile hit (not shielded, not a miss).
-   */
-  /**
    * Deals `damage` HP to every crew member whose pixel position falls inside
    * the hit room.  Destroys any crew whose health reaches 0.
    */
@@ -418,6 +328,10 @@ export class ProjectileSystem {
     for (const e of toDestroy) world.destroyEntity(e);
   }
 
+  /**
+   * Awards +1 gunnery XP to every player crew member standing in the player's WEAPONS room.
+   * Called once per confirmed player-projectile hit (not shielded, not a miss).
+   */
   private awardGunneryXP(world: IWorld): void {
     const playerShipEntity = findPlayerShip(world)?.entity;
     if (playerShipEntity === undefined) return;

@@ -7,10 +7,10 @@ import { Oxygen } from '../../components/OxygenComponent';
 import { Position, type PositionComponent } from '../../components/PositionComponent';
 import { Room } from '../../components/RoomComponent';
 import { System, type SystemComponent } from '../../components/SystemComponent';
+import { RoomHit } from '../../events/RoomHitEvent';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { ProjectileSystem } from '../ProjectileSystem';
 
 const LABEL_COLOR = '#88aadd';
 const LABEL_FONT  = '11px monospace';
@@ -27,15 +27,13 @@ const CLOAK_OVERLAY   = 'rgba(80,180,255,0.28)';
  */
 export class RoomRenderSystem {
   private readonly renderer: IRenderer;
-  private readonly projectileSystem: ProjectileSystem;
 
-  constructor(renderer: IRenderer, projectileSystem: ProjectileSystem) {
-    this.renderer         = renderer;
-    this.projectileSystem = projectileSystem;
+  constructor(renderer: IRenderer) {
+    this.renderer = renderer;
   }
 
   update(world: IWorld): void {
-    const flashSet = this.projectileSystem.getImpactedRooms();
+    const flashSet = new Set(world.read(RoomHit).map((hit) => hit.roomEntity));
     const playerRoomsWithCrew = this.buildPlayerRoomsWithCrew(world);
 
     const cloakedShips = new Set<Entity>();

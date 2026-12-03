@@ -136,6 +136,9 @@ async function init(): Promise<void> {
 
     router.update();
 
+    // Events emitted this frame become readable next frame (see World.emit).
+    world.flushEvents();
+
     // Tutorial modal overlays everything.
     TutorialSystem.draw(renderer, input);
 

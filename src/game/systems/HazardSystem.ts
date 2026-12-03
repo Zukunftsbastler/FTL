@@ -108,6 +108,8 @@ export class HazardSystem {
       fireChance:       0,
       breachChance:     0,
       history:          [],
+      accuracyRolled:   false,
+      missMarker:       null,
     };
     const posComp: PositionComponent = {
       _type: 'Position',

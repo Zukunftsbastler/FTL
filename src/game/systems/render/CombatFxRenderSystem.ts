@@ -1,13 +1,18 @@
+import { Time } from '../../../engine/Time';
 import { TILE_SIZE } from '../../constants';
 import { Position } from '../../components/PositionComponent';
+import { Projectile } from '../../components/ProjectileComponent';
 import { Room } from '../../components/RoomComponent';
 import { Weapon } from '../../components/WeaponComponent';
+import { BeamFired, type BeamFiredEvent } from '../../events/BeamFiredEvent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CombatSystem } from '../CombatSystem';
-import type { ProjectileSystem } from '../ProjectileSystem';
 
 const BEAM_LW         = 3;
+/** Seconds a beam line stays visible after firing. */
+const BEAM_DURATION   = 0.45;
+const BEAM_COLOR_PLAYER = '#00ff88';
+const BEAM_COLOR_ENEMY  = '#ff6600';
 const CROSSHAIR_COLOR = '#ff3333';
 const CROSSHAIR_LW    = 2;
 const CROSSHAIR_GAP   = 6;
@@ -16,21 +21,20 @@ const CROSSHAIR_LEN   = 14;
 /** Beam lines, "MISS" markers and target crosshairs on targeted rooms. */
 export class CombatFxRenderSystem {
   private readonly renderer: IRenderer;
-  private readonly combatSystem: CombatSystem;
-  private readonly projectileSystem: ProjectileSystem;
+  /** Beams still on screen, with their remaining time (s). */
+  private readonly beams: Array<{ beam: BeamFiredEvent; timer: number }> = [];
 
-  constructor(renderer: IRenderer, combatSystem: CombatSystem, projectileSystem: ProjectileSystem) {
-    this.renderer         = renderer;
-    this.combatSystem     = combatSystem;
-    this.projectileSystem = projectileSystem;
+  constructor(renderer: IRenderer) {
+    this.renderer = renderer;
   }
 
   update(world: IWorld): void {
-    for (const beam of this.combatSystem.getBeamDisplays()) {
-      this.renderer.drawLine(beam.x1, beam.y1, beam.x2, beam.y2, beam.color, BEAM_LW);
-    }
+    this.drawBeams(world);
 
-    for (const mp of this.projectileSystem.getMissDisplays()) {
+    // "MISS" over the room a missed shot aimed at, while the shot flies past.
+    for (const entity of world.query([Projectile])) {
+      const mp = world.get(entity, Projectile)?.missMarker;
+      if (mp === undefined || mp === null) continue;
       this.renderer.drawText('MISS', mp.x, mp.y - 14, '13px monospace', '#ff4444', 'center');
       this.renderer.drawLine(mp.x - 16, mp.y - 4, mp.x + 16, mp.y + 4, '#ff4444', 1);
     }
@@ -45,6 +49,17 @@ export class CombatFxRenderSystem {
         Math.round(pos.x + (room.width  * TILE_SIZE) / 2),
         Math.round(pos.y + (room.height * TILE_SIZE) / 2),
       );
+    }
+  }
+
+  private drawBeams(world: IWorld): void {
+    for (const beam of world.read(BeamFired)) this.beams.push({ beam, timer: BEAM_DURATION });
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const entry = this.beams[i];
+      entry.timer -= Time.deltaTime;
+      if (entry.timer <= 0) { this.beams.splice(i, 1); continue; }
+      const { x1, y1, x2, y2, fromPlayer } = entry.beam;
+      this.renderer.drawLine(x1, y1, x2, y2, fromPlayer ? BEAM_COLOR_PLAYER : BEAM_COLOR_ENEMY, BEAM_LW);
     }
   }
 

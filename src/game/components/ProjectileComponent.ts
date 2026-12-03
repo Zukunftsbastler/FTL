@@ -60,6 +60,13 @@ export interface ProjectileComponent extends Component {
    * ProjectileSystem pushes (x, y) each frame; capped at 8 entries (oldest shifted out).
    */
   readonly history: { x: number; y: number }[];
+  /** Set by ProjectileSystem once the accuracy/evasion roll is done (first frame). Spawn with false. */
+  accuracyRolled: boolean;
+  /**
+   * Where to draw "MISS" while a missed shot flies past (centre of the room it aimed at).
+   * Null for shots that hit. Spawn with null.
+   */
+  missMarker: { readonly x: number; readonly y: number } | null;
 }
 
 /** Typed key: `world.get(entity, Projectile)`. */

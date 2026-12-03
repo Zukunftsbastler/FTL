@@ -128,7 +128,7 @@ describe('ShipLayoutSystem', () => {
       _type: 'Projectile', originX: 0, originY: 0, targetX: t.x + 10, targetY: t.y + 10,
       speed: 1, damage: 1, targetRoomEntity: target, isEnemyOrigin: false, accuracy: 1,
       neverMisses: false, weaponType: 'LASER', visualType: 'LASER', ionDamage: 0,
-      fireChance: 0, breachChance: 0, history: [],
+      fireChance: 0, breachChance: 0, history: [], accuracyRolled: false, missMarker: null,
     };
     world.addComponent(projEntity, proj);
 

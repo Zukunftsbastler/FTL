@@ -7,11 +7,12 @@ import { Owner } from '../components/OwnerComponent';
 import { Room } from '../components/RoomComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon } from '../components/WeaponComponent';
+import { RoomHit } from '../events/RoomHitEvent';
+import { ShieldHit } from '../events/ShieldHitEvent';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { WeaponType } from '../data/WeaponType';
-import type { ProjectileSystem } from './ProjectileSystem';
 
 /**
  * Decides WHEN a tutorial modal appears; TutorialSystem decides how it is shown.
@@ -19,13 +20,8 @@ import type { ProjectileSystem } from './ProjectileSystem';
  * (TargetingSystem still triggers its own weapon-activation steps.)
  */
 export class TutorialTriggerSystem {
-  private readonly projectileSystem: ProjectileSystem;
   /** Player system entities that were damaged last frame — detects "just repaired". */
   private readonly damagedLastFrame = new Set<Entity>();
-
-  constructor(projectileSystem: ProjectileSystem) {
-    this.projectileSystem = projectileSystem;
-  }
 
   /** Called once when a fight begins. Steps are queued and shown one after another. */
   onCombatStart(): void {
@@ -96,7 +92,12 @@ export class TutorialTriggerSystem {
 
   /** Shield/missile lessons. Weapon names and anchors come from what is actually equipped. */
   private weaponTriggers(world: IWorld): void {
-    if (this.projectileSystem.getAndClearLaserCollapsedEnemyShield()) {
+    const laserCollapsedEnemyShield = world.read(ShieldHit).some((hit) =>
+      hit.fromPlayer && hit.weaponType === 'LASER' && hit.layersLeft === 0 && this.isEnemyShip(world, hit.shipEntity));
+    const missileHitEnemy = world.read(RoomHit).some((hit) =>
+      hit.fromPlayer && hit.weaponType === 'MISSILE' && this.isEnemyShip(world, hit.shipEntity));
+
+    if (laserCollapsedEnemyShield) {
       const laser   = this.findPlayerWeapon(world, 'LASER');
       const missile = this.findPlayerWeapon(world, 'MISSILE');
       TutorialSystem.enqueueTutorial('tut_shield_hit',
@@ -117,7 +118,7 @@ export class TutorialTriggerSystem {
           'INFO');
       }
     }
-    if (this.projectileSystem.getAndClearPlayerMissileHitEnemy()) {
+    if (missileHitEnemy) {
       const laser   = this.findPlayerWeapon(world, 'LASER');
       const missile = this.findPlayerWeapon(world, 'MISSILE');
       TutorialSystem.enqueueTutorial('tut_missile_ammo',
@@ -165,6 +166,10 @@ export class TutorialTriggerSystem {
           'INFO', 'systems');
       }
     }
+  }
+
+  private isEnemyShip(world: IWorld, shipEntity: Entity): boolean {
+    return world.get(shipEntity, Faction)?.id === 'ENEMY';
   }
 
   private isPlayerOwned(world: IWorld, entity: Entity): boolean {

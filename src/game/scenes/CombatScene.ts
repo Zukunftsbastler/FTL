@@ -63,7 +63,7 @@ export class CombatScene implements Scene {
     s.render.update(world);
     s.projectileRender.update(world);
     s.explosionRender.update(world);
-    s.particles.update();
+    s.particles.update(world);
     s.jump.update(world);         // FTL charge + escape button (draws and handles its click)
 
     if (this.paused) this.drawPauseOverlay();

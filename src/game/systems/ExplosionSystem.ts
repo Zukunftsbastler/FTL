@@ -2,16 +2,19 @@ import { Time } from '../../engine/Time';
 import { getExplosionMaxAge, EXPLOSION_FRAME_COUNT, EXPLOSION_GRID_COLS } from '../vfx/ExplosionGenerator';
 import { Explosion, type ExplosionComponent } from '../components/ExplosionComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
+import { RoomHit } from '../events/RoomHitEvent';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
- * Advances every active explosion entity's age counter.
- * Destroys entities whose age has exceeded their maxAge.
- * Also provides `spawnExplosion` so systems can create explosions without
- * importing the entire ECS world machinery themselves.
+ * Spawns an explosion entity for every RoomHit event, advances every explosion's age
+ * and destroys the ones whose age has exceeded their maxAge.
  */
 export class ExplosionSystem {
   update(world: IWorld): void {
+    for (const hit of world.read(RoomHit)) {
+      this.spawnExplosion(world, hit.x, hit.y, hit.weaponType, hit.damage);
+    }
+
     const dt = Time.deltaTime;
     const toDestroy: number[] = [];
 
@@ -38,7 +41,7 @@ export class ExplosionSystem {
    * @param weaponType Weapon visual type — 'LASER', 'MISSILE', 'ION', or 'BEAM'.
    * @param damage     Hull damage of the weapon; scales the physical display size.
    */
-  spawnExplosion(
+  private spawnExplosion(
     world: IWorld,
     x: number,
     y: number,

@@ -301,6 +301,8 @@ export class DroneControlSystem {
       fireChance:       0,
       breachChance:     0,
       history:          [],
+      accuracyRolled:   false,
+      missMarker:       null,
     };
     const posComp: PositionComponent = { _type: 'Position', x: origin.x, y: origin.y };
     world.addComponent(projEntity, projComp);

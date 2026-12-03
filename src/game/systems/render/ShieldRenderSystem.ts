@@ -7,11 +7,11 @@ import { Faction } from '../../components/FactionComponent';
 import { Position } from '../../components/PositionComponent';
 import { Room } from '../../components/RoomComponent';
 import { Shield } from '../../components/ShieldComponent';
+import { ShieldHit } from '../../events/ShieldHitEvent';
 import { ownedBy } from '../../logic/ShipQueries';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { ProjectileSystem } from '../ProjectileSystem';
 
 /** Bubble padding relative to HULL_PAD, so the shield covers the hull nose and wing tips. */
 const SHIELD_HULL_SCALE = 2.5;
@@ -23,28 +23,26 @@ const SHIELD_FLASH_DURATION = 0.20;
 /** Hex-grid shield bubbles, one per active layer, flashing briefly when hit. */
 export class ShieldRenderSystem {
   private readonly renderer: IRenderer;
-  private readonly projectileSystem: ProjectileSystem;
   /** Ship entity → remaining flash time (s). */
   private readonly flashTimers = new Map<Entity, number>();
 
-  constructor(renderer: IRenderer, projectileSystem: ProjectileSystem) {
-    this.renderer         = renderer;
-    this.projectileSystem = projectileSystem;
+  constructor(renderer: IRenderer) {
+    this.renderer = renderer;
   }
 
   update(world: IWorld): void {
-    this.tickFlashTimers();
+    this.tickFlashTimers(world);
     this.drawShields(world);
   }
 
-  private tickFlashTimers(): void {
+  private tickFlashTimers(world: IWorld): void {
     const dt = Time.deltaTime;
     for (const [entity, remaining] of this.flashTimers) {
       if (remaining - dt <= 0) this.flashTimers.delete(entity);
       else this.flashTimers.set(entity, remaining - dt);
     }
-    for (const shipEntity of this.projectileSystem.getShieldHitShips()) {
-      this.flashTimers.set(shipEntity, SHIELD_FLASH_DURATION);
+    for (const hit of world.read(ShieldHit)) {
+      this.flashTimers.set(hit.shipEntity, SHIELD_FLASH_DURATION);
     }
   }
 

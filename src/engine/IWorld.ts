@@ -1,6 +1,7 @@
 import type { Component } from './Component';
 import type { ComponentKey } from './ComponentKey';
 import type { Entity } from './Entity';
+import type { EventKey } from './EventKey';
 
 /** Any component key (used where the component's shape does not matter). */
 export type AnyComponentKey = ComponentKey<Component>;
@@ -30,4 +31,14 @@ export interface IWorld {
    * The result is a snapshot: destroying entities while iterating it is safe.
    */
   query(keys: readonly AnyComponentKey[]): Entity[];
+
+  /**
+   * Queues an event. Every system can read it during the NEXT frame (after the frame loop
+   * calls `flushEvents`), exactly once, whatever the order of systems. Events replace
+   * direct references between systems: the emitter does not know who listens.
+   */
+  emit<T>(key: EventKey<T>, event: T): void;
+
+  /** Events of the key's type emitted during the previous frame, in emit order. */
+  read<T>(key: EventKey<T>): readonly T[];
 }

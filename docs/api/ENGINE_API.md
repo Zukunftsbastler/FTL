@@ -25,29 +25,51 @@ type Entity = number;
 
 /** Base interface for all components. Components must be pure data. */
 interface Component {
-  _type: string; // e.g., 'Position', 'Health', 'Weapon'
+  readonly _type: string; // e.g. 'Position', 'Room', 'Weapon'
 }
 
+/** Typed key per component type, exported next to the interface:
+ *  export const Room = componentKey<RoomComponent>('Room'); */
+interface ComponentKey<T extends Component> { readonly type: T['_type'] }
+
+/** Typed key per event type, exported next to the event interface:
+ *  export const RoomHit = eventKey<RoomHitEvent>('RoomHit'); */
+interface EventKey<T> { readonly name: string }
+
 interface IWorld {
-  /** Creates a new unique Entity ID */
   createEntity(): Entity;
-  
-  /** Destroys an entity and removes all its components */
   destroyEntity(entity: Entity): void;
-  
-  /** Attaches a component to an entity */
+  /** Overwrites an existing component of the same _type. */
   addComponent(entity: Entity, component: Component): void;
-  
-  /** Removes a component of a specific type from an entity */
-  removeComponent(entity: Entity, componentType: string): void;
-  
-  /** Gets a specific component from an entity. Returns undefined if not found. */
-  getComponent<T extends Component>(entity: Entity, componentType: string): T | undefined;
-  
-  /** Returns an array of all Entities that possess ALL of the specified component types */
-  query(componentTypes: string[]): Entity[];
+  removeComponent(entity: Entity, key: ComponentKey<Component>): void;
+  get<T extends Component>(entity: Entity, key: ComponentKey<T>): T | undefined;
+  has(entity: Entity, key: ComponentKey<Component>): boolean;
+  /** Entities owning ALL given components, in creation order. A snapshot: safe to destroy while iterating. */
+  query(keys: readonly ComponentKey<Component>[]): Entity[];
+
+  /** Queues an event; readable by every system during the NEXT frame, exactly once. */
+  emit<T>(key: EventKey<T>, event: T): void;
+  /** Events emitted during the previous frame, in emit order. */
+  read<T>(key: EventKey<T>): readonly T[];
 }
 ```
+
+`World.flushEvents()` (not part of `IWorld`) is called once per frame by the frame loop in
+`main.ts`, after the scene ran. It makes this frame's events readable and drops last frame's.
+
+### Events instead of system references
+Systems never hold references to other systems. When something happens that others may care
+about, the system emits an event; effects, render layers and tutorial triggers read it.
+Events live in `src/game/events/`, one per file (interface + key):
+
+| Event | Emitted by | Read by |
+|-------|-----------|---------|
+| `ShieldHit` | ProjectileSystem | ParticleSystem (sparks), ShieldRenderSystem (flash), TutorialTriggerSystem |
+| `RoomHit` | ProjectileSystem | ExplosionSystem, RoomRenderSystem (flash), TutorialTriggerSystem |
+| `BeamFired` | CombatSystem | CombatFxRenderSystem (beam line) |
+
+The one-frame delay keeps the result independent of system order. State that must persist
+(e.g. a shot's MISS marker) belongs in a component, not in an event.
 
 ## 4. Rendering API (Canvas 2D Wrapper)
 The Renderer is strictly for drawing. It should primarily be called by dedicated Render Systems or UI Systems, not by gameplay logic systems.

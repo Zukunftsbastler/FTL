@@ -17,9 +17,7 @@ import { WeaponBarRenderSystem } from './render/WeaponBarRenderSystem';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { CombatSystem } from './CombatSystem';
 import type { PowerSystem } from './PowerSystem';
-import type { ProjectileSystem } from './ProjectileSystem';
 import type { TargetingSystem } from './TargetingSystem';
 
 /**
@@ -52,19 +50,17 @@ export class RenderSystem {
     renderer: IRenderer,
     input: IInput,
     targeting: TargetingSystem,
-    projectiles: ProjectileSystem,
-    combat: CombatSystem,
     power: PowerSystem,
   ) {
     this.renderer   = renderer;
     this.background = new BackgroundRenderSystem(renderer);
     this.hulls      = new HullRenderSystem(renderer);
-    this.rooms      = new RoomRenderSystem(renderer, projectiles);
+    this.rooms      = new RoomRenderSystem(renderer);
     this.doors      = new DoorRenderSystem(renderer);
     this.crew       = new CrewRenderSystem(renderer);
     this.drones     = new DroneRenderSystem(renderer);
-    this.combatFx   = new CombatFxRenderSystem(renderer, combat, projectiles);
-    this.shields    = new ShieldRenderSystem(renderer, projectiles);
+    this.combatFx   = new CombatFxRenderSystem(renderer);
+    this.shields    = new ShieldRenderSystem(renderer);
     this.topBar     = new TopBarRenderSystem(renderer, this.hudLayout);
     this.roster     = new CrewRosterRenderSystem(renderer);
     this.powerPanel = new PowerPanelRenderSystem(renderer, input, power);

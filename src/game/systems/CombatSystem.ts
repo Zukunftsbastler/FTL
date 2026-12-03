@@ -11,26 +11,13 @@ import { Ship } from '../components/ShipComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { Reactor } from '../components/ReactorComponent';
+import { BeamFired } from '../events/BeamFiredEvent';
 import { ownedBy, findShip } from '../logic/ShipQueries';
 import { volleyStartPoints, type Point } from '../logic/VolleyMath';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { ProjectileComponent } from '../components/ProjectileComponent';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
-
-/**
- * A beam weapon line drawn for a brief duration after firing.
- * RenderSystem reads these each frame to draw the beam visual.
- */
-export interface BeamDisplay {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  color: string;
-  /** Seconds remaining before the beam visual is removed. */
-  timer: number;
-}
 
 /** Cap dt to prevent a single huge frame from firing weapons that weren't actually charged. */
 const MAX_DT = 0.1;
@@ -52,20 +39,8 @@ const PROJECTILE_SPEED = 600;
  *      can pick a new room for the next shot.
  */
 export class CombatSystem {
-  /** Beam visuals rendered for a short duration after a beam fires. */
-  private readonly beamDisplays: BeamDisplay[] = [];
-
-  /** Returns the current beam display list (read-only view for RenderSystem). */
-  getBeamDisplays(): ReadonlyArray<BeamDisplay> { return this.beamDisplays; }
-
   update(world: IWorld): void {
     const dt = Math.min(Time.deltaTime, MAX_DT);
-
-    // Tick down and remove expired beam displays.
-    for (let i = this.beamDisplays.length - 1; i >= 0; i--) {
-      this.beamDisplays[i].timer -= dt;
-      if (this.beamDisplays[i].timer <= 0) this.beamDisplays.splice(i, 1);
-    }
 
     for (const faction of (['PLAYER', 'ENEMY'] as const)) {
       const shipEntity = findShip(world, faction)?.entity ?? null;
@@ -227,6 +202,8 @@ export class CombatSystem {
       fireChance:       tpl?.fireChance   ?? 0,
       breachChance:     tpl?.breachChance ?? 0,
       history:          [],
+      accuracyRolled:   false,
+      missMarker:       null,
     };
     const posComp: PositionComponent = { _type: 'Position', x: start.x, y: start.y };
 
@@ -309,11 +286,10 @@ export class CombatSystem {
       }
     }
 
-    // Build beam display line for RenderSystem.
+    // The beam line is drawn by CombatFxRenderSystem.
     const { ox, oy } = this.getOrigin(world, shipEntity);
-    const beamColor  = isEnemy ? '#ff6600' : '#00ff88';
     const endX = tPos.x + (tRoom.width * TILE_SIZE) / 2;
-    this.beamDisplays.push({ x1: ox, y1: oy, x2: endX, y2: beamY, color: beamColor, timer: 0.45 });
+    world.emit(BeamFired, { x1: ox, y1: oy, x2: endX, y2: beamY, fromPlayer: !isEnemy });
 
     // Clear target for enemy so AI picks a fresh room next shot.
     if (isEnemy) weapon.targetRoomEntity = undefined;
