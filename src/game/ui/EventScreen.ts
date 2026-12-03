@@ -1,3 +1,4 @@
+import { chamferedRect, drawPlate } from '../../engine/ui/SvgPlate';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { COLOR, CONTROL, SPACE, baselineOffset, font, lineHeight } from '../../engine/ui/Theme';
 import { isBlueChoice, isChoiceAvailable } from '../logic/EventChoices';
@@ -95,8 +96,9 @@ export class EventScreen {
       const hovered = mouse.x >= bx && mouse.x <= bx + bw && mouse.y >= by && mouse.y <= by + CHOICE_H;
       const style   = hovered ? CONTROL.hover : CONTROL.idle;
 
-      renderer.drawRect(bx, by, bw, CHOICE_H, style.fill, true);
-      renderer.drawRect(bx, by, bw, CHOICE_H, style.border, false);
+      drawPlate(renderer.getContext(), chamferedRect(bx, by, bw, CHOICE_H, { tl: 6, br: 6 }), {
+        radius: 2, border: style.border, borderWidth: 1, fillTop: style.fill, fillBottom: style.fill, shadow: false,
+      });
       renderer.drawText(
         choice.text, bx + SPACE.lg, by + CHOICE_H / 2 + baselineOffset('md'),
         font('md', 'semibold'), isBlueChoice(choice) ? COLOR.ion : COLOR.text, 'left',

@@ -631,8 +631,9 @@ icons).
 - Beacons as objects (station, nebula, store), curved lanes, travelled path, fleet front as a drawn edge.
 - **Done:** `art/BeaconArt` draws beacons per kind (unknown with dashed orbit, event, combat, store, distress, exit, visited) and the fleet front (ragged glowing edge, zone fill, ship arrowheads). `StarMapScreen`: beacons instead of diamonds, uncharted beacons as faint points, lanes as quadratic curves (bow side fixed by node ids; dashed into unknown space, brighter where travelled, glowing from here to each jump target), the flat fleet tint continues seamlessly into the front picture, the player's ship as a miniature of its own hull (`ArtSprites.drawShipMiniature`) above the current beacon, resources as icon tabs as in combat. Engine: `ui/SvgPlate` (`drawPlate`, `chamferedRect`, Theme colours only; `art/HudArt` delegates to it) and an LRU limit (600) in `SvgRaster`.
 
-### [ ] P4-6 Menus
+### [x] P4-6 Menus
 - Shared SVG panel kit (plates, tabs, buttons); Hangar, Event, Store, Ship overview, Game over, Tutorial use it.
+- **Done:** `UIRenderer` draws panels, hazard panels, buttons and pills as `SvgPlate` plates, so every screen (Hangar, Event, Store, Ship overview, Sector map, Victory, Game over, Tutorial) shares the plate language. Event choices are plates; Game over sits on a plate. `PanelWidgets`: resource tabs (pictogram + value; new HULL pictogram) on Star map, Store and Ship overview instead of text pills; `drawPillsRightAligned` removed. Behind overlay screens the star map shows only the map, not its HUD (no doubled titles, and the SHIP button can no longer be clicked through Store/Ship overview). Hangar and Sector map show the ship as drawn in combat (`drawShipMiniature`, fitted by width and height); `world/ShipIconRenderer` deleted. Sector map: sectors as beacons in their type colour, curved routes (`ui/Lanes`, shared with the star map), level below each beacon.
 
 ### [ ] P4-7 Projectiles, drones, effects
 - Projectiles and drones as small SVG objects; review explosions and shield hits for fit.

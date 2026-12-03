@@ -81,7 +81,8 @@ export function drawFleetFront(renderer: IRenderer, x: number, height: number, c
  * Returns the drawn height (0 while the picture is still decoding).
  */
 export function drawShipMiniature(
-  renderer: IRenderer, rooms: readonly HullRoom[], spec: HullSpec, cx: number, cy: number, width: number,
+  renderer: IRenderer, rooms: readonly HullRoom[], spec: HullSpec, cx: number, cy: number, maxWidth: number,
+  maxHeight = Number.POSITIVE_INFINITY,
 ): number {
   const key = shipArtKey(rooms, spec);
   const pic = svgRaster.get(key, () => {
@@ -89,6 +90,7 @@ export function drawShipMiniature(
     return { svg: art.svg, width: art.width, height: art.height };
   });
   if (pic === null) return 0;
+  const width = Math.min(maxWidth, maxHeight * (pic.width / pic.height));
   const h = width * (pic.height / pic.width);
   renderer.drawCanvas(pic.image, cx - width / 2, cy - h / 2, width, h);
   return h;

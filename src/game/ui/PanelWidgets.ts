@@ -2,6 +2,7 @@ import { UIRenderer } from '../../engine/ui/UIRenderer';
 import {
   COLOR, CONTROL, PANEL, SPACE, baselineOffset, font, type ControlStyle,
 } from '../../engine/ui/Theme';
+import { drawResourceIcon, RESOURCE_ICON_SIZE, type ResourceIcon } from '../art/HudArt';
 import type { IRenderer } from '../../engine/IRenderer';
 
 /** Shared widgets of the full-screen panels (Store, Ship Overview, Star Map). */
@@ -48,11 +49,42 @@ export function drawPill(
   return pw;
 }
 
-/** Row of pills ending at the right edge `right`, at height `y`. */
-export function drawPillsRightAligned(r: IRenderer, labels: string[], right: number, y: number): void {
-  const widths = labels.map((t) => pillWidth(r, t));
-  let x = right - widths.reduce((s, w) => s + w, 0) - (labels.length - 1) * PILL_GAP;
-  labels.forEach((label, i) => { drawPill(r, label, x, y); x += widths[i] + PILL_GAP; });
+// ── Resource tabs (pictogram + value), as in the combat HUD ──────────────────
+
+export type ResourceItem = readonly [ResourceIcon, string];
+const RES_PAD  = 6;
+const RES_FONT = font('sm', 'bold');
+
+export function resourceTabWidth(r: IRenderer, value: string): number {
+  return RES_PAD * 3 + RESOURCE_ICON_SIZE + Math.max(22, r.measureText(value, RES_FONT));
+}
+
+/** One resource tab at (x, y); returns its rect. */
+export function drawResourceTab(r: IRenderer, [icon, value]: ResourceItem, x: number, y: number): Rect {
+  const w = resourceTabWidth(r, value);
+  UIRenderer.drawPill(r.getContext(), x, y, w, PILL_H, COLOR.inset);
+  drawResourceIcon(r, icon, x + RES_PAD, y + (PILL_H - RESOURCE_ICON_SIZE) / 2);
+  r.drawText(value, x + RES_PAD * 2 + RESOURCE_ICON_SIZE, y + PILL_H / 2 + baselineOffset('sm'), RES_FONT, COLOR.text, 'left');
+  return { x, y, w, h: PILL_H };
+}
+
+/** Row of resource tabs from `x`; returns their rects. */
+export function drawResourceTabs(r: IRenderer, items: readonly ResourceItem[], x: number, y: number): Rect[] {
+  return items.map((item) => {
+    const rect = drawResourceTab(r, item, x, y);
+    x += rect.w + PILL_GAP;
+    return rect;
+  });
+}
+
+/** Width of the row `drawResourceTabs` draws. */
+export function resourceTabsWidth(r: IRenderer, items: readonly ResourceItem[]): number {
+  return items.reduce((sum, [, v]) => sum + resourceTabWidth(r, v), 0) + Math.max(0, items.length - 1) * PILL_GAP;
+}
+
+/** Row of resource tabs ending at the right edge `right`. */
+export function drawResourceTabsRight(r: IRenderer, items: readonly ResourceItem[], right: number, y: number): Rect[] {
+  return drawResourceTabs(r, items, right - resourceTabsWidth(r, items), y);
 }
 
 /** Button in one of the Theme's control styles. */

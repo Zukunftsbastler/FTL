@@ -2,9 +2,9 @@ import { AssetLoader }         from '../../utils/AssetLoader';
 import { UIRenderer }          from '../../engine/ui/UIRenderer';
 import { COLOR, CONTROL, PANEL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
-import { drawShipIcon, iconExtent } from '../world/ShipIconRenderer';
+import { drawShipMiniature } from '../art/ArtSprites';
+import { hullSpecOf } from '../art/HullStyle';
 import { ResizeSettle } from '../../engine/ui/ResizeSettle';
-import { TILE_SIZE }           from '../constants';
 import type { Difficulty }     from '../../engine/GameState';
 import type { IInput }         from '../../engine/IInput';
 import type { IRenderer }      from '../../engine/IRenderer';
@@ -213,19 +213,13 @@ export class HangarScreen {
         for (const crew of ship.startingCrew) stat(crew.race, crew.name);
       };
 
-      // ── Ship preview: the whole icon (wings, nose, nacelles), centred in the left column ──
+      // ── Ship preview: the ship as drawn in combat, fitted into the left column ──
       const contentTop = RP_Y + PANEL.headerHeight + SPACE.md;
       const contentBot = RP_Y + RP_H - SPACE.md;
-      const extent     = iconExtent(ship);
       const availW     = statsX - RP_X - SPACE.xl * 2;
-      const availH     = contentBot - contentTop - SPACE.xl * 2;
-      const scaleW     = availW / Math.max(1, extent.w * TILE_SIZE);
-      const scaleH     = Math.max(0, availH) / Math.max(1, extent.h * TILE_SIZE);
-      const previewScale = Math.max(0.1, Math.min(scaleW, scaleH, 0.85));
-      const tilePx     = TILE_SIZE * previewScale;
-      const iconLeft   = RP_X + (statsX - RP_X - extent.w * tilePx) / 2;
-      const iconMidY   = (contentTop + contentBot) / 2;
-      drawShipIcon(ctx, ship, iconLeft + extent.roomsCentreX * tilePx, iconMidY, previewScale, COLOR.player);
+      const availH     = Math.max(0, contentBot - contentTop - SPACE.xl * 2);
+      drawShipMiniature(renderer, ship.rooms, hullSpecOf(ship.id, 'PLAYER'),
+        (RP_X + statsX) / 2, (contentTop + contentBot) / 2, availW, availH);
 
       renderer.drawLine(statsX, contentTop, statsX, contentBot, COLOR.divider, 1);
       layoutStats(contentTop + SPACE.xs);

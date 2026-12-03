@@ -4,7 +4,7 @@ import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { COLOR, CONTROL, PANEL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import {
   PILL_GAP, PILL_H,
-  drawButton, drawFooterButton, drawPanel, drawPill, drawPillsRightAligned, drawScreenTitle, inside,
+  drawButton, drawFooterButton, drawPanel, drawPill, drawResourceTabsRight, drawScreenTitle, inside,
   type Rect,
 } from './PanelWidgets';
 import type { IInput } from '../../engine/IInput';
@@ -41,9 +41,9 @@ export class StoreScreen {
     let action: StoreAction | null = null;
 
     drawScreenTitle(r, 'STORE');
-    drawPillsRightAligned(r, [
-      `SCRAP  ${ship.scrap}`, `FUEL  ${ship.fuel}`,
-      `MSL  ${ship.missiles}`, `HULL  ${Math.ceil(ship.currentHull)}/${ship.maxHull}`,
+    drawResourceTabsRight(r, [
+      ['SCRAP', String(ship.scrap)], ['FUEL', String(ship.fuel)],
+      ['MISSILE', String(ship.missiles)], ['HULL', `${Math.ceil(ship.currentHull)}/${ship.maxHull}`],
     ], width - 10, 14);
 
     const PY = 76;

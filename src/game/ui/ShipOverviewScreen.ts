@@ -10,7 +10,7 @@ import { UiAnchors } from '../resources/UiAnchors';
 import { COLOR, CONTROL, PANEL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import {
   PILL_GAP, PILL_H,
-  drawButton, drawFooterButton, drawPanel, drawPill, drawPillsRightAligned, drawScreenTitle, inside,
+  drawButton, drawFooterButton, drawPanel, drawPill, drawResourceTabsRight, drawScreenTitle, inside,
   type Rect,
 } from './PanelWidgets';
 import type { Entity } from '../../engine/Entity';
@@ -61,7 +61,7 @@ export class ShipOverviewScreen {
 
     drawScreenTitle(r, 'SHIP OVERVIEW',
       'Spend scrap on system levels and reactor power  ·  equip weapons from cargo');
-    drawPillsRightAligned(r, [`SCRAP  ${player.ship.scrap}`], width - 10, 14);
+    drawResourceTabsRight(r, [['SCRAP', String(player.ship.scrap)]], width - 10, 14);
 
     const PY = 76;
     const PH = height - PY - 64;

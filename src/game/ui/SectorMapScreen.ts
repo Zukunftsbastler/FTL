@@ -1,7 +1,9 @@
 import { UIRenderer }    from '../../engine/ui/UIRenderer';
-import { COLOR, baselineOffset, font } from '../../engine/ui/Theme';
+import { COLOR, font, withAlpha } from '../../engine/ui/Theme';
 import { AssetLoader }   from '../../utils/AssetLoader';
-import { drawShipIcon }  from '../world/ShipIconRenderer';
+import { drawBeacon, drawShipMiniature } from '../art/ArtSprites';
+import { laneSide, strokeLane } from './Lanes';
+import { hullSpecOf } from '../art/HullStyle';
 import type { IInput }          from '../../engine/IInput';
 import type { IRenderer }       from '../../engine/IRenderer';
 import type { SectorNode }      from '../data/SectorNode';
@@ -15,6 +17,8 @@ const MARGIN_X   = 80;
 const MARGIN_TOP = 90;
 const MARGIN_BOT = 80;
 const NODE_R     = 22;
+/** Routes bow sideways by this share of their length. */
+const LANE_BOW   = 0.08;
 
 const TYPE_COLORS: Record<string, string> = {
   CIVILIAN: COLOR.positive,
@@ -90,8 +94,10 @@ export class SectorMapScreen {
         const to = positions.get(nextId);
         if (to === undefined) continue;
         const isLive = node.id === curId && reachable.has(nextId);
-        renderer.drawLine(from.x, from.y, to.x, to.y,
-          isLive ? COLOR.accent : COLOR.divider, isLive ? 2 : 1);
+        const isPast = node.level < (curNode?.level ?? 1);
+        strokeLane(ctx, { ax: from.x, ay: from.y, bx: to.x, by: to.y }, LANE_BOW, laneSide(node.id, nextId),
+          isLive ? [{ color: withAlpha(COLOR.accent, 0.22), width: 8 }, { color: COLOR.accent, width: 2 }]
+          : [{ color: withAlpha(COLOR.border, isPast ? 0.4 : 0.8), width: 1.5, dash: isPast ? [] : [4, 6] }]);
       }
     }
 
@@ -113,28 +119,17 @@ export class SectorMapScreen {
       const isHovered = dx * dx + dy * dy <= NODE_R * NODE_R;
       if (isHovered) hoveredNode = node;
 
-      const fillColor = isCurrent   ? COLOR.panelHeader
-        : isReachable  ? typeColor
-        :                COLOR.inset;
-
-      const borderColor = isCurrent   ? COLOR.text
-        : isReachable   ? COLOR.accentHover
-        : isHovered     ? COLOR.borderStrong
-        :                 COLOR.border;
-
-      // Shadow.
-      renderer.drawCircle(pos.x + 3, pos.y + 4, NODE_R, COLOR.scrim, true);
-      // Fill.
-      renderer.drawCircle(pos.x, pos.y, NODE_R, fillColor, true);
-      // Border.
-      renderer.drawCircle(pos.x, pos.y, NODE_R, borderColor, false, isCurrent ? 2.5 : 1.5);
-      // Level label.
+      // The sector as a beacon in its type's colour: lit when reachable, dashed orbit ahead,
+      // dimmed behind.
+      if (isCurrent)        renderer.drawCircle(pos.x, pos.y, NODE_R + 6, COLOR.text, false, 2);
+      else if (isReachable) renderer.drawCircle(pos.x, pos.y, NODE_R + 4, isHovered ? COLOR.accentHover : COLOR.accent, false, 1.5);
+      const kind = isPast && !isCurrent ? 'VISITED' : isCurrent || isReachable ? (tmpl?.type === 'BOSS' ? 'COMBAT' : 'EVENT') : 'UNKNOWN';
+      drawBeacon(renderer, kind, isPast && !isCurrent ? COLOR.textDim : typeColor, pos.x, pos.y, NODE_R * 2.6);
       const labelColor = isCurrent ? COLOR.text
-        : isReachable ? COLOR.textOnAccent
+        : isReachable ? COLOR.text
         : isPast      ? COLOR.textDim
         :               COLOR.textMuted;
-      renderer.drawText(String(node.level), pos.x, pos.y + baselineOffset('md'),
-        font('md', 'bold'), labelColor, 'center');
+      renderer.drawText(String(node.level), pos.x, pos.y + NODE_R + 18, font('sm', 'bold'), labelColor, 'center');
     }
 
     // ── Legend (bottom-right) ─────────────────────────────────────────────────
@@ -144,7 +139,7 @@ export class SectorMapScreen {
       renderer.drawText('SECTOR TYPES', LX + 12, LY + 20, font('xs', 'bold'), COLOR.textDim, 'left');
       LEGEND.forEach(([type, label], i) => {
         const ey = LY + 32 + i * 17;
-        renderer.drawRect(LX + 12, ey, 10, 10, TYPE_COLORS[type], true);
+        renderer.drawCircle(LX + 17, ey + 5, 5, TYPE_COLORS[type], true);
         renderer.drawText(label, LX + 30, ey + 10, font('sm'), COLOR.text, 'left');
       });
     }
@@ -157,7 +152,7 @@ export class SectorMapScreen {
       if (shipTpl !== undefined && curNode !== undefined) {
         const pos = positions.get(curNode.id);
         if (pos !== undefined) {
-          drawShipIcon(ctx, shipTpl, pos.x, pos.y - NODE_R - 20, 0.09, COLOR.accent);
+          drawShipMiniature(renderer, shipTpl.rooms, hullSpecOf(shipTpl.id, 'PLAYER'), pos.x, pos.y - NODE_R - 20, 54);
         }
       }
     }

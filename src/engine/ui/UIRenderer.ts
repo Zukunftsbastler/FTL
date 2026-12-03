@@ -1,11 +1,12 @@
 import { COLOR, CONTROL, PANEL, baselineOffset, font, type ControlStyle } from './Theme';
+import { chamferedRect, drawPlate } from './SvgPlate';
 import type { ComputedNode, SciFiPanelOptions } from './UITypes';
 
 export type { SciFiPanelOptions } from './UITypes';
 
 /**
  * Draws the shared panel language (dark glass, see Theme.ts) onto a CanvasRenderingContext2D.
- * All methods are static.
+ * Panels and buttons are SVG plates (engine/ui/SvgPlate); all methods are static.
  *
  * Usage:
  *   UIRenderer.drawSciFiPanel(renderer.getContext(), x, y, w, h, { title: 'WEAPONS' });
@@ -51,18 +52,10 @@ export class UIRenderer {
 
     if (width <= 0 || height <= 0) return;
 
-    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
-    const top    = options.fillTop    ?? COLOR.panelTop;
-    const bottom = options.fillBottom ?? COLOR.panelBottom;
-    if (top === bottom) {
-      ctx.fillStyle = top;
-    } else {
-      const grad = ctx.createLinearGradient(x, y, x, y + height);
-      grad.addColorStop(0, top);
-      grad.addColorStop(1, bottom);
-      ctx.fillStyle = grad;
-    }
-    ctx.fill();
+    drawPlate(ctx, chamferedRect(x, y, width, height, { tl: noLeft ? 0 : chamfer, br: chamfer }), {
+      border, borderWidth: PANEL.borderWidth, radius: Math.min(3, chamfer / 2),
+      fillTop: options.fillTop ?? COLOR.panelTop, fillBottom: options.fillBottom ?? COLOR.panelBottom,
+    });
 
     if (options.title !== undefined && options.title.length > 0) {
       const headerH = PANEL.headerHeight;
@@ -85,11 +78,6 @@ export class UIRenderer {
       ctx.textAlign = 'center';
       ctx.fillText(options.title.toUpperCase(), x + width / 2, y + headerH / 2 + baselineOffset('sm'));
     }
-
-    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
-    ctx.strokeStyle = border;
-    ctx.lineWidth   = PANEL.borderWidth;
-    ctx.stroke();
   }
 
   /**
@@ -106,26 +94,9 @@ export class UIRenderer {
   ): void {
     const chamfer = UIRenderer.chamferFor(width, height, options.chamfer);
     const noLeft  = options.noLeftChamfer ?? false;
-    const TAPE_W  = 8;
-
-    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
-    ctx.fillStyle = COLOR.panelBottom;
-    ctx.fill();
-
-    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
-    ctx.strokeStyle = COLOR.warning;
-    ctx.lineWidth   = TAPE_W;
-    ctx.setLineDash([]);
-    ctx.stroke();
-
-    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
-    ctx.strokeStyle    = COLOR.backdrop;
-    ctx.lineWidth      = TAPE_W;
-    ctx.setLineDash([12, 12]);
-    ctx.lineDashOffset = 0;
-    ctx.stroke();
-
-    ctx.setLineDash([]);
+    drawPlate(ctx, chamferedRect(x, y, width, height, { tl: noLeft ? 0 : chamfer, br: chamfer }), {
+      hazard: true, radius: 0, fillTop: COLOR.panelBottom, fillBottom: COLOR.panelBottom,
+    });
   }
 
   /** Draws a chamfered button in the given control style with a centred label. */
@@ -165,7 +136,7 @@ export class UIRenderer {
     UIRenderer.drawControl(ctx, x, y, width, height, text, style);
   }
 
-  /** Draws a rounded rectangle filled with `fillColor`, as a backdrop for a label. */
+  /** Draws a small tag plate filled with `fillColor`, as a backdrop for a label. */
   static drawPill(
     ctx:       CanvasRenderingContext2D,
     x:         number,
@@ -175,11 +146,10 @@ export class UIRenderer {
     fillColor: string,
   ): void {
     if (w <= 0 || h <= 0) return;
-    const r = Math.min(h / 2, w / 2, PANEL.pillRadius);
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fillStyle = fillColor;
-    ctx.fill();
+    const cut = Math.min(5, Math.floor(h / 3));
+    drawPlate(ctx, chamferedRect(x, y, w, h, { tl: cut, br: cut }), {
+      radius: 1.5, border: COLOR.divider, borderWidth: 1, fillTop: fillColor, fillBottom: fillColor, shadow: false,
+    });
   }
 
   /**

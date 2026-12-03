@@ -7,10 +7,12 @@ import { UiAnchors } from '../resources/UiAnchors';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { getPlanetNodeColor } from '../world/PlanetGenerator';
 import { drawBeacon, drawFleetFront, drawShipMiniature } from '../art/ArtSprites';
-import { drawResourceIcon, RESOURCE_ICON_SIZE, type ResourceIcon } from '../art/HudArt';
 import { hullSpecOf } from '../art/HullStyle';
 import { FLEET_FRONT_W, type BeaconKind } from '../art/BeaconArt';
-import { PILL_H, drawButton, drawPill, inside, pillWidth, type Rect } from './PanelWidgets';
+import { laneSide, strokeLane } from './Lanes';
+import {
+  PILL_H, drawButton, drawPill, drawResourceTabs, inside, pillWidth, resourceTabsWidth, type Rect, type ResourceItem,
+} from './PanelWidgets';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
@@ -55,8 +57,6 @@ const RESOURCE_TIPS = [
 ];
 
 const PANEL_PAD = SPACE.sm + 2;
-/** Width of one resource tab (icon + number). */
-const RES_TAB_W = 74;
 const PILL_GAP  = SPACE.xs + 2;
 const EDGE_PANEL = { noLeftChamfer: true };
 
@@ -71,7 +71,7 @@ export type StarMapAction =
 /**
  * Beacon map of the current sector: fog of war, rebel fleet, quest markers, resources and
  * the SHIP button. Returns the clicked action; with `interactive` false (backdrop of Store and
- * Ship Overview) it only draws.
+ * Ship Overview) it draws only the map, without its HUD.
  */
 export class StarMapScreen {
   private readonly renderer: IRenderer;
@@ -100,15 +100,16 @@ export class StarMapScreen {
     for (const node of map.nodes) this.drawNode(world, run, map, node, jumpable, hasScanners);
     this.drawPlayerIcon(run, map);
     this.drawQuestMarkers(run, map);
+    // Behind an overlay screen only the map itself is shown, not its HUD.
+    if (!interactive) return null;
     this.drawSectorPanel(world, run, map, height);
     this.drawTitle(width);
 
-    const shipButton = this.drawResourcePanel(world, interactive);
+    const shipButton = this.drawResourcePanel(world);
     if (clicked && inside(mouse, shipButton)) {
       this.input.consumeMouse(0);
       action = { kind: 'OPEN_SHIP' };
     }
-    if (!interactive) return action;
 
     const fuel = findPlayerShip(world)?.ship.fuel ?? 0;
     if (fuel <= 0) {
@@ -160,38 +161,18 @@ export class StarMapScreen {
     const ctx = this.renderer.getContext();
     const vis = (id: number) => map.nodes[id].visibility;
     const known = (id: number): boolean => vis(id) === 'VISITED' || vis(id) === 'ADJACENT' || vis(id) === 'VISIBLE';
-    ctx.save();
-    ctx.lineCap = 'round';
     for (const [a, b] of map.edges) {
       if (!known(a) && !known(b)) continue;
       const active    = (a === map.currentNodeId && jumpable.has(b)) || (b === map.currentNodeId && jumpable.has(a));
       const travelled = vis(a) === 'VISITED' && vis(b) === 'VISITED';
       const unknown   = !known(a) || !known(b);
       const na = map.nodes[a], nb = map.nodes[b];
-      const mx = (na.x + nb.x) / 2, my = (na.y + nb.y) / 2;
-      const dx = nb.x - na.x, dy = nb.y - na.y;
-      const side = (a + b) % 2 === 0 ? 1 : -1;
-      const cx = mx - dy * LANE_BOW * side, cy = my + dx * LANE_BOW * side;
-      const stroke = (color: string, width: number, dash: number[]): void => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.setLineDash(dash);
-        ctx.beginPath();
-        ctx.moveTo(na.x, na.y);
-        ctx.quadraticCurveTo(cx, cy, nb.x, nb.y);
-        ctx.stroke();
-      };
-      if (active) {
-        stroke(withAlpha(COLOR.accent, 0.22), 8, []);
-        stroke(COLOR.accent, 2, []);
-      } else if (travelled) {
-        stroke(withAlpha(COLOR.text, 0.55), 2, []);
-      } else {
-        stroke(withAlpha(COLOR.border, unknown ? 0.6 : 0.9), 1.5, unknown ? [4, 6] : []);
-      }
+      const ends = { ax: na.x, ay: na.y, bx: nb.x, by: nb.y };
+      strokeLane(ctx, ends, LANE_BOW, laneSide(a, b),
+        active    ? [{ color: withAlpha(COLOR.accent, 0.22), width: 8 }, { color: COLOR.accent, width: 2 }]
+        : travelled ? [{ color: withAlpha(COLOR.text, 0.55), width: 2 }]
+        : [{ color: withAlpha(COLOR.border, unknown ? 0.6 : 0.9), width: 1.5, dash: unknown ? [4, 6] : [] }]);
     }
-    ctx.setLineDash([]);
-    ctx.restore();
   }
 
   private drawNode(
@@ -271,35 +252,26 @@ export class StarMapScreen {
   }
 
   /** Top-left: fuel, missiles, drone parts, scrap (with hover tips) and the SHIP button below. Returns the button. */
-  private drawResourcePanel(world: IWorld, interactive: boolean): Rect {
+  private drawResourcePanel(world: IWorld): Rect {
     const r     = this.renderer;
     const ship  = findPlayerShip(world)?.ship;
-    const items: Array<[ResourceIcon, number]> = ship === undefined ? [] : [
-      ['FUEL', ship.fuel], ['MISSILE', ship.missiles], ['DRONE', ship.droneParts], ['SCRAP', ship.scrap],
+    const items: ResourceItem[] = ship === undefined ? [] : [
+      ['FUEL', String(ship.fuel)], ['MISSILE', String(ship.missiles)], ['DRONE', String(ship.droneParts)], ['SCRAP', String(ship.scrap)],
     ];
-    const panelW = items.length * (RES_TAB_W + PILL_GAP) - PILL_GAP + PANEL_PAD * 2;
+    const panelW = resourceTabsWidth(r, items) + PANEL_PAD * 2;
     const panelH = PILL_H + PANEL_PAD * 2;
     world.resource(UiAnchors)['resources'] = { x: 0, y: 0, w: panelW, h: panelH };
     UIRenderer.drawSciFiPanel(r.getContext(), 0, 0, panelW, panelH, EDGE_PANEL);
-    const pills = items.map(([icon, value], i): Rect => {
-      const tab: Rect = { x: PANEL_PAD + i * (RES_TAB_W + PILL_GAP), y: PANEL_PAD, w: RES_TAB_W, h: PILL_H };
-      r.drawRect(tab.x, tab.y, tab.w, tab.h, COLOR.inset, true);
-      r.drawRect(tab.x, tab.y, tab.w, tab.h, COLOR.divider, false);
-      drawResourceIcon(r, icon, tab.x + 6, tab.y + (tab.h - RESOURCE_ICON_SIZE) / 2);
-      r.drawText(String(value), tab.x + 30, tab.y + tab.h / 2 + baselineOffset('sm'), font('sm', 'bold'), COLOR.text, 'left');
-      return tab;
-    });
+    const pills = drawResourceTabs(r, items, PANEL_PAD, PANEL_PAD);
 
     const button: Rect = { x: 0, y: panelH + 6, w: 110, h: 34 };
     world.resource(UiAnchors)['ship_menu'] = button;
     const mouse = this.input.getMousePosition();
-    drawButton(r, '⚙  SHIP', button, interactive && inside(mouse, button) ? CONTROL.hover : CONTROL.idle);
+    drawButton(r, '⚙  SHIP', button, inside(mouse, button) ? CONTROL.hover : CONTROL.idle);
 
-    if (interactive) {
-      const tip = pills.findIndex((p) => inside(mouse, p));
-      if (tip !== -1) r.drawTooltip(mouse.x, mouse.y, RESOURCE_TIPS[tip]);
-      else if (inside(mouse, button)) r.drawTooltip(mouse.x, mouse.y, 'View your ship\'s systems and weapons.');
-    }
+    const tip = pills.findIndex((p) => inside(mouse, p));
+    if (tip !== -1) r.drawTooltip(mouse.x, mouse.y, RESOURCE_TIPS[tip]);
+    else if (inside(mouse, button)) r.drawTooltip(mouse.x, mouse.y, 'View your ship\'s systems and weapons.');
     return button;
   }
 

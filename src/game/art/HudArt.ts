@@ -20,7 +20,7 @@ export function drawPlate(renderer: IRenderer, points: readonly Pt[], style: Pla
 
 // ── Resource pictograms (18 × 18) ─────────────────────────────────────────────
 
-export type ResourceIcon = 'FUEL' | 'MISSILE' | 'DRONE' | 'SCRAP';
+export type ResourceIcon = 'FUEL' | 'MISSILE' | 'DRONE' | 'SCRAP' | 'HULL';
 
 export const RESOURCE_ICON_SIZE = 18;
 
@@ -40,6 +40,9 @@ const RESOURCE_ICONS: Record<ResourceIcon, () => string> = {
   SCRAP:   () => g({},
     el('circle', { cx: 9, cy: 9, r: 5.5, fill: 'none', stroke: COLOR.scrap, 'stroke-width': 2.2, 'stroke-dasharray': '3 2' }),
     el('circle', { cx: 9, cy: 9, r: 1.9, fill: COLOR.scrap })),
+  HULL:    () => g({},
+    stroke('M2 9 L5 4 H13 L16 9 L13 14 H5 Z', COLOR.hull),
+    stroke('M6 9 H12', COLOR.hull, 1.6)),
 };
 
 /** A resource pictogram, top-left at (x, y). */
