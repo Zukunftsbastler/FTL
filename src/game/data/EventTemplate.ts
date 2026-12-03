@@ -62,7 +62,7 @@ export interface EventChoice {
   openStore?: boolean;
   /**
    * Dynamically places a future map marker when this choice is selected.
-   * MapSystem assigns the nearest unvisited node at `jumpsAway` BFS hops
+   * StarMapNavigation.assignQuestNodes picks the nearest unvisited beacon at `jumpsAway` BFS hops
    * and overrides its event with `targetEventId` when the player jumps there.
    */
   addQuest?: {

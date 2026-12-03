@@ -226,6 +226,15 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   (`equipFromCargo`, `unequipToCargo`, `MAX_WEAPONS`); tested. `world/ShipParts` builds weapon and
   cloak components for ShipFactory and the loadout. Fixes: buying a system with no free room took
   the scrap and installed nothing (now shown as FULL); installed systems got `roomId` 0.
+- Done (step 6, Star map): `MapSystem` (1,087 lines, map state in private fields) split into
+  `RunState.starMap` (data: `data/StarMap.ts`), `logic/StarMapGenerator` (graph generation with an
+  injectable RNG), `logic/StarMapGraph` (neighbours, BFS distances, quest beacons),
+  `logic/StarMapNavigation` (`enterSector`, `jumpTo`/`waitForRescue` → `MapOutcome`, reward map
+  effects, current hazard) and `ui/StarMapScreen` (JUMP / WAIT / OPEN_SHIP; also the backdrop of
+  Store and Ship Overview). The map now resets with the run instead of via `resetForNewRun`;
+  `applyEventReward` and `HazardSystem` no longer need a map reference. Tests: `StarMap.test.ts`
+  (generator guarantees over 60 seeds, jumps, fleet, quests). Small fix: the store cap could demote
+  the guaranteed store next to the exit.
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.

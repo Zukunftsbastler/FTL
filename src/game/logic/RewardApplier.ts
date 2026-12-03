@@ -1,5 +1,6 @@
 import { ShipFactory } from '../world/ShipFactory';
 import { findPlayerShip, ownedBy } from './ShipQueries';
+import { advanceRebels, delayRebels, revealAllNodes } from './StarMapNavigation';
 import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
 import { System } from '../components/SystemComponent';
@@ -10,11 +11,7 @@ import type { ShipComponent } from '../components/ShipComponent';
 import type { CrewClass } from '../data/CrewClass';
 import type { CrewRace } from '../data/CrewRace';
 import type { EventReward } from '../data/EventTemplate';
-import type { MapSystem } from '../systems/MapSystem';
 import type { Reward } from './RewardGenerator';
-
-/** The map operations an event reward can trigger. */
-type MapEffects = Pick<MapSystem, 'revealAllNodes' | 'delayRebels' | 'advanceRebels'>;
 
 const EVENT_CREW_RACES:   CrewRace[]  = ['HUMAN', 'ENGI', 'MANTIS'];
 const EVENT_CREW_CLASSES: CrewClass[] = ['ENGINEER', 'GUNNER', 'PILOT', 'SECURITY'];
@@ -44,7 +41,7 @@ function crewOf(world: IWorld, shipEntity: Entity): Entity[] {
  * Applies every effect of an event reward to the player ship and the map.
  * Does not change the game state; the caller decides where to go next.
  */
-export function applyEventReward(world: IWorld, reward: EventReward, map: MapEffects): void {
+export function applyEventReward(world: IWorld, reward: EventReward): void {
   const player = findPlayerShip(world);
   if (player === null) return;
   const { entity: shipEntity, ship } = player;
@@ -99,9 +96,12 @@ export function applyEventReward(world: IWorld, reward: EventReward, map: MapEff
   }
 
   // ── Map / rebel fleet ────────────────────────────────────────────────────
-  if (reward.revealMap        === true)      map.revealAllNodes();
-  if (reward.delayRebels      !== undefined) map.delayRebels(reward.delayRebels);
-  if (reward.fleetAdvancement !== undefined) map.advanceRebels(reward.fleetAdvancement);
+  const map = world.resource(Run).starMap;
+  if (map !== null) {
+    if (reward.revealMap        === true)      revealAllNodes(map);
+    if (reward.delayRebels      !== undefined) delayRebels(map, reward.delayRebels);
+    if (reward.fleetAdvancement !== undefined) advanceRebels(map, reward.fleetAdvancement);
+  }
 }
 
 /** Applies the loot of a won fight (resources, dropped weapon, new crew) to the player ship. */

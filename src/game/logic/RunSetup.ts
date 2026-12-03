@@ -7,6 +7,7 @@ import { rollRandomPlanet } from '../world/RandomPlanet';
 import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
 import { findPlayerShip } from './ShipQueries';
 import { stageEvent } from './EventDeck';
+import { enterSector } from './StarMapNavigation';
 import { Owner } from '../components/OwnerComponent';
 import { Settings } from '../resources/Settings';
 import type { IWorld } from '../../engine/IWorld';
@@ -14,7 +15,6 @@ import type { SectorTemplate } from '../data/SectorTemplate';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { StoryTemplate } from '../data/StoryTemplate';
 import type { DroneControlSystem } from '../systems/DroneControlSystem';
-import type { MapSystem } from '../systems/MapSystem';
 import type { MovementSystem } from '../systems/MovementSystem';
 import type { VictorySystem } from '../systems/VictorySystem';
 
@@ -22,7 +22,6 @@ import type { VictorySystem } from '../systems/VictorySystem';
 export interface RunDeps {
   readonly victory:  VictorySystem;
   readonly drones:   DroneControlSystem;
-  readonly map:      MapSystem;
   readonly movement: MovementSystem;
 }
 
@@ -55,7 +54,6 @@ export function startNewRun(
   deps.victory.reset();
   deps.victory.destroyEnemyShip(world);
   deps.drones.recallPlayerDrones(world);
-  deps.map.resetForNewRun();
 
   const oldPlayer = findPlayerShip(world);
   if (oldPlayer !== null) {
@@ -76,6 +74,7 @@ export function startNewRun(
     AssetLoader.getJSON<SectorTemplate[]>('sectors') ?? [],
   );
   rollRandomPlanet(run);
+  enterSector(run, canvasSize.width, canvasSize.height);
 
   // ── Player ship ────────────────────────────────────────────────────────────
   const shipTpl = (AssetLoader.getJSON<ShipTemplate[]>('ships') ?? []).find((s) => s.id === shipId);

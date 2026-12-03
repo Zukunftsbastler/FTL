@@ -23,7 +23,7 @@ export const ALL_STORY_IDS: readonly string[] = [
  */
 export class NarrativeSystem {
   /**
-   * Called by MapSystem.jump() after the jump counter is incremented.
+   * Called by StarMapNavigation.jumpTo() after the jump counter is incremented.
    *
    * Priority order:
    *   1. Intro event (active story, sector 1, first jump, not yet seen).

@@ -149,7 +149,7 @@ void main() {
 
 /**
  * Generates a full-screen procedural star-map background via an offscreen
- * WebGL2 canvas.  The result is cached by MapSystem.generate() and drawn
+ * WebGL2 canvas.  The result is cached per sector map by StarMapScreen and drawn
  * with a single drawCanvas call every frame.
  *
  * Falls back to a solid fill + 400 random star dots if WebGL2 is unavailable.

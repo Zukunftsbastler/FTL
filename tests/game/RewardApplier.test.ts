@@ -34,8 +34,6 @@ function spawnSystem(world: World, shipEntity: Entity, type: SystemComponent['ty
   return sys;
 }
 
-const noMap = { revealAllNodes: () => {}, delayRebels: () => {}, advanceRebels: () => {} };
-
 describe('applyEventReward', () => {
   let world: World;
   beforeEach(() => {
@@ -44,7 +42,7 @@ describe('applyEventReward', () => {
 
   it('adds resources, applying scrap_recovery_arm (+10 % per stack)', () => {
     const { ship } = spawnPlayerShip(world, ['scrap_recovery_arm', 'scrap_recovery_arm']);
-    applyEventReward(world, { scrap: 10, fuel: 2, missiles: -1 }, noMap);
+    applyEventReward(world, { scrap: 10, fuel: 2, missiles: -1 });
     expect(ship.scrap).toBe(10 + 12);
     expect(ship.fuel).toBe(7);
     expect(ship.missiles).toBe(2);
@@ -52,16 +50,16 @@ describe('applyEventReward', () => {
 
   it('clamps hull repair to [0, maxHull]', () => {
     const { ship } = spawnPlayerShip(world);
-    applyEventReward(world, { hullRepair: 50 }, noMap);
+    applyEventReward(world, { hullRepair: 50 });
     expect(ship.currentHull).toBe(30);
-    applyEventReward(world, { hullRepair: -100 }, noMap);
+    applyEventReward(world, { hullRepair: -100 });
     expect(ship.currentHull).toBe(0);
   });
 
   it('puts a weapon into cargo and remembers the first loot for the tutorial', () => {
     const { ship } = spawnPlayerShip(world);
-    applyEventReward(world, { weaponId: 'laser_1' }, noMap);
-    applyEventReward(world, { weaponId: 'laser_2' }, noMap);
+    applyEventReward(world, { weaponId: 'laser_1' });
+    applyEventReward(world, { weaponId: 'laser_2' });
     expect(ship.cargoWeapons).toEqual(['laser_1', 'laser_2']);
     expect(world.resource(Run).tutorialFirstLootWeaponId).toBe('laser_1');
   });
@@ -70,20 +68,26 @@ describe('applyEventReward', () => {
     const { entity } = spawnPlayerShip(world);
     const shields = spawnSystem(world, entity, 'SHIELDS');
     const engines = spawnSystem(world, entity, 'ENGINES');
-    applyEventReward(world, { systemDamage: { SHIELDS: 2 } }, noMap);
+    applyEventReward(world, { systemDamage: { SHIELDS: 2 } });
     expect(shields.damageAmount).toBe(2);
     expect(engines.damageAmount).toBe(0);
   });
 
-  it('forwards map effects', () => {
+  it('applies map effects to the star map', () => {
     spawnPlayerShip(world);
-    const calls: string[] = [];
-    applyEventReward(world, { revealMap: true, delayRebels: 2, fleetAdvancement: 1 }, {
-      revealAllNodes: () => calls.push('reveal'),
-      delayRebels:    (n) => calls.push(`delay ${n}`),
-      advanceRebels:  (n) => calls.push(`advance ${n}`),
-    });
-    expect(calls).toEqual(['reveal', 'delay 2', 'advance 1']);
+    const run = world.resource(Run);
+    run.starMap = {
+      sector: null, currentNodeId: 0, rebelFleetX: 100, edges: [[0, 1]],
+      nodes: [
+        { id: 0, x: 0,  y: 0, label: 'START', isExit: false, hazard: null, visibility: 'VISITED', nodeType: 'EVENT' },
+        { id: 1, x: 50, y: 0, label: 'EXIT',  isExit: true,  hazard: null, visibility: 'HIDDEN',  nodeType: 'EVENT' },
+      ],
+    };
+    applyEventReward(world, { revealMap: true, delayRebels: 1 });
+    expect(run.starMap.nodes.map((n) => n.visibility)).toEqual(['VISITED', 'VISIBLE']);
+    expect(run.starMap.rebelFleetX).toBe(30);
+    applyEventReward(world, { fleetAdvancement: 2 });
+    expect(run.starMap.rebelFleetX).toBe(170);
   });
 });
 

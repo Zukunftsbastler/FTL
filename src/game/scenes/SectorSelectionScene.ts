@@ -1,3 +1,4 @@
+import { enterSector } from '../logic/StarMapNavigation';
 import { Run } from '../resources/RunState';
 import { SectorMapScreen } from '../ui/SectorMapScreen';
 import { rollRandomPlanet } from '../world/RandomPlanet';
@@ -15,7 +16,7 @@ export class SectorSelectionScene implements Scene {
   }
 
   update(): void {
-    const { world, renderer, router, systems } = this.ctx;
+    const { world, renderer, router } = this.ctx;
     const run    = world.resource(Run);
     const choice = this.screen.draw(run);
     if (choice === null) return;
@@ -23,7 +24,7 @@ export class SectorSelectionScene implements Scene {
     run.currentSectorNodeId = choice.node.id;
     run.sectorNumber        = choice.node.level;
     const { width, height } = renderer.getCanvasSize();
-    systems.map.nextSectorWithTemplate(run, choice.template, width, height);
+    enterSector(run, width, height, choice.template);
     rollRandomPlanet(run);
     router.goTo('STAR_MAP');
   }

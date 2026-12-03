@@ -1,12 +1,13 @@
 import { resourceKey } from '../../engine/ResourceKey';
 import type { EventTemplate } from '../data/EventTemplate';
 import type { SectorNode } from '../data/SectorNode';
+import type { StarMap } from '../data/StarMap';
 import type { StoreInventory } from '../data/StoreInventory';
 import type { PlanetTheme } from '../world/PlanetGenerator';
 
 /** A map marker placed by an event choice (`addQuest`). */
 export interface ActiveQuest {
-  /** Null until MapSystem assigns a node (resolved lazily). */
+  /** Null until a beacon is assigned (logic/StarMapNavigation `assignQuestNodes`). */
   nodeId:     number | null;
   eventId:    string;
   markerType: 'QUEST' | 'DISTRESS';
@@ -25,6 +26,8 @@ export interface RunState {
   /** Sector tree chosen from at each sector exit. */
   sectorTree:           SectorNode[];
   currentSectorNodeId:  number;
+  /** Beacon map of the current sector; null before the first sector is entered. */
+  starMap:              StarMap | null;
   /** Number of jumps completed in the current sector. Reset at each sector start. */
   jumpsInCurrentSector: number;
   /** BFS hop count from the current map node to the EXIT node; 99 = unknown. */
@@ -55,6 +58,7 @@ export function createRunState(): RunState {
     sectorNumber:         1,
     sectorTree:           [],
     currentSectorNodeId:  0,
+    starMap:              null,
     jumpsInCurrentSector: 0,
     distanceToExit:       99,
     cachedPlanet:         null,

@@ -6,9 +6,10 @@ import { Position, type PositionComponent } from '../components/PositionComponen
 import { Room } from '../components/RoomComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
 import { Weapon } from '../components/WeaponComponent';
+import { currentNodeHazard } from '../logic/StarMapNavigation';
+import { Run } from '../resources/RunState';
 import type { IWorld } from '../../engine/IWorld';
 import type { ProjectileComponent } from '../components/ProjectileComponent';
-import type { MapSystem } from './MapSystem';
 
 /** Seconds between asteroid strikes. */
 const ASTEROID_INTERVAL_MIN = 3.0;
@@ -28,39 +29,27 @@ const ION_STORM_CHARGE_PENALTY = 0.5;
 const ASTEROID_SPEED = 450;
 
 /**
- * Applies environmental combat hazards based on the current map node.
+ * Applies environmental combat hazards of the current beacon (`RunState.starMap`).
  *
  * ASTEROIDS:   Spawns random projectiles targeting the player ship every 3–7 s.
  * SOLAR_FLARE: Deals 3 damage to a random player system every 8–15 s.
  * ION_STORM:   Penalises all player weapon charge rates by 50%.
- * NEBULA:      No per-frame damage; exposes `isNebula()` for the render overlay.
+ * NEBULA:      No effect yet.
  *
  * Call update() only while in COMBAT state.
  */
 export class HazardSystem {
-  private readonly mapSystem: MapSystem;
   private asteroidTimer: number = 0;
   private solarTimer:    number = 0;
 
-  constructor(mapSystem: MapSystem) {
-    this.mapSystem    = mapSystem;
+  constructor() {
     this.asteroidTimer = this.nextAsteroidInterval();
     this.solarTimer    = this.nextSolarInterval();
   }
 
-  /** Returns true when the current node is inside a nebula (for render overlays). */
-  isNebula(): boolean {
-    return this.mapSystem.getCurrentNodeHazard() === 'NEBULA';
-  }
-
-  /** Returns the active hazard type for the current node, or null if none. */
-  currentHazard(): string | null {
-    return this.mapSystem.getCurrentNodeHazard();
-  }
-
   update(world: IWorld): void {
     const dt      = Time.deltaTime;
-    const hazard  = this.mapSystem.getCurrentNodeHazard();
+    const hazard  = currentNodeHazard(world.resource(Run));
 
     if (hazard === null) return;
 

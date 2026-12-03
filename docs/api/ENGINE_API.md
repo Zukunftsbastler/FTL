@@ -97,6 +97,17 @@ tutorial spotlight). The scene owns its views, runs the logic for the action and
 screens. Use world intents when a *system* must execute the order; use a returned action
 when the *scene* does (navigation, applying a reward).
 
+| View (`ui/`) | Returns | Scene runs (`logic/`) |
+|--------------|---------|-----------------------|
+| `HangarScreen` | LAUNCH / SET_DIFFICULTY / TOGGLE_TUTORIAL | `RunSetup.startNewRun`, Settings |
+| `StarMapScreen` | JUMP / WAIT / OPEN_SHIP | `StarMapNavigation.jumpTo` / `waitForRescue` → `MapOutcome` |
+| `EventScreen` | the clicked `EventChoice` | `EventChoices.resolveEventChoice` → `EventOutcome`, `RewardApplier` |
+| `StoreScreen` | BUY / LEAVE | `StorePurchase.buyStoreItem` |
+| `ShipOverviewScreen` | EQUIP / UNEQUIP / BACK | `ShipLoadout.equipFromCargo` / `unequipToCargo` |
+| `SectorMapScreen` | the chosen sector | `StarMapNavigation.enterSector` |
+| `VictoryScreen`, `GameOverScreen` | COLLECT / RESTART | `RewardApplier.applyCombatReward`, navigation |
+| `FtlButton` (combat HUD) | emits `FtlJumpRequest` | CombatScene, `FtlDriveSystem.canFtlEscape` |
+
 Pure UI state (which weapon is waiting for a target) lives in a resource (`Targeting`), so
 render layers read it without a reference to the input system.
 
@@ -109,7 +120,7 @@ globals. `main.ts` sets all of them at startup; tests use `createTestWorld()` (t
 
 | Resource | Type | Lifetime | Holds |
 |----------|------|----------|-------|
-| `Run` | `RunState` | one run (`startNewRun` replaces it) | sector, sector tree, story flags, quests, store, planet |
+| `Run` | `RunState` | one run (`startNewRun` replaces it) | sector, sector tree, star map, staged event, store, story flags, quests, planet |
 | `Settings` | `GameSettings` | session | difficulty, tutorials on/off |
 | `Tutorial` | `TutorialState` | session | shown ids, open modal, queue — change via `logic/Tutorials.ts` |
 | `UiAnchors` | `UiAnchorMap` | rewritten each frame | screen rects tutorials point at |

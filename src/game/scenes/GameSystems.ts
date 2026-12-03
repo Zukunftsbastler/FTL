@@ -13,7 +13,6 @@ import { ExplosionSystem } from '../systems/ExplosionSystem';
 import { FtlDriveSystem } from '../systems/FtlDriveSystem';
 import { HazardSystem } from '../systems/HazardSystem';
 import { ManningSystem } from '../systems/ManningSystem';
-import { MapSystem } from '../systems/MapSystem';
 import { MovementSystem } from '../systems/MovementSystem';
 import { OxygenSystem } from '../systems/OxygenSystem';
 import { ParticleSystem } from '../systems/ParticleSystem';
@@ -79,7 +78,6 @@ export interface GameSystems {
   readonly particles:         ParticleSystem;
   readonly ftlButton:         FtlButton;
   // ── Screens (draw + input + logic in one, see REVIEW_TASKS P2-3) ──
-  readonly map:       MapSystem;
   // ── Overlay (run by the frame loop in main.ts, on top of every scene) ──
   readonly tutorial:  TutorialSystem;
 }
@@ -95,7 +93,6 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
   const combat      = new CombatSystem();
   const power       = new PowerPanelInputSystem(input, renderer);
   const drones      = new DroneControlSystem(input);
-  const map         = new MapSystem();
   const particles   = new ParticleSystem(renderer);
   const explosions  = new ExplosionSystem();
   const render      = new RenderSystem(renderer, input);
@@ -116,7 +113,7 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     evasion:    new EvasionSystem(),
     manning:    new ManningSystem(),
     augments:   new AugmentSystem(),
-    hazards:    new HazardSystem(map),
+    hazards:    new HazardSystem(),
     shields:    new ShieldSystem(),
     enemyAI:    new EnemyAISystem(),
     combat,
@@ -133,7 +130,6 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     explosionRender:  new ExplosionRenderSystem(renderer),
     particles,
     ftlButton: new FtlButton(input, renderer),
-    map,
     tutorial:  new TutorialSystem(renderer, input),
   };
 }

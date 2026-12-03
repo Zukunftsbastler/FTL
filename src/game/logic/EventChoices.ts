@@ -38,7 +38,7 @@ export function resolveEventChoice(run: RunState, choice: EventChoice, roll: num
   }
   if (choice.addQuest !== undefined) {
     run.activeQuests.push({
-      nodeId:     null,   // MapSystem assigns the actual node lazily
+      nodeId:     null,   // assignQuestNodes binds a beacon lazily
       eventId:    choice.addQuest.targetEventId,
       markerType: choice.addQuest.markerType,
       jumpsAway:  choice.addQuest.jumpsAway,

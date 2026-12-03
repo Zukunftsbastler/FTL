@@ -32,14 +32,14 @@ export class EventScene implements Scene {
     switch (outcome.kind) {
       case 'COMBAT':
         run.currentEvent = null;
-        if (outcome.reward !== undefined) applyEventReward(world, outcome.reward, systems.map);
+        if (outcome.reward !== undefined) applyEventReward(world, outcome.reward);
         if (this.playerDestroyed()) { router.goTo('GAME_OVER'); break; }
         startEncounter(world, systems, outcome.shipId, renderer.getCanvasSize());
         router.goTo('COMBAT');
         break;
       case 'REWARD':
         run.currentEvent = null;
-        applyEventReward(world, outcome.reward, systems.map);
+        applyEventReward(world, outcome.reward);
         router.goTo(this.playerDestroyed() ? 'GAME_OVER' : 'STAR_MAP');
         break;
       case 'NEXT_EVENT':
