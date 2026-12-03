@@ -201,7 +201,7 @@ out of it. Each task is written so that one agent can take it on its own.
   (it used to pull the gunner away to ENGINES). Shields manning is missing: crew have no shields
   skill. Tests: `Manning.test.ts`, `FtlDriveSystem.test.ts`.
 
-### [x] P1-16 Enemy ships have no PILOTING room (found during P1-15)
+### [x] P1-16 Enemy ships have no PILOTING room (found during P1-15) — fad8613
 - None of the seven enemy templates in `data/ships.json` has a PILOTING system; in the original
   every ship has one. Until they do, `EvasionSystem` lets ships without a PILOTING room fly
   themselves (full evasion, no pilot bonus). Add PILOTING rooms (and a crew member for crewed
@@ -212,6 +212,17 @@ out of it. Each task is written so that one agent can take it on its own.
   `ShipComponent.automated`) and fly without a pilot, but still need PILOTING powered. A ship
   without PILOTING no longer dodges. `ShipTemplates.test.ts` requires PILOTING on every ship and
   crew or the automated flag; `Manning.test.ts` covers both cases.
+
+### [ ] P1-17 System damage is booked in two different ways (found during P2-6)
+- Only `ProjectileSystem.applyImpact` lowers `maxCapacity` (and refunds power above it) when it
+  adds `damageAmount`. Beams (`CombatSystem`), fire (`OxygenSystem`), solar flares
+  (`HazardSystem`) and event damage (`RewardApplier`) only raise `damageAmount`: the system keeps
+  full power, yet `RepairSystem` later raises `maxCapacity` again when that "damage" is repaired.
+- Ion damage is added to `damageAmount` too, so crew repair it and the repair restores capacity
+  that was never lost. In the original ion damage locks power bars for a time, decays by itself
+  and cannot be repaired.
+- Fix: one helper (e.g. `logic/SystemDamage.damageSystem`) for physical damage that every
+  source uses; ion as its own timed lock.
 
 ---
 
@@ -334,6 +345,11 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   is no longer generated in `ShipFactory`: `HullRenderSystem` builds it from the room components
   on first draw and caches it per ship (`ShipComponent.hullSprite` removed). Also removed a
   JSON deep copy with a cast (`structuredClone`).
+- Done (step 2): the fixture also exports `frame`, `roomOf`, `setPower`, `crewNamed`,
+  `tileCentre`, `placeIn`. `ShieldSystem.test.ts`, `ZoltanPowerSystem.test.ts`. Fixed on the way,
+  as in the original: Zoltan boarders no longer power the enemy ship; a Zoltan in a fully powered
+  system frees a reactor bar instead of adding nothing; `allocatePower` counts Zoltan bars against
+  capacity. Found P1-17.
 
 ---
 

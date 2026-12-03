@@ -1,5 +1,8 @@
 import { TILE_SIZE } from '../constants';
+import { deallocatePower } from '../logic/PowerMath';
+import { Boarder } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
+import { Reactor } from '../components/ReactorComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
@@ -12,7 +15,10 @@ import type { IWorld } from '../../engine/IWorld';
  * Each frame:
  *   1. Reset zoltanBonus to 0 on every system across all ships.
  *   2. For each Zoltan crew member, locate the room they currently occupy.
- *   3. If that room hosts a system, add +1 to system.zoltanBonus.
+ *   3. If that room hosts a system, add +1 to system.zoltanBonus. As in the original:
+ *      - only on their own ship (boarders power nothing);
+ *      - the bonus never exceeds the system's undamaged capacity; when the system is already
+ *        full, the Zoltan bar replaces a reactor bar, which goes back to the reactor.
  *
  * Must run BEFORE ShieldSystem, EvasionSystem, and CombatSystem so those systems
  * see the up-to-date zoltanBonus in their effective-power calculations.
@@ -33,6 +39,7 @@ export class ZoltanPowerSystem {
       const crew = world.get(entity, Crew);
       if (crew?.race !== 'ZOLTAN') continue;
 
+      if (world.has(entity, Boarder)) continue;
       const pos = world.get(entity, Position);
       if (pos === undefined) continue;
 
@@ -42,11 +49,13 @@ export class ZoltanPowerSystem {
       // Find the room this Zoltan occupies (on their own ship).
       const room = this.getRoomAt(pos.x, pos.y, ownerComp.shipEntity, rooms);
       if (room?.system !== undefined) {
-        // Cap bonus so total effective power never exceeds maxCapacity.
         const sys = room.system;
-        if (sys.currentPower + sys.zoltanBonus < sys.maxCapacity) {
-          sys.zoltanBonus += 1;
+        if (sys.currentPower + sys.zoltanBonus >= sys.maxCapacity) {
+          // Full: hand one reactor bar back so the Zoltan bar can take its place.
+          const reactor = world.get(ownerComp.shipEntity, Reactor);
+          if (reactor === undefined || !deallocatePower(reactor, sys)) continue;
         }
+        sys.zoltanBonus += 1;
       }
     }
   }

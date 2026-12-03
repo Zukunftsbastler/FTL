@@ -14,6 +14,8 @@ export interface ReactorState {
 export interface SystemState {
   maxCapacity: number;
   currentPower: number;
+  /** Bars a Zoltan in the room supplies; they occupy capacity like reactor bars. */
+  zoltanBonus?: number;
 }
 
 /**
@@ -21,13 +23,13 @@ export interface SystemState {
  *
  * Preconditions that cause a no-op (returns false):
  *  - Reactor has no available power (currentPower === 0).
- *  - System is already at max capacity.
+ *  - System is already at max capacity (reactor bars + Zoltan bars).
  *
  * @returns true if the transfer succeeded.
  */
 export function allocatePower(reactor: ReactorState, system: SystemState): boolean {
   if (reactor.currentPower <= 0) return false;
-  if (system.currentPower >= system.maxCapacity) return false;
+  if (system.currentPower + (system.zoltanBonus ?? 0) >= system.maxCapacity) return false;
   reactor.currentPower -= 1;
   system.currentPower += 1;
   return true;

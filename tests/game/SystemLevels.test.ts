@@ -1,17 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Time } from '../../src/engine/Time.ts';
 import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
 import { InputStub } from './InputStub.ts';
-import { loadGameData, spawnTestShip } from './ShipFixture.ts';
-import { TILE_SIZE } from '../../src/game/constants.ts';
+import { frame, loadGameData, roomOf, setPower, spawnTestShip, tileCentre } from './ShipFixture.ts';
 import { Cloak } from '../../src/game/components/CloakComponent.ts';
 import { Crew, type CrewComponent } from '../../src/game/components/CrewComponent.ts';
 import { Drone } from '../../src/game/components/DroneComponent.ts';
 import { Oxygen } from '../../src/game/components/OxygenComponent.ts';
 import { Owner, type OwnerComponent } from '../../src/game/components/OwnerComponent.ts';
 import { Position, type PositionComponent } from '../../src/game/components/PositionComponent.ts';
-import { Room, type RoomComponent } from '../../src/game/components/RoomComponent.ts';
+import { type RoomComponent } from '../../src/game/components/RoomComponent.ts';
 import { Selectable, type SelectableComponent } from '../../src/game/components/SelectableComponent.ts';
 import { System, type SystemComponent } from '../../src/game/components/SystemComponent.ts';
 import { Teleporter, type TeleporterComponent } from '../../src/game/components/TeleporterComponent.ts';
@@ -26,31 +24,6 @@ import type { FactionComponent } from '../../src/game/components/FactionComponen
 import type { ShipComponent } from '../../src/game/components/ShipComponent.ts';
 
 beforeAll(loadGameData);
-
-/** One frame of `dt` seconds (Time caps dt at 0.1 s). */
-function frame(dt = 0.1): void { Time.tick(1000 + dt * 1000, 1000); }
-
-function roomOf(world: World, ship: ShipRef, type: SystemComponent['type']): { entity: Entity; sys: SystemComponent } {
-  for (const entity of ownedBy(world, ship.entity, [Room, System])) {
-    const sys = world.get(entity, System);
-    if (sys?.type === type) return { entity, sys };
-  }
-  throw new Error(`no ${type} room`);
-}
-
-/** Gives a system `power` bars of level and power (bypassing the reactor). */
-function setPower(sys: SystemComponent, power: number): void {
-  sys.level = Math.max(sys.level, power);
-  sys.maxCapacity = sys.level;
-  sys.currentPower = power;
-}
-
-/** Centre of the room's first tile. */
-function tileCentre(world: World, roomEntity: Entity): { x: number; y: number } {
-  const pos = world.get(roomEntity, Position);
-  if (pos === undefined) throw new Error('room without position');
-  return { x: pos.x + TILE_SIZE / 2, y: pos.y + TILE_SIZE / 2 };
-}
 
 describe('system power scales the effect (P1-14)', () => {
   let world: World;

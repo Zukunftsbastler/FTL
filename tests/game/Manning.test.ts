@@ -2,14 +2,10 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Time } from '../../src/engine/Time.ts';
 import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
-import { loadGameData, spawnTestShip } from './ShipFixture.ts';
-import { TILE_SIZE } from '../../src/game/constants.ts';
+import { crewNamed, loadGameData, placeIn, roomOf, setPower, spawnTestShip } from './ShipFixture.ts';
 import { Crew } from '../../src/game/components/CrewComponent.ts';
-import { Owner } from '../../src/game/components/OwnerComponent.ts';
 import { Pathfinding } from '../../src/game/components/PathfindingComponent.ts';
-import { Position } from '../../src/game/components/PositionComponent.ts';
 import { Room } from '../../src/game/components/RoomComponent.ts';
-import { System, type SystemComponent } from '../../src/game/components/SystemComponent.ts';
 import { Weapon } from '../../src/game/components/WeaponComponent.ts';
 import { ownedBy, type ShipRef } from '../../src/game/logic/ShipQueries.ts';
 import { stationSkill } from '../../src/game/logic/StationManning.ts';
@@ -21,42 +17,6 @@ import type { Entity } from '../../src/engine/Entity.ts';
 import type { BoarderComponent } from '../../src/game/components/BoarderComponent.ts';
 
 beforeAll(loadGameData);
-
-function roomOf(world: World, ship: ShipRef, type: SystemComponent['type']): { entity: Entity; sys: SystemComponent } {
-  for (const entity of ownedBy(world, ship.entity, [Room, System])) {
-    const sys = world.get(entity, System);
-    if (sys?.type === type) return { entity, sys };
-  }
-  throw new Error(`no ${type} room`);
-}
-
-/** Gives a system `power` bars of level and power (bypassing the reactor). */
-function setPower(sys: SystemComponent, power: number): void {
-  sys.level = Math.max(sys.level, power);
-  sys.maxCapacity = sys.level;
-  sys.currentPower = power;
-}
-
-function crewNamed(world: World, name: string): Entity {
-  for (const entity of world.query([Crew])) {
-    if (world.get(entity, Crew)?.name === name) return entity;
-  }
-  throw new Error(`no crew ${name}`);
-}
-
-/** Puts a crew member on the first tile of `roomEntity`, on that room's ship, standing still. */
-function placeIn(world: World, crew: Entity, roomEntity: Entity): void {
-  const roomPos = world.get(roomEntity, Position);
-  const pos     = world.get(crew, Position);
-  const owner   = world.get(crew, Owner);
-  const roomOwner = world.get(roomEntity, Owner);
-  if (roomPos === undefined || pos === undefined || owner === undefined || roomOwner === undefined) {
-    throw new Error('placeIn: missing components');
-  }
-  pos.x = roomPos.x + TILE_SIZE / 2;
-  pos.y = roomPos.y + TILE_SIZE / 2;
-  owner.shipEntity = roomOwner.shipEntity;
-}
 
 function weaponMultipliers(world: World, ship: ShipRef): number[] {
   return ownedBy(world, ship.entity, [Weapon]).map((e) => world.get(e, Weapon)?.chargeRateMultiplier ?? -1);
