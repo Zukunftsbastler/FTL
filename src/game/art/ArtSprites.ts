@@ -1,4 +1,9 @@
 import { drawSvg } from '../../engine/svg/DrawSvg';
+import { svgRaster } from '../../engine/svg/SvgRaster';
+import { BEACON_SIZE, FLEET_FRONT_W, buildBeaconArt, buildFleetFrontArt, type BeaconKind } from './BeaconArt';
+import { buildShipArt, shipArtKey } from './ShipArt';
+import type { HullRoom } from './ShipHull';
+import type { HullSpec } from './HullStyle';
 import { buildSystemIcon } from './SystemIconArt';
 import { BREACH_SIZE, FLAME_H, FLAME_W, buildBreachArt, buildFlameArt, type FlameFrame } from './HazardArt';
 import { CREW_ART_H, CREW_ART_W, buildCrewArt, type CrewFrame } from './CrewArt';
@@ -56,4 +61,35 @@ export function drawCrewFigure(
 ): void {
   const w = CREW_ART_W * scale, h = CREW_ART_H * scale;
   drawSvg(renderer, crewKey(race, faction, frame), crewPicture(race, faction, frame), x - w / 2, y - h, w, h);
+}
+
+/** A beacon centred on (x, y), drawn `size` px wide. */
+export function drawBeacon(renderer: IRenderer, kind: BeaconKind, color: string, x: number, y: number, size = BEACON_SIZE): void {
+  drawSvg(renderer, `beacon:${kind}:${color}`, () => ({ svg: buildBeaconArt(kind, color), width: BEACON_SIZE, height: BEACON_SIZE }),
+    x - size / 2, y - size / 2, size, size);
+}
+
+/** The rebel fleet's front with its edge at x (the occupied zone left of it is filled by the caller). */
+export function drawFleetFront(renderer: IRenderer, x: number, height: number, color: string): void {
+  const h = Math.round(height);
+  drawSvg(renderer, `fleet:${h}:${color}`, () => ({ svg: buildFleetFrontArt(h, color), width: FLEET_FRONT_W, height: h }),
+    x - FLEET_FRONT_W + 20, 0);
+}
+
+/**
+ * A ship picture scaled to `width` px and centred on (cx, cy) — for previews and map markers.
+ * Returns the drawn height (0 while the picture is still decoding).
+ */
+export function drawShipMiniature(
+  renderer: IRenderer, rooms: readonly HullRoom[], spec: HullSpec, cx: number, cy: number, width: number,
+): number {
+  const key = shipArtKey(rooms, spec);
+  const pic = svgRaster.get(key, () => {
+    const art = buildShipArt(rooms, spec);
+    return { svg: art.svg, width: art.width, height: art.height };
+  });
+  if (pic === null) return 0;
+  const h = width * (pic.height / pic.width);
+  renderer.drawCanvas(pic.image, cx - width / 2, cy - h / 2, width, h);
+  return h;
 }

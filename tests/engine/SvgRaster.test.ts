@@ -76,6 +76,19 @@ describe('SvgRaster', () => {
     expect(backend.requests).toHaveLength(0);
   });
 
+  it('drops the least recently used bitmap when full', () => {
+    const backend = new ManualBackend();
+    const raster = new SvgRaster(backend, 1, 2);
+    raster.get('a', pic('A')); raster.get('b', pic('B'));
+    backend.finishAll();
+    raster.get('a', pic('A'));            // 'a' used again: 'b' is now the oldest
+    raster.get('c', pic('C'));
+    backend.finishAll();
+    expect(raster.size()).toBe(2);
+    expect(raster.get('a', pic('A'))).not.toBeNull();
+    expect(raster.get('b', pic('B'))).toBeNull();
+  });
+
   it('caps the scale', () => {
     const raster = new SvgRaster(new ManualBackend(), 9);
     expect(raster.getScale()).toBe(4);

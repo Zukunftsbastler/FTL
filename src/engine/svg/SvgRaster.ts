@@ -35,6 +35,8 @@ export interface RasterBackend<I> {
 
 /** Largest bitmap scale; beyond this the memory cost outweighs the sharpness. */
 const MAX_SCALE = 4;
+/** Most bitmaps kept; the least recently used ones go first. */
+const MAX_ENTRIES = 600;
 
 export class SvgRaster<I> {
   private readonly backend: RasterBackend<I>;
@@ -44,9 +46,12 @@ export class SvgRaster<I> {
   /** Keys whose markup failed to decode: never retried, so a broken picture costs one error. */
   private readonly failed  = new Set<string>();
 
-  constructor(backend: RasterBackend<I>, scale = 2) {
-    this.backend = backend;
-    this.scale   = SvgRaster.normalise(scale);
+  private readonly maxEntries: number;
+
+  constructor(backend: RasterBackend<I>, scale = 2, maxEntries = MAX_ENTRIES) {
+    this.backend    = backend;
+    this.scale      = SvgRaster.normalise(scale);
+    this.maxEntries = maxEntries;
   }
 
   /** Bitmap scale in use (device pixels per logical pixel). */
@@ -73,7 +78,12 @@ export class SvgRaster<I> {
    */
   get(key: string, build: () => SvgPicture): RasterImage<I> | null {
     const hit = this.ready.get(key);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) {
+      // Move to the back: Map order is the eviction order.
+      this.ready.delete(key);
+      this.ready.set(key, hit);
+      return hit;
+    }
     if (!this.pending.has(key) && !this.failed.has(key)) this.start(key, build());
     return null;
   }
@@ -103,6 +113,11 @@ export class SvgRaster<I> {
       this.pending.delete(key);
       if (image === null) this.failed.add(key);
       else this.ready.set(key, { image, width: pic.width, height: pic.height });
+      while (this.ready.size > this.maxEntries) {
+        const oldest = this.ready.keys().next().value;
+        if (oldest === undefined) break;
+        this.ready.delete(oldest);
+      }
       for (const resolve of waiting) resolve();
     });
   }

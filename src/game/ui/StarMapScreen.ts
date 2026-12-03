@@ -6,7 +6,10 @@ import { findPlayerShip } from '../logic/ShipQueries';
 import { UiAnchors } from '../resources/UiAnchors';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { getPlanetNodeColor } from '../world/PlanetGenerator';
-import { drawShipIcon } from '../world/ShipIconRenderer';
+import { drawBeacon, drawFleetFront, drawShipMiniature } from '../art/ArtSprites';
+import { drawResourceIcon, RESOURCE_ICON_SIZE, type ResourceIcon } from '../art/HudArt';
+import { hullSpecOf } from '../art/HullStyle';
+import { FLEET_FRONT_W, type BeaconKind } from '../art/BeaconArt';
 import { PILL_H, drawButton, drawPill, inside, pillWidth, type Rect } from './PanelWidgets';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -16,12 +19,15 @@ import type { ShipTemplate } from '../data/ShipTemplate';
 import type { RunState } from '../resources/RunState';
 
 const NODE_RADIUS         = 18;
-const NODE_HIDDEN_RADIUS  = 10;
+/** Drawn size of a beacon picture (its glow reaches past the click radius). */
+const BEACON_DRAW = 52;
+/** Lanes bow sideways by this share of their length. */
+const LANE_BOW = 0.12;
 
 const LABEL_FONT = font('sm', 'semibold');
 const TAG_FONT   = font('xs', 'bold');
 
-const REBEL_FILL = withAlpha(COLOR.danger, 0.3);
+const REBEL_FILL = withAlpha(COLOR.danger, 0.16);
 /** Darkens the sector background so beacons, edges and labels stand out against it. */
 const BACKGROUND_DIM = withAlpha(COLOR.backdrop, 0.55);
 /** Title panel at the top centre. */
@@ -49,6 +55,8 @@ const RESOURCE_TIPS = [
 ];
 
 const PANEL_PAD = SPACE.sm + 2;
+/** Width of one resource tab (icon + number). */
+const RES_TAB_W = 74;
 const PILL_GAP  = SPACE.xs + 2;
 const EDGE_PANEL = { noLeftChamfer: true };
 
@@ -136,22 +144,54 @@ export class StarMapScreen {
     const x = map.rebelFleetX;
     if (x <= 0) return;
     const r = this.renderer;
-    r.drawRect(0, 0, x, height, REBEL_FILL, true);
-    r.drawLine(x, 0, x, height, COLOR.danger, 2);
-    r.drawText('⚠ REBEL FLEET', Math.max(6, x - 6), height / 2, font('md', 'bold'), COLOR.danger, 'right');
+    // Flat tint up to where the front picture starts; the picture continues it to the ragged edge.
+    const zoneEnd = Math.max(0, x - FLEET_FRONT_W + 20);
+    if (zoneEnd > 0) r.drawRect(0, 0, zoneEnd, height, REBEL_FILL, true);
+    drawFleetFront(r, x, height, COLOR.danger);
+    r.drawText('REBEL FLEET', Math.max(6, x - 30), height / 2, font('md', 'bold'), COLOR.danger, 'right');
     world.resource(UiAnchors)['fleet'] = { x: Math.max(0, x - 98), y: height / 2 - 22, w: 90, h: 28 };
   }
 
-  /** Edges with at least one known (VISITED or ADJACENT) end; edges from here to a jump target are highlighted. */
+  /**
+   * Lanes between beacons, bowed into gentle curves. Lanes to unknown space are dashed, the
+   * path already travelled is brighter, and lanes from here to a jump target glow.
+   */
   private drawEdges(map: StarMap, jumpable: Set<number>): void {
-    const known = (id: number): boolean => map.nodes[id].visibility === 'VISITED' || map.nodes[id].visibility === 'ADJACENT';
+    const ctx = this.renderer.getContext();
+    const vis = (id: number) => map.nodes[id].visibility;
+    const known = (id: number): boolean => vis(id) === 'VISITED' || vis(id) === 'ADJACENT' || vis(id) === 'VISIBLE';
+    ctx.save();
+    ctx.lineCap = 'round';
     for (const [a, b] of map.edges) {
       if (!known(a) && !known(b)) continue;
-      const active = (a === map.currentNodeId && jumpable.has(b)) || (b === map.currentNodeId && jumpable.has(a));
-      const na = map.nodes[a];
-      const nb = map.nodes[b];
-      this.renderer.drawLine(na.x, na.y, nb.x, nb.y, active ? COLOR.accent : COLOR.border, active ? 2 : 1);
+      const active    = (a === map.currentNodeId && jumpable.has(b)) || (b === map.currentNodeId && jumpable.has(a));
+      const travelled = vis(a) === 'VISITED' && vis(b) === 'VISITED';
+      const unknown   = !known(a) || !known(b);
+      const na = map.nodes[a], nb = map.nodes[b];
+      const mx = (na.x + nb.x) / 2, my = (na.y + nb.y) / 2;
+      const dx = nb.x - na.x, dy = nb.y - na.y;
+      const side = (a + b) % 2 === 0 ? 1 : -1;
+      const cx = mx - dy * LANE_BOW * side, cy = my + dx * LANE_BOW * side;
+      const stroke = (color: string, width: number, dash: number[]): void => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(na.x, na.y);
+        ctx.quadraticCurveTo(cx, cy, nb.x, nb.y);
+        ctx.stroke();
+      };
+      if (active) {
+        stroke(withAlpha(COLOR.accent, 0.22), 8, []);
+        stroke(COLOR.accent, 2, []);
+      } else if (travelled) {
+        stroke(withAlpha(COLOR.text, 0.55), 2, []);
+      } else {
+        stroke(withAlpha(COLOR.border, unknown ? 0.6 : 0.9), 1.5, unknown ? [4, 6] : []);
+      }
     }
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   private drawNode(
@@ -160,23 +200,23 @@ export class StarMapScreen {
     const r = this.renderer;
     const { x, y } = node;
     if (node.visibility === 'HIDDEN') {
-      r.drawPolygon(diamond(x, y, NODE_HIDDEN_RADIUS), COLOR.textDim, true);
-      r.drawPolygon(diamond(x, y, NODE_HIDDEN_RADIUS), COLOR.textMuted, false, 1);
+      // Uncharted: a faint point of light.
+      r.drawCircle(x, y, 2.5, withAlpha(COLOR.textMuted, 0.7), true);
       return;
     }
 
     if (node.id === map.currentNodeId) {
-      r.drawPolygon(diamond(x, y, NODE_RADIUS + 6), COLOR.text, false, 2);
+      r.drawCircle(x, y, NODE_RADIUS + 7, COLOR.text, false, 2);
       world.resource(UiAnchors)['current_node'] = { x: x - NODE_RADIUS, y: y - NODE_RADIUS, w: NODE_RADIUS * 2, h: NODE_RADIUS * 2 };
     } else if (jumpable.has(node.id)) {
-      r.drawPolygon(diamond(x, y, NODE_RADIUS + 4), COLOR.accent, false, 1.5);
+      r.drawCircle(x, y, NODE_RADIUS + 5, COLOR.accent, false, 1.5);
     }
 
     const below = y + NODE_RADIUS + 16;
     if (node.visibility === 'ADJACENT') {
       // Unknown contents.
-      this.drawDiamond(x, y, BEACON.unknown);
-      r.drawText('???', x, y + baselineOffset('sm'), LABEL_FONT, COLOR.textMuted, 'center');
+      drawBeacon(r, 'UNKNOWN', COLOR.textMuted, x, y, BEACON_DRAW);
+      r.drawText('?', x, y + baselineOffset('sm'), LABEL_FONT, COLOR.text, 'center');
       // Long-range scanners leak ships and hazards of neighbouring beacons.
       if (hasScanners && node.nodeType === 'COMBAT') {
         r.drawText('[SHIP DETECTED]', x, below, TAG_FONT, COLOR.enemy, 'center');
@@ -188,7 +228,8 @@ export class StarMapScreen {
 
     // VISIBLE or VISITED: full information. Only START and EXIT carry a name, as in the
     // original; other beacons show what they hold (until visited).
-    this.drawDiamond(x, y, nodeFill(run, node));
+    const look = beaconLook(run, node);
+    drawBeacon(r, look.kind, look.color, x, y, BEACON_DRAW);
     const lines: Array<{ text: string; font: string; color: string }> = [];
     const named = node.id === 0 || node.isExit;
     if (named) lines.push({ text: node.label, font: LABEL_FONT, color: node.isExit ? COLOR.warning : COLOR.text });
@@ -200,18 +241,12 @@ export class StarMapScreen {
     lines.forEach((line, i) => r.drawText(line.text, x, below + i * 13, line.font, line.color, 'center'));
   }
 
-  /** Drop shadow, filled diamond, white border. */
-  private drawDiamond(x: number, y: number, fill: string): void {
-    this.renderer.drawPolygon(diamond(x + 3, y + 4, NODE_RADIUS), COLOR.scrim, true);
-    this.renderer.drawPolygon(diamond(x, y, NODE_RADIUS), fill, true);
-    this.renderer.drawPolygon(diamond(x, y, NODE_RADIUS), COLOR.text, false, 1.5);
-  }
-
+  /** The player's ship in miniature above the current beacon. */
   private drawPlayerIcon(run: Readonly<RunState>, map: StarMap): void {
     const node = map.nodes[map.currentNodeId];
     const tpl  = AssetLoader.getJSON<ShipTemplate[]>('ships')?.find((s) => s.id === run.playerShipTemplateId);
     if (node === undefined || tpl === undefined) return;
-    drawShipIcon(this.renderer.getContext(), tpl, node.x, node.y - NODE_RADIUS - 20, 0.08, COLOR.accent);
+    drawShipMiniature(this.renderer, tpl.rooms, hullSpecOf(tpl.id, 'PLAYER'), node.x, node.y - NODE_RADIUS - 22, 70);
   }
 
   private drawQuestMarkers(run: Readonly<RunState>, map: StarMap): void {
@@ -219,7 +254,7 @@ export class StarMapScreen {
       const node = quest.nodeId === null ? undefined : map.nodes[quest.nodeId];
       if (node === undefined) continue;
       const distress = quest.markerType === 'DISTRESS';
-      this.renderer.drawText(distress ? '⚠ DISTRESS' : '★ QUEST', node.x, node.y - NODE_RADIUS - 6,
+      this.renderer.drawText(distress ? '⚠ DISTRESS' : '★ QUEST', node.x, node.y - NODE_RADIUS - 8,
         font('xs', 'bold'), distress ? COLOR.danger : COLOR.warning, 'center');
     }
   }
@@ -239,14 +274,21 @@ export class StarMapScreen {
   private drawResourcePanel(world: IWorld, interactive: boolean): Rect {
     const r     = this.renderer;
     const ship  = findPlayerShip(world)?.ship;
-    const labels = ship === undefined ? [] : [
-      `FUEL  ${ship.fuel}`, `MSL  ${ship.missiles}`, `DRONES  ${ship.droneParts}`, `SCRAP  ${ship.scrap}`,
+    const items: Array<[ResourceIcon, number]> = ship === undefined ? [] : [
+      ['FUEL', ship.fuel], ['MISSILE', ship.missiles], ['DRONE', ship.droneParts], ['SCRAP', ship.scrap],
     ];
-    const panelW = this.pillRowWidth(labels) + PANEL_PAD * 2;
+    const panelW = items.length * (RES_TAB_W + PILL_GAP) - PILL_GAP + PANEL_PAD * 2;
     const panelH = PILL_H + PANEL_PAD * 2;
     world.resource(UiAnchors)['resources'] = { x: 0, y: 0, w: panelW, h: panelH };
     UIRenderer.drawSciFiPanel(r.getContext(), 0, 0, panelW, panelH, EDGE_PANEL);
-    const pills = this.drawPillRow(labels, PANEL_PAD, PANEL_PAD);
+    const pills = items.map(([icon, value], i): Rect => {
+      const tab: Rect = { x: PANEL_PAD + i * (RES_TAB_W + PILL_GAP), y: PANEL_PAD, w: RES_TAB_W, h: PILL_H };
+      r.drawRect(tab.x, tab.y, tab.w, tab.h, COLOR.inset, true);
+      r.drawRect(tab.x, tab.y, tab.w, tab.h, COLOR.divider, false);
+      drawResourceIcon(r, icon, tab.x + 6, tab.y + (tab.h - RESOURCE_ICON_SIZE) / 2);
+      r.drawText(String(value), tab.x + 30, tab.y + tab.h / 2 + baselineOffset('sm'), font('sm', 'bold'), COLOR.text, 'left');
+      return tab;
+    });
 
     const button: Rect = { x: 0, y: panelH + 6, w: 110, h: 34 };
     world.resource(UiAnchors)['ship_menu'] = button;
@@ -301,18 +343,14 @@ export class StarMapScreen {
   }
 }
 
-function nodeFill(run: Readonly<RunState>, node: StarMapNode): string {
-  if (node.isExit) return BEACON.exit;
-  if (node.visibility === 'VISITED') return BEACON.visited;
+/** Which beacon picture a known beacon shows, and in what colour. */
+function beaconLook(run: Readonly<RunState>, node: StarMapNode): { kind: BeaconKind; color: string } {
+  if (node.isExit) return { kind: 'EXIT', color: BEACON.exit };
+  if (node.visibility === 'VISITED') return { kind: 'VISITED', color: COLOR.textDim };
   switch (node.nodeType) {
-    case 'COMBAT':   return BEACON.combat;
-    case 'STORE':    return BEACON.store;
-    case 'DISTRESS': return BEACON.distress;
-    default:         return run.planetTheme !== null ? getPlanetNodeColor(run.planetTheme) : BEACON.event;
+    case 'COMBAT':   return { kind: 'COMBAT', color: BEACON.combat };
+    case 'STORE':    return { kind: 'STORE', color: BEACON.store };
+    case 'DISTRESS': return { kind: 'DISTRESS', color: BEACON.distress };
+    default:         return { kind: 'EVENT', color: run.planetTheme !== null ? getPlanetNodeColor(run.planetTheme) : BEACON.event };
   }
-}
-
-/** Vertices of a diamond (square rotated 45°) around (cx, cy). */
-function diamond(cx: number, cy: number, r: number): { x: number; y: number }[] {
-  return [{ x: cx, y: cy - r }, { x: cx + r, y: cy }, { x: cx, y: cy + r }, { x: cx - r, y: cy }];
 }
