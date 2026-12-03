@@ -284,6 +284,14 @@ export class Renderer implements IRenderer {
     else this.ctx.drawImage(canvas, x, y, width, height);
   }
 
+  drawCanvasRotated(canvas: HTMLCanvasElement, cx: number, cy: number, width: number, height: number, angle: number): void {
+    this.ctx.save();
+    this.ctx.translate(cx, cy);
+    this.ctx.rotate(angle);
+    this.ctx.drawImage(canvas, -width / 2, -height / 2, width, height);
+    this.ctx.restore();
+  }
+
   getContext(): CanvasRenderingContext2D {
     return this.ctx;
   }

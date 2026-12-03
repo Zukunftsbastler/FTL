@@ -143,6 +143,9 @@ export interface IRenderer {
    */
   drawCanvas(canvas: HTMLCanvasElement, x: number, y: number, width?: number, height?: number): void;
 
+  /** Draws a canvas `width` × `height` centred on (cx, cy), rotated by `angle` radians. */
+  drawCanvasRotated(canvas: HTMLCanvasElement, cx: number, cy: number, width: number, height: number, angle: number): void;
+
   /**
    * Returns the underlying raw Canvas 2D context.
    * Required by UIRenderer for gradient fills and custom clipped paths.

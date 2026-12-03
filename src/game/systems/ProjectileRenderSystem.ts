@@ -1,13 +1,14 @@
+import { Time } from '../../engine/Time';
+import { drawShot } from '../art/ArtSprites';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { Projectile, type ProjectileComponent } from '../components/ProjectileComponent';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
- * Renders all in-flight projectiles with procedural VFX:
- *   LASER  — neon glowing line (ctx.shadowBlur)
- *   ION    — plasma pulse: white core circle + oscillating cyan ring
- *   MISSILE — fading line trail + metal body rectangle
+ * Renders all in-flight projectiles as SVG pictures turned to their flight direction
+ * (art/ShotArt): laser bolt, ion orb (two frames), missile with a fading smoke trail.
+ * Until a picture has decoded, a plain canvas stand-in is drawn.
  */
 export class ProjectileRenderSystem {
   private readonly renderer: IRenderer;
@@ -31,10 +32,19 @@ export class ProjectileRenderSystem {
       const dist = Math.sqrt(dx * dx + dy * dy);
       if (dist < 1) continue;
 
+      const angle   = Math.atan2(dy, dx);
+      const faction = proj.isEnemyOrigin ? 'ENEMY' : 'PLAYER';
       switch (proj.visualType) {
-        case 'MISSILE': this.drawMissile(ctx, proj, pos, dx, dy); break;
-        case 'ION':     this.drawIon(ctx, proj, pos);             break;
-        default:        this.drawLaser(ctx, proj, pos);           break;  // LASER, BEAM, …
+        case 'MISSILE':
+          this.drawTrail(ctx, proj);
+          if (!drawShot(this.renderer, 'MISSILE', faction, pos.x, pos.y, angle)) this.drawMissile(ctx, pos, angle);
+          break;
+        case 'ION':
+          if (!drawShot(this.renderer, 'ION', faction, pos.x, pos.y, angle, Math.floor(Time.totalTime * 8) % 2 === 0 ? 0 : 1)) this.drawIon(ctx, pos);
+          break;
+        default: // LASER, BEAM, …
+          if (!drawShot(this.renderer, 'LASER', faction, pos.x, pos.y, angle)) this.drawLaser(ctx, proj, pos);
+          break;
       }
     }
 
@@ -44,7 +54,7 @@ export class ProjectileRenderSystem {
   // ── Per-type draw helpers ─────────────────────────────────────────────────
 
   /**
-   * LASER — bright white bolt with a coloured neon glow.
+   * Stand-in laser while the bolt picture decodes: white line with a coloured glow.
    * shadowBlur is reset immediately after stroking to avoid polluting later draws.
    */
   private drawLaser(
@@ -68,13 +78,9 @@ export class ProjectileRenderSystem {
   }
 
   /**
-   * ION — white plasma core with an oscillating cyan ring.
+   * Stand-in ion orb while its picture decodes: white core with a pulsing cyan ring.
    */
-  private drawIon(
-    ctx: CanvasRenderingContext2D,
-    _proj: ProjectileComponent,
-    pos: PositionComponent,
-  ): void {
+  private drawIon(ctx: CanvasRenderingContext2D, pos: PositionComponent): void {
     ctx.shadowBlur  = 15;
     ctx.shadowColor = '#00ffff';
 
@@ -95,32 +101,22 @@ export class ProjectileRenderSystem {
     ctx.shadowBlur = 0;
   }
 
-  /**
-   * MISSILE — per-segment fading trail (oldest = thinnest) plus a metal body rectangle.
-   */
-  private drawMissile(
-    ctx: CanvasRenderingContext2D,
-    proj: ProjectileComponent,
-    pos: PositionComponent,
-    dx: number,
-    dy: number,
-  ): void {
-    // Draw trail as individual segments so lineWidth can taper oldest → newest.
+  /** Smoke trail behind a missile: segments fade and thin towards the tail. */
+  private drawTrail(ctx: CanvasRenderingContext2D, proj: ProjectileComponent): void {
     const hist = proj.history;
-    if (hist.length > 1) {
-      for (let i = 0; i < hist.length - 1; i++) {
-        const t          = (i + 1) / hist.length;  // 0 = oldest tail, 1 = current
-        ctx.strokeStyle  = `rgba(200,200,200,${(0.5 * t).toFixed(2)})`;
-        ctx.lineWidth    = Math.max(0.5, t * 2);
-        ctx.beginPath();
-        ctx.moveTo(hist[i].x, hist[i].y);
-        ctx.lineTo(hist[i + 1].x, hist[i + 1].y);
-        ctx.stroke();
-      }
+    for (let i = 0; i < hist.length - 1; i++) {
+      const t         = (i + 1) / hist.length;  // 0 = oldest tail, 1 = current
+      ctx.strokeStyle = `rgba(200,200,200,${(0.5 * t).toFixed(2)})`;
+      ctx.lineWidth   = Math.max(0.5, t * 2);
+      ctx.beginPath();
+      ctx.moveTo(hist[i].x, hist[i].y);
+      ctx.lineTo(hist[i + 1].x, hist[i + 1].y);
+      ctx.stroke();
     }
+  }
 
-    // Missile body: small grey rectangle oriented toward the target.
-    const angle = Math.atan2(dy, dx);
+  /** Stand-in missile body while the picture decodes. */
+  private drawMissile(ctx: CanvasRenderingContext2D, pos: PositionComponent, angle: number): void {
     ctx.save();
     ctx.translate(pos.x, pos.y);
     ctx.rotate(angle);

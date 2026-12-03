@@ -5,6 +5,10 @@ import { buildCrewArt } from '../../src/game/art/CrewArt.ts';
 import { hullSpecOf } from '../../src/game/art/HullStyle.ts';
 import { buildShipArt, mirrorRooms } from '../../src/game/art/ShipArt.ts';
 import { buildSystemIcon } from '../../src/game/art/SystemIconArt.ts';
+import { buildBeaconArt, buildFleetFrontArt, type BeaconKind } from '../../src/game/art/BeaconArt.ts';
+import { buildDroneArt } from '../../src/game/art/DroneArt.ts';
+import { buildBoltArt, buildIonArt, buildMissileArt } from '../../src/game/art/ShotArt.ts';
+import type { DroneType } from '../../src/game/data/DroneType.ts';
 import type { CrewRace } from '../../src/game/data/CrewRace.ts';
 import type { ShipTemplate } from '../../src/game/data/ShipTemplate.ts';
 import type { SystemType } from '../../src/game/data/SystemType.ts';
@@ -62,5 +66,23 @@ describe('art builders', () => {
   it('mirroring a layout twice gives it back', () => {
     const rooms = (shipsJson as ShipTemplate[])[0].rooms;
     expect(mirrorRooms(mirrorRooms(rooms))).toEqual(rooms);
+  });
+
+  it('every beacon kind and the fleet front are well-formed', () => {
+    const kinds: BeaconKind[] = ['UNKNOWN', 'EVENT', 'COMBAT', 'STORE', 'DISTRESS', 'EXIT', 'VISITED'];
+    for (const kind of kinds) expect(balanced(buildBeaconArt(kind, '#ffffff')), kind).toBe(true);
+    expect(balanced(buildFleetFrontArt(820, '#ff0000'))).toBe(true);
+  });
+
+  it('every shot and drone picture is well-formed, with distinct drone silhouettes', () => {
+    for (const faction of ['PLAYER', 'ENEMY'] as const) {
+      expect(balanced(buildBoltArt(faction))).toBe(true);
+      expect(balanced(buildMissileArt(faction))).toBe(true);
+    }
+    expect(balanced(buildIonArt(0)) && balanced(buildIonArt(1))).toBe(true);
+    const types: DroneType[] = ['EXTERNAL_COMBAT', 'EXTERNAL_DEFENSE', 'INTERNAL_SUPPORT', 'INTERNAL_COMBAT', 'BOARDING'];
+    const drones = types.map((t) => buildDroneArt(t, 'PLAYER'));
+    drones.forEach((svg, i) => expect(balanced(svg), types[i]).toBe(true));
+    expect(new Set(drones).size).toBe(types.length);
   });
 });

@@ -2,6 +2,9 @@ import { drawSvg } from '../../engine/svg/DrawSvg';
 import { svgRaster } from '../../engine/svg/SvgRaster';
 import { BEACON_SIZE, FLEET_FRONT_W, buildBeaconArt, buildFleetFrontArt, type BeaconKind } from './BeaconArt';
 import { buildShipArt, shipArtKey } from './ShipArt';
+import { BOLT_H, BOLT_W, ION_SIZE, MISSILE_H, MISSILE_W, buildBoltArt, buildIonArt, buildMissileArt } from './ShotArt';
+import { DRONE_ART_SIZE, buildDroneArt } from './DroneArt';
+import type { DroneComponent } from '../components/DroneComponent';
 import type { HullRoom } from './ShipHull';
 import type { HullSpec } from './HullStyle';
 import { buildSystemIcon } from './SystemIconArt';
@@ -94,4 +97,34 @@ export function drawShipMiniature(
   const h = width * (pic.height / pic.width);
   renderer.drawCanvas(pic.image, cx - width / 2, cy - h / 2, width, h);
   return h;
+}
+
+/** Kinds of weapon fire with their own picture. */
+export type ShotKind = 'LASER' | 'ION' | 'MISSILE';
+
+/** A shot centred on (x, y), pointing along `angle` (radians). Returns false while decoding. */
+export function drawShot(
+  renderer: IRenderer, kind: ShotKind, faction: FactionComponent['id'], x: number, y: number, angle: number, frame: 0 | 1 = 0,
+): boolean {
+  const [key, w, h, build]: [string, number, number, () => string] =
+    kind === 'MISSILE' ? [`shot:missile:${faction}`, MISSILE_W, MISSILE_H, () => buildMissileArt(faction)]
+    : kind === 'ION'   ? [`shot:ion:${frame}`, ION_SIZE, ION_SIZE, () => buildIonArt(frame)]
+    :                    [`shot:bolt:${faction}`, BOLT_W, BOLT_H, () => buildBoltArt(faction)];
+  const pic = svgRaster.get(key, () => ({ svg: build(), width: w, height: h }));
+  if (pic === null) return false;
+  // The bolt's head (bright end) is its right edge: draw it so the head sits on (x, y).
+  const back = kind === 'LASER' ? w / 2 - 4 : 0;
+  renderer.drawCanvasRotated(pic.image, x - Math.cos(angle) * back, y - Math.sin(angle) * back, w, h, angle);
+  return true;
+}
+
+/** A drone centred on (x, y), facing `angle` (radians). Returns false while decoding. */
+export function drawDrone(
+  renderer: IRenderer, type: DroneComponent['droneType'], faction: FactionComponent['id'], x: number, y: number, angle: number,
+): boolean {
+  const s = DRONE_ART_SIZE;
+  const pic = svgRaster.get(`drone:${type}:${faction}`, () => ({ svg: buildDroneArt(type, faction), width: s, height: s }));
+  if (pic === null) return false;
+  renderer.drawCanvasRotated(pic.image, x, y, s, s, angle);
+  return true;
 }

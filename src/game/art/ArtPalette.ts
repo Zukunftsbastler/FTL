@@ -78,3 +78,15 @@ export const SPACE_ART = {
   bottom: '#0d1424',
   star:   '#cdd8ff',
 } as const;
+
+/** Weapon fire: bolt colours per faction, ion and missile parts. */
+export const SHOT_ART = {
+  laser:       { PLAYER: '#5dff6a', ENEMY: '#ff4a3d' } as Record<FactionComponent['id'], string>,
+  boltCore:    '#ffffff',
+  ion:         '#5ff4ff',
+  ionCore:     '#e8ffff',
+  missileBody: '#c9cfd6',
+  missileDark: '#5d6670',
+  exhaust:     '#ffb347',
+  exhaustCore: '#fff3c4',
+} as const;

@@ -1,10 +1,11 @@
 import { COLOR, font } from '../../../engine/ui/Theme';
+import { drawDrone } from '../../art/ArtSprites';
 import { Drone, type DroneComponent } from '../../components/DroneComponent';
 import { Position } from '../../components/PositionComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-/** Half-size of the drone diamond, pixels. */
+/** Half-size of the stand-in diamond, pixels. */
 const DRONE_SIZE = 8;
 
 const DRONE_ICON: Record<DroneComponent['droneType'], string> = {
@@ -15,7 +16,10 @@ const DRONE_ICON: Record<DroneComponent['droneType'], string> = {
   BOARDING:         'B',
 };
 
-/** Drones as diamonds: cyan for the player, orange for the enemy, type letter inside. */
+/**
+ * Drones as small machines (art/DroneArt) in their faction's colours, facing the other ship.
+ * Until a picture has decoded, a diamond with the type letter stands in for it.
+ */
 export class DroneRenderSystem {
   private readonly renderer: IRenderer;
 
@@ -28,6 +32,9 @@ export class DroneRenderSystem {
       const drone = world.get(entity, Drone);
       const pos   = world.get(entity, Position);
       if (drone === undefined || pos === undefined) continue;
+
+      const angle = drone.ownerFaction === 'PLAYER' ? 0 : Math.PI;
+      if (drawDrone(this.renderer, drone.droneType, drone.ownerFaction, pos.x, pos.y, angle)) continue;
 
       const color = drone.ownerFaction === 'PLAYER' ? COLOR.accent : COLOR.enemy;
       const S = DRONE_SIZE;
