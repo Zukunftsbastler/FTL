@@ -371,7 +371,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   Difficulty is passed explicitly to `EnemyScaler.scaleEnemy` and `generateCombatReward`.
   Tests build their world with `createTestWorld()` (tests/game/TestWorld.ts).
 
-### [ ] P2-6 System tests
+### [x] P2-6 System tests — 82427fa, 59fafa1, 1560ef7, 53728d3, this commit
 - A small World fixture (spawn ship from template without DOM) plus tests per system. This is what lets agents verify their own changes.
 - Done (step 1, fixture): `tests/game/ShipFixture.ts` — `loadGameData()` loads the real
   data/*.json into AssetLoader, `spawnTestShip(world, templateId, faction)` spawns a full ship
@@ -394,6 +394,9 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   player; a solar flare sets 1–2 rooms on each ship on fire every 20–30 s instead of dealing
   3 system damage to the player; the med-bot dispersal augment no longer heals intruders and
   counts Zoltan power in the medbay. Found P1-18.
+- Done (step 5): `DoorSystem.test.ts`, `EnemyAITargeting.test.ts`; movement is covered by
+  `MovementSystem.test.ts` (P1-19), enemy crew stations by `Manning.test.ts` (P1-15). Every
+  simulation system now has a test file that spawns real ships with the fixture. Found P1-19.
 
 ---
 
