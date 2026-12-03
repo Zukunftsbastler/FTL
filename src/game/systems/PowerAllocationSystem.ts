@@ -1,3 +1,4 @@
+import { isSubsystem } from '../logic/SystemPower';
 import { Owner } from '../components/OwnerComponent';
 import { Reactor } from '../components/ReactorComponent';
 import { System } from '../components/SystemComponent';
@@ -14,7 +15,7 @@ export class PowerAllocationSystem {
     for (const req of world.read(SystemPowerRequest)) {
       const system = world.get(req.systemEntity, System);
       const owner  = world.get(req.systemEntity, Owner);
-      if (system === undefined || owner === undefined) continue;
+      if (system === undefined || owner === undefined || isSubsystem(system.type)) continue;
       const reactor = world.get(owner.shipEntity, Reactor);
       if (reactor === undefined) continue;
 

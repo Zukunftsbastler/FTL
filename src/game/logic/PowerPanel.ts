@@ -1,3 +1,4 @@
+import { isSubsystem } from './SystemPower';
 import { System, type SystemComponent } from '../components/SystemComponent';
 import { findPlayerShip, ownedBy } from './ShipQueries';
 import type { Entity } from '../../engine/Entity';
@@ -35,12 +36,6 @@ export const SYSPANEL_PIP_GAP = 2;
 export const SYSTEM_COL_W = 28;
 
 /**
- * System types that do NOT draw from the reactor power pool (sub-systems).
- * These are omitted from the clickable power panel.
- */
-export const SUBSYSTEM_TYPES = new Set<SystemType>(['PILOTING', 'SENSORS', 'DOORS']);
-
-/**
  * Preferred display order for systems in the power panel.
  * Systems not in this list are appended at the end in query order.
  */
@@ -66,7 +61,7 @@ export function playerPanelSystems(world: IWorld): PanelSystem[] {
   const all: PanelSystem[] = [];
   for (const entity of ownedBy(world, player.entity, [System])) {
     const system = world.get(entity, System);
-    if (system === undefined || SUBSYSTEM_TYPES.has(system.type)) continue;
+    if (system === undefined || isSubsystem(system.type)) continue; // no reactor power: not in the panel
     all.push({ entity, system });
   }
   const rank = (t: SystemType): number => {

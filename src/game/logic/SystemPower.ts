@@ -4,6 +4,17 @@ import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
+ * Sub-systems (as in the original): they draw no reactor power. Their power is always their
+ * undamaged, non-ionized bars (maxCapacity); Zoltans and ion storms do not affect them.
+ */
+export const SUBSYSTEM_TYPES: ReadonlySet<SystemComponent['type']> = new Set(['PILOTING', 'SENSORS', 'DOORS']);
+
+/** True for PILOTING, SENSORS and DOORS. */
+export function isSubsystem(type: SystemComponent['type']): boolean {
+  return SUBSYSTEM_TYPES.has(type);
+}
+
+/**
  * Effective power of a ship's system (allocated power + Zoltan bonus); 0 if the ship has no
  * such system. Every system scales its effect with this value.
  */

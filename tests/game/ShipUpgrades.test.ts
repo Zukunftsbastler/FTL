@@ -53,7 +53,8 @@ describe('ship upgrades', () => {
 
   it('a damaged system keeps its damage bars', () => {
     const { entity, sys } = spawnSystem(world, player.entity, 'ENGINES', 3);
-    sys.maxCapacity = 1;
+    sys.damageAmount = 2;
+    sys.maxCapacity  = 1;
     upgradeSystem(world, entity);
     expect(sys).toMatchObject({ level: 4, maxCapacity: 2 });
   });

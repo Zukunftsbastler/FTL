@@ -1,3 +1,4 @@
+import { isSubsystem } from './SystemPower';
 import { Owner } from '../components/OwnerComponent';
 import { Reactor } from '../components/ReactorComponent';
 import { System } from '../components/SystemComponent';
@@ -62,6 +63,11 @@ export function syncCapacity(world: IWorld, systemEntity: Entity): void {
   if (sys === undefined) return;
   const broken = Math.ceil(sys.damageAmount - 1e-9);
   sys.maxCapacity = Math.max(0, sys.level - broken - sys.ionDamage);
+  if (isSubsystem(sys.type)) {
+    // Sub-systems run on every intact bar and never touch the reactor.
+    sys.currentPower = sys.maxCapacity;
+    return;
+  }
   if (sys.currentPower <= sys.maxCapacity) return;
 
   const lost = sys.currentPower - sys.maxCapacity;

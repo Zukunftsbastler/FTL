@@ -72,7 +72,7 @@
     "name": "Rebel Fighter",
     "playable": false,
     "maxHull": 10,
-    "startingReactorPower": 7,
+    "startingReactorPower": 6,
     "startingResources": {
       "scrap": 0,
       "fuel": 0,
@@ -123,7 +123,7 @@
     "playable": false,
     "automated": true,
     "maxHull": 10,
-    "startingReactorPower": 7,
+    "startingReactorPower": 6,
     "startingResources": { "scrap": 0, "fuel": 0, "missiles": 3, "droneParts": 0 },
     "rooms": [
       { "roomId": 3, "x": 0, "y": 0, "width": 1, "height": 2, "system": "PILOTING" },
@@ -151,7 +151,7 @@
     "name": "Rebel Fighter",
     "playable": false,
     "maxHull": 16,
-    "startingReactorPower": 7,
+    "startingReactorPower": 6,
     "startingResources": {
       "scrap": 0,
       "fuel": 0,
@@ -202,7 +202,7 @@
     "playable": true,
     "isPlayerShip": true,
     "maxHull": 18,
-    "startingReactorPower": 7,
+    "startingReactorPower": 6,
     "startingResources": {
       "scrap": 0,
       "fuel": 0,
@@ -252,7 +252,7 @@
     "name": "Pirate Interceptor",
     "playable": false,
     "maxHull": 8,
-    "startingReactorPower": 9,
+    "startingReactorPower": 8,
     "startingResources": {
       "scrap": 0,
       "fuel": 0,
@@ -302,7 +302,7 @@
     "name": "Mantis Scout",
     "playable": false,
     "maxHull": 8,
-    "startingReactorPower": 8,
+    "startingReactorPower": 7,
     "startingResources": {
       "scrap": 0,
       "fuel": 0,
@@ -360,7 +360,7 @@
     "playable": false,
     "automated": true,
     "maxHull": 10,
-    "startingReactorPower": 9,
+    "startingReactorPower": 8,
     "startingResources": {
       "scrap": 0,
       "fuel": 0,

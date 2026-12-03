@@ -1,3 +1,4 @@
+import { isSubsystem } from '../../src/game/logic/SystemPower.ts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createTestWorld } from './TestWorld.ts';
 import { loadGameData, spawnTestShip } from './ShipFixture.ts';
@@ -22,7 +23,8 @@ describe('ship fixture', () => {
 
     const systems = ownedBy(world, player.entity, [System]).flatMap((e) => world.get(e, System) ?? []);
     const reactor = world.get(player.entity, Reactor);
-    const used    = systems.reduce((sum, s) => sum + s.currentPower, 0);
+    // Sub-systems (PILOTING …) run without reactor power.
+    const used    = systems.filter((s) => !isSubsystem(s.type)).reduce((sum, s) => sum + s.currentPower, 0);
     expect(reactor !== undefined && reactor.totalPower - reactor.currentPower).toBe(used);
     expect(systems.find((s) => s.type === 'SHIELDS')?.currentPower).toBeGreaterThan(0);
   });

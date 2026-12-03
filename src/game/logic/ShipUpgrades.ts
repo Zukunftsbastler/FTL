@@ -1,3 +1,4 @@
+import { syncCapacity } from './SystemDamage';
 import { Reactor, type ReactorComponent } from '../components/ReactorComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
 import { REACTOR_MAX_POWER, SYSTEM_UPGRADE_COSTS, reactorUpgradeCostAt } from '../data/SystemUpgrades';
@@ -27,8 +28,8 @@ export function upgradeSystem(world: IWorld, systemEntity: Entity): boolean {
   const cost = sys === undefined ? null : systemUpgradeCost(sys);
   if (sys === undefined || cost === null || player.ship.scrap < cost) return false;
   player.ship.scrap -= cost;
-  sys.level       += 1;
-  sys.maxCapacity += 1;
+  sys.level += 1;
+  syncCapacity(world, systemEntity);
   return true;
 }
 

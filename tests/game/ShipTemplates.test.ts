@@ -1,3 +1,4 @@
+import { isSubsystem } from '../../src/game/logic/SystemPower.ts';
 import { describe, expect, it } from 'vitest';
 import shipsJson from '../../data/ships.json';
 import { unreachableRooms } from './ShipConnectivity.ts';
@@ -38,7 +39,8 @@ describe('data/ships.json', () => {
   it.each(ships.filter((s) => s.startingCrew.length > 0 && !s.playable).map((s) => [s.id, s] as const))(
     '%s (crewed enemy): reactor powers all its systems',
     (_id, ship) => {
-      const needed = ship.systems.reduce((sum, s) => sum + s.level, 0);
+      // Sub-systems (PILOTING …) need no reactor power.
+      const needed = ship.systems.filter((s) => !isSubsystem(s.type)).reduce((sum, s) => sum + s.level, 0);
       expect(ship.startingReactorPower).toBeGreaterThanOrEqual(needed);
     },
   );

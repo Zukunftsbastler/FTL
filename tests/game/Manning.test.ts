@@ -1,3 +1,4 @@
+import { syncCapacity } from '../../src/game/logic/SystemDamage.ts';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Time } from '../../src/engine/Time.ts';
 import { World } from '../../src/engine/World.ts';
@@ -53,10 +54,17 @@ describe('evasion as in the original (P1-15)', () => {
     const ari = crewNamed(world, 'Ari');
     placeIn(world, ari, roomOf(world, player, 'MEDBAY').entity);
     expect(evasion()).toBe(0);
-    roomOf(world, player, 'PILOTING').sys.level = 2;
+    const piloting = roomOf(world, player, 'PILOTING');
+    piloting.sys.level = 2;
+    syncCapacity(world, piloting.entity);
     expect(evasion()).toBeCloseTo(0.10 * 0.5, 6);
-    roomOf(world, player, 'PILOTING').sys.level = 3;
+    piloting.sys.level = 3;
+    syncCapacity(world, piloting.entity);
     expect(evasion()).toBeCloseTo(0.10 * 0.8, 6);
+    // A damaged cockpit flies on its intact bars: level 3 with 2 broken bars = autopilot level 1.
+    piloting.sys.damageAmount = 2;
+    syncCapacity(world, piloting.entity);
+    expect(evasion()).toBe(0);
   });
 
   it('does not dodge with PILOTING or ENGINES unpowered, even when manned', () => {

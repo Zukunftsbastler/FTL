@@ -1,7 +1,7 @@
 import { Time } from '../../engine/Time';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { stationSkill } from '../logic/StationManning';
-import { systemLevel, systemPower } from '../logic/SystemPower';
+import { systemPower } from '../logic/SystemPower';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
@@ -37,7 +37,7 @@ export class FtlDriveSystem {
     // PILOTING must be powered and manned, or flown by the autopilot (level 2+).
     if (systemPower(world, shipEntity, 'PILOTING') <= 0) return ship.ftlCharge;
     const piloted = stationSkill(world, shipEntity, 'PILOTING') !== null;
-    if (!piloted && (systemLevel(world, shipEntity, 'PILOTING') ?? 0) < 2) return ship.ftlCharge;
+    if (!piloted && systemPower(world, shipEntity, 'PILOTING') < 2) return ship.ftlCharge;
 
     const power = Math.min(FTL_CHARGE_TIMES.length - 1, systemPower(world, shipEntity, 'ENGINES'));
     if (power <= 0) return ship.ftlCharge;

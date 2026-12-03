@@ -1,3 +1,4 @@
+import { isSubsystem } from '../logic/SystemPower';
 import { TILE_SIZE } from '../constants';
 import { deallocatePower } from '../logic/PowerMath';
 import { Boarder } from '../components/BoarderComponent';
@@ -16,7 +17,7 @@ import type { IWorld } from '../../engine/IWorld';
  *   1. Reset zoltanBonus to 0 on every system across all ships.
  *   2. For each Zoltan crew member, locate the room they currently occupy.
  *   3. If that room hosts a system, add +1 to system.zoltanBonus. As in the original:
- *      - only on their own ship (boarders power nothing);
+ *      - only on their own ship (boarders power nothing), and not in sub-systems;
  *      - the bonus never exceeds the system's undamaged capacity; when the system is already
  *        full, the Zoltan bar replaces a reactor bar, which goes back to the reactor.
  *
@@ -48,7 +49,7 @@ export class ZoltanPowerSystem {
 
       // Find the room this Zoltan occupies (on their own ship).
       const room = this.getRoomAt(pos.x, pos.y, ownerComp.shipEntity, rooms);
-      if (room?.system !== undefined) {
+      if (room?.system !== undefined && !isSubsystem(room.system.type)) {
         const sys = room.system;
         if (sys.currentPower + sys.zoltanBonus >= sys.maxCapacity) {
           // Full: hand one reactor bar back so the Zoltan bar can take its place.

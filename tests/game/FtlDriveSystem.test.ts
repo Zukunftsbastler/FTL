@@ -23,7 +23,7 @@ function setup(enginePower: number, pilotingLevel: number): { world: World; ship
   world.addComponent(e, ship);
   world.addComponent(e, faction);
   addRoom(world, e, 'ENGINES', enginePower, 1, 0);
-  addRoom(world, e, 'PILOTING', 1, pilotingLevel, 200);
+  addRoom(world, e, 'PILOTING', pilotingLevel, pilotingLevel, 200); // sub-system: power = intact bars
   return { world, ship };
 }
 

@@ -1,3 +1,4 @@
+import { repowerShip } from '../logic/ShipPowerPlan';
 import { TILE_SIZE } from '../constants';
 import { Boarder } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
@@ -30,7 +31,8 @@ const MEDBAY_FLEE_HP_FRACTION = 0.25;
  * Deterministic FTL-style enemy AI.
  *
  * Each frame this system:
- *   1. Powers enemy weapons from the WEAPONS system pool (fixes "pacifist enemy" bug).
+ *   1. Puts free reactor power back into systems (logic/ShipPowerPlan), then powers weapons
+ *      from the WEAPONS system pool.
  *   2. Assigns weighted room targets to fully-charged weapons, preferring SHIELDS/WEAPONS.
  *   3. Spreads multi-shot weapon fire — never picks the same room twice in a row.
  *   4. Runs enemy crew AI: flee to MEDBAY if dying, man PILOTING/ENGINES, repair systems.
@@ -46,7 +48,8 @@ export class EnemyAISystem {
     const playerShipEntity = findPlayerShip(world)?.entity ?? null;
     if (playerShipEntity === null) return;
 
-    // ── 1. Power enemy weapons ──────────────────────────────────────────────
+    // ── 1. Re-power systems (repaired, ion-freed or storm-returned bars), then weapons ──
+    repowerShip(world, enemyShipEntity);
     this.powerEnemyWeapons(world, enemyShipEntity);
 
     // ── 2 & 3. Weighted targeting + spread-fire ─────────────────────────────

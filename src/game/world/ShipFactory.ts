@@ -1,6 +1,7 @@
+import { isSubsystem } from '../logic/SystemPower';
 import { AssetLoader } from '../../utils/AssetLoader';
 import { TILE_SIZE } from '../constants';
-import { allocatePower } from '../logic/PowerMath';
+import { fillByPriority } from '../logic/ShipPowerPlan';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { createCloak, createCrew, createWeapon } from './ShipParts';
@@ -24,8 +25,6 @@ import type { ShieldComponent } from '../components/ShieldComponent';
  * System types in the order they should receive auto-power on spawn.
  * OXYGEN first prevents immediate crew suffocation.
  */
-const POWER_PRIORITY: string[] = ['OXYGEN', 'SHIELDS', 'WEAPONS', 'ENGINES', 'PILOTING'];
-
 /**
  * Translates a raw ShipTemplate (loaded from JSON) into ECS entities.
  *
@@ -173,18 +172,11 @@ export class ShipFactory {
       }
     }
 
-    // ── Auto-power vital systems ──────────────────────────────────────────────
-    // Sort by POWER_PRIORITY so OXYGEN is powered before SHIELDS, etc.
-    spawnedSystems.sort((a, b) => {
-      const pa = POWER_PRIORITY.indexOf(a.type);
-      const pb = POWER_PRIORITY.indexOf(b.type);
-      return (pa === -1 ? POWER_PRIORITY.length : pa) - (pb === -1 ? POWER_PRIORITY.length : pb);
-    });
+    // ── Auto-power: OXYGEN first, then SHIELDS … (sub-systems need no reactor power) ──
     for (const sys of spawnedSystems) {
-      while (reactorComp.currentPower > 0 && sys.currentPower < sys.maxCapacity) {
-        allocatePower(reactorComp, sys);
-      }
+      if (isSubsystem(sys.type)) sys.currentPower = sys.maxCapacity;
     }
+    fillByPriority(reactorComp, spawnedSystems);
 
     // ── Shield component (attached to ship root if SHIELDS system exists) ─────
     const hasShields = spawnedSystems.some((s) => s.type === 'SHIELDS');

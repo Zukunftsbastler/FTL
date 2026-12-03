@@ -10,8 +10,8 @@ import type { IWorld } from '../../engine/IWorld';
  * which ships power up (ShipFactory), so life support and shields keep power longest.
  */
 const POWER_LOSS_ORDER: readonly SystemComponent['type'][] = [
-  'TELEPORTER', 'HACKING', 'DRONE_CONTROL', 'CLOAKING', 'MEDBAY', 'SENSORS', 'DOORS',
-  'WEAPONS', 'ENGINES', 'PILOTING', 'SHIELDS', 'OXYGEN',
+  'TELEPORTER', 'HACKING', 'DRONE_CONTROL', 'CLOAKING', 'MEDBAY',
+  'WEAPONS', 'ENGINES', 'SHIELDS', 'OXYGEN', // sub-systems hold no reactor power
 ];
 
 /**

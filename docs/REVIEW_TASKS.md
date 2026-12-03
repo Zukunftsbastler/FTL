@@ -258,6 +258,62 @@ out of it. Each task is written so that one agent can take it on its own.
   (`ShipQueries.crewFaction`); enemy crew AI walks real paths. No pathfinder is injected any
   more (GameSystems, RunSetup). Test: `MovementSystem.test.ts`; `InputStub` can click.
 
+### [x] P1-20 Sub-systems draw reactor power (found in REVIEW_EXTENDED_ANALYSIS.md, E1)
+- PILOTING (and SENSORS/DOORS, if a ship has them) took a reactor bar at spawn. Once it was
+  damaged or ionized, the power panel could not power it again, so autopilot and dodge were lost
+  for the rest of the fight. In the original, sub-systems draw no reactor power: their power is
+  their intact bars.
+- P1-16 had given 7 enemy templates one extra reactor bar to pay for PILOTING.
+- **Done:** `SystemPower.isSubsystem`/`SUBSYSTEM_TYPES`. `syncCapacity` sets a sub-system's power
+  to its maxCapacity (repair, ion decay and upgrades bring it back); spawn powers them without
+  the reactor. Power requests, Zoltans and ion storms leave them alone. Evasion and FTL autopilot
+  use intact PILOTING bars. The P1-16 reactor bars were taken back out of ships.json.
+  Test: `Subsystems.test.ts`.
+
+### [x] P1-21 Enemy never re-powers its systems (found in REVIEW_EXTENDED_ANALYSIS.md, E2)
+- Power returned to the enemy reactor (after damage, ion, ion storm) stayed there. A repaired
+  enemy shield stayed off for the rest of the fight.
+- **Done:** `logic/ShipPowerPlan` (`POWER_PRIORITY`, `fillByPriority`, `repowerShip`);
+  `ShipFactory` uses it at spawn, `EnemyAISystem` calls `repowerShip` every frame before
+  powering weapons. Test: `Subsystems.test.ts`.
+
+### [ ] P1-22 Sector 8 has no exit: softlock at the end of the run (found in REVIEW_EXTENDED_ANALYSIS.md, E3)
+- `SectorGenerator` builds level 8 with `nextNodeIds: []`; `StarMapScene` sends the EXIT beacon
+  to `SECTOR_MAP_SELECTION` unconditionally. There is no final fight and no victory screen.
+- Fix as in the original: the last sector's exit leads to a final boss fight; beating it ends
+  the run with a victory screen.
+
+### [ ] P1-23 Store sells systems that cannot be installed (found in REVIEW_EXTENDED_ANALYSIS.md, E4 + E11)
+- kestrel_a (7 rooms) and slug_cruiser (5 rooms) have no empty rooms, so every system purchase
+  returns NO_ROOM. `installSystem` never sets `room.system` and adds no ShieldComponent.
+- Fix as in the original: every ship has rooms for the systems it lacks; an installed system is
+  fully set up (room link, components such as Shield/Cloak) at level 1, unpowered.
+
+### [ ] P1-24 Event data does not match the schema; random events come from the whole file (found in REVIEW_EXTENDED_ANALYSIS.md, E5 + E8)
+- events.json uses fields the code never reads: root `triggerCombatWithShipId` (8),
+  `nextEvent` (18), `setFlags` (7), `reward.droneParts` (7), `reward.weapons` (2),
+  `triggersMap` (11). Those choices do nothing.
+- `EventDeck.stageRandomEvent` draws from all 162 events, including story beats, finales,
+  sub-events and the debug event `story_test_jump2`.
+- Fix: one schema (code + data agree), a data test that rejects unknown fields and dangling ids,
+  and a pool of only stand-alone events.
+
+### [ ] P1-25 WebGL contexts leak (found in REVIEW_EXTENDED_ANALYSIS.md, E6)
+- Background, Planet and Ship generators create a WebGL2 context per image and never release it;
+  the Hangar regenerates its background on every resize frame. Browsers keep ~16 contexts and
+  then drop the oldest, so ships and planets go blank.
+- Fix: release each context after use (`WEBGL_lose_context`) like the explosion and shield
+  generators do, or share one context; regenerate the Hangar background only after resizing stops.
+
+### [ ] P1-26 Boarding is incomplete (found in REVIEW_EXTENDED_ANALYSIS.md, E7)
+- Our boarders on the enemy ship are not drawn (`CrewRenderSystem` skips crew standing on the
+  enemy ship). Roster and repair bars go by `Owner` (where crew stand) instead of
+  `crewFaction`: our boarders vanish from the roster, enemy boarders appear in it.
+- No crew melee and no sabotage (`combatDamage`, `skills.combat` are never read). The
+  teleporter cannot bring boarders back and scatters them over random rooms.
+- Fix as in the original: draw and list crew by faction; melee between crews in one room;
+  undisturbed boarders damage the room's system; teleporter return and one target room.
+
 ---
 
 ## Phase 2 — Structure: make the ECS agent-friendly (run sequentially)

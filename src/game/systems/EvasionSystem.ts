@@ -1,6 +1,6 @@
 import { Ship } from '../components/ShipComponent';
 import { stationSkill } from '../logic/StationManning';
-import { systemLevel, systemPower } from '../logic/SystemPower';
+import { systemPower } from '../logic/SystemPower';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 
@@ -47,14 +47,15 @@ export function calculateEvasion(world: IWorld, shipEntity: Entity): number {
   const engineCrew = stationSkill(world, shipEntity, 'ENGINES');
   if (engineCrew !== null) evasion += MANNED_EVASION[engineCrew] ?? 0;
 
-  const pilotingLevel = systemLevel(world, shipEntity, 'PILOTING');
-  if (pilotingLevel === null || systemPower(world, shipEntity, 'PILOTING') <= 0) return 0;
+  // PILOTING is a sub-system: its power is its intact bars, which also set the autopilot level.
+  const pilotingPower = systemPower(world, shipEntity, 'PILOTING');
+  if (pilotingPower <= 0) return 0;
 
   let factor = 1;
   const pilot = stationSkill(world, shipEntity, 'PILOTING');
   if (pilot !== null) evasion += MANNED_EVASION[pilot] ?? 0;
   else if (world.get(shipEntity, Ship)?.automated !== true) {
-    factor = AUTOPILOT_FACTOR[Math.min(pilotingLevel, AUTOPILOT_FACTOR.length - 1)] ?? 0;
+    factor = AUTOPILOT_FACTOR[Math.min(pilotingPower, AUTOPILOT_FACTOR.length - 1)] ?? 0;
   }
 
   return Math.min(MAX_EVASION, evasion * factor);
