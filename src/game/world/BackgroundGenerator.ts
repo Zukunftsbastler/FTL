@@ -1,3 +1,5 @@
+import { snapshotAndRelease } from '../../engine/GlSnapshot';
+
 /** Theme controlling cloud palette on the star-map background. */
 export type MapTheme = 'NEBULA' | 'STANDARD';
 
@@ -173,13 +175,13 @@ export class BackgroundGenerator {
     // ── Compile shaders ────────────────────────────────────────────────────
     const vert = BackgroundGenerator.compileShader(gl, gl.VERTEX_SHADER,   VERT_SRC);
     const frag = BackgroundGenerator.compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-    if (vert === null || frag === null) return canvas;
+    if (vert === null || frag === null) return snapshotAndRelease(canvas, gl);
 
     // ── Link program ───────────────────────────────────────────────────────
     const program = gl.createProgram();
     if (program === null) {
       gl.deleteShader(vert); gl.deleteShader(frag);
-      return canvas;
+      return snapshotAndRelease(canvas, gl);
     }
     gl.attachShader(program, vert);
     gl.attachShader(program, frag);
@@ -187,7 +189,7 @@ export class BackgroundGenerator {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error('[BackgroundGenerator] link error:', gl.getProgramInfoLog(program));
       gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program);
-      return canvas;
+      return snapshotAndRelease(canvas, gl);
     }
     gl.useProgram(program);
 
@@ -195,7 +197,7 @@ export class BackgroundGenerator {
     const buf = gl.createBuffer();
     if (buf === null) {
       gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program);
-      return canvas;
+      return snapshotAndRelease(canvas, gl);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
@@ -239,7 +241,7 @@ export class BackgroundGenerator {
     gl.deleteShader(frag);
     gl.deleteProgram(program);
 
-    return canvas;
+    return snapshotAndRelease(canvas, gl);
   }
 
   // ── Private helpers ────────────────────────────────────────────────────────

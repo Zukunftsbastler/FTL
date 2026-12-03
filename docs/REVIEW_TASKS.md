@@ -304,7 +304,7 @@ out of it. Each task is written so that one agent can take it on its own.
   the stats flow in rows, so the bigger Kestrel fits the panel.
   Test: `StoreAndLoadout.test.ts`, `ShipTemplates.test.ts` (a slot for every store system).
 
-### [x] P1-24 Event data does not match the schema; random events come from the whole file (found in REVIEW_EXTENDED_ANALYSIS.md, E5 + E8)
+### [x] P1-24 Event data does not match the schema; random events come from the whole file (found in REVIEW_EXTENDED_ANALYSIS.md, E5 + E8) — 29735f1
 - events.json uses fields the code never reads: root `triggerCombatWithShipId` (8),
   `nextEvent` (18), `setFlags` (7), `reward.droneParts` (7), `reward.weapons` (2),
   `triggersMap` (11). Those choices do nothing.
@@ -322,12 +322,17 @@ out of it. Each task is written so that one agent can take it on its own.
   previews drone parts and random weapons. Test: `EventData.test.ts` (schema keys, ids, ships,
   weapons, chances, pools only stand-alone), `EventChoices.test.ts`, `RewardApplier.test.ts`.
 
-### [ ] P1-25 WebGL contexts leak (found in REVIEW_EXTENDED_ANALYSIS.md, E6)
+### [x] P1-25 WebGL contexts leak (found in REVIEW_EXTENDED_ANALYSIS.md, E6)
 - Background, Planet and Ship generators create a WebGL2 context per image and never release it;
   the Hangar regenerates its background on every resize frame. Browsers keep ~16 contexts and
   then drop the oldest, so ships and planets go blank.
 - Fix: release each context after use (`WEBGL_lose_context`) like the explosion and shield
   generators do, or share one context; regenerate the Hangar background only after resizing stops.
+- **Done:** `engine/GlSnapshot.snapshotAndRelease` copies the rendered image into a 2D canvas
+  and releases the context; Background, Planet and Ship generators return that copy on every
+  WebGL path. The Hangar rebuilds its background once a resize has settled
+  (`engine/ui/ResizeSettle`) and draws the old one stretched meanwhile. Checked in the browser:
+  40 backgrounds in a row all keep their pixels. Test: `ResizeSettle.test.ts`.
 
 ### [ ] P1-26 Boarding is incomplete (found in REVIEW_EXTENDED_ANALYSIS.md, E7)
 - Our boarders on the enemy ship are not drawn (`CrewRenderSystem` skips crew standing on the

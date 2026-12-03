@@ -1,3 +1,5 @@
+import { snapshotAndRelease } from '../../engine/GlSnapshot';
+
 export type PlanetTheme = 'TERRA' | 'LAVA' | 'ICE' | 'DESERT' | 'GAS';
 
 /** RGB triplets in [0, 1] range — passed directly as WebGL vec3 uniforms. */
@@ -196,11 +198,11 @@ export class PlanetGenerator {
     // ── Compile shaders ────────────────────────────────────────────────────
     const vert = PlanetGenerator.compileShader(gl, gl.VERTEX_SHADER,   VERT_SRC);
     const frag = PlanetGenerator.compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-    if (vert === null || frag === null) return canvas;
+    if (vert === null || frag === null) return snapshotAndRelease(canvas, gl);
 
     // ── Link program ───────────────────────────────────────────────────────
     const program = gl.createProgram();
-    if (program === null) { gl.deleteShader(vert); gl.deleteShader(frag); return canvas; }
+    if (program === null) { gl.deleteShader(vert); gl.deleteShader(frag); return snapshotAndRelease(canvas, gl); }
 
     gl.attachShader(program, vert);
     gl.attachShader(program, frag);
@@ -208,14 +210,14 @@ export class PlanetGenerator {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error('[PlanetGenerator] link error:', gl.getProgramInfoLog(program));
       gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program);
-      return canvas;
+      return snapshotAndRelease(canvas, gl);
     }
     gl.useProgram(program);
 
     // ── Fullscreen quad ────────────────────────────────────────────────────
     // Four vertices as TRIANGLE_STRIP covering the entire NDC [-1,1]×[-1,1].
     const buf = gl.createBuffer();
-    if (buf === null) { gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program); return canvas; }
+    if (buf === null) { gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program); return snapshotAndRelease(canvas, gl); }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
@@ -256,7 +258,7 @@ export class PlanetGenerator {
     gl.deleteShader(frag);
     gl.deleteProgram(program);
 
-    return canvas;
+    return snapshotAndRelease(canvas, gl);
   }
 
   // ── Private helpers ────────────────────────────────────────────────────────

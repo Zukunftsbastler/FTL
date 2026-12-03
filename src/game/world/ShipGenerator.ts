@@ -1,3 +1,4 @@
+import { snapshotAndRelease } from '../../engine/GlSnapshot';
 import { TILE_SIZE } from '../constants';
 import { fillHullSilhouette } from './HullSilhouette';
 
@@ -225,13 +226,13 @@ export class ShipGenerator {
     // Compile shaders
     const vert = ShipGenerator.compileShader(gl, gl.VERTEX_SHADER,   VERT_SRC);
     const frag = ShipGenerator.compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-    if (vert === null || frag === null) return outputCanvas;
+    if (vert === null || frag === null) return snapshotAndRelease(outputCanvas, gl);
 
     // Link program
     const program = gl.createProgram();
     if (program === null) {
       gl.deleteShader(vert); gl.deleteShader(frag);
-      return outputCanvas;
+      return snapshotAndRelease(outputCanvas, gl);
     }
     gl.attachShader(program, vert);
     gl.attachShader(program, frag);
@@ -239,7 +240,7 @@ export class ShipGenerator {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error('[ShipGenerator] link error:', gl.getProgramInfoLog(program));
       gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program);
-      return outputCanvas;
+      return snapshotAndRelease(outputCanvas, gl);
     }
     gl.useProgram(program);
 
@@ -247,7 +248,7 @@ export class ShipGenerator {
     const buf = gl.createBuffer();
     if (buf === null) {
       gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program);
-      return outputCanvas;
+      return snapshotAndRelease(outputCanvas, gl);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
@@ -259,7 +260,7 @@ export class ShipGenerator {
     const tex = gl.createTexture();
     if (tex === null) {
       gl.deleteBuffer(buf); gl.deleteShader(vert); gl.deleteShader(frag); gl.deleteProgram(program);
-      return outputCanvas;
+      return snapshotAndRelease(outputCanvas, gl);
     }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -313,14 +314,14 @@ export class ShipGenerator {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.finish();
 
-    // Clean up GPU objects (framebuffer preserved via preserveDrawingBuffer)
+    // Clean up GPU objects; the image is copied out and the context released below.
     gl.deleteTexture(tex);
     gl.deleteBuffer(buf);
     gl.deleteShader(vert);
     gl.deleteShader(frag);
     gl.deleteProgram(program);
 
-    return outputCanvas;
+    return snapshotAndRelease(outputCanvas, gl);
   }
 
   // ── Private helpers ────────────────────────────────────────────────────────

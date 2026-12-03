@@ -3,6 +3,7 @@ import { UIRenderer }          from '../../engine/ui/UIRenderer';
 import { COLOR, CONTROL, PANEL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { drawShipIcon, iconExtent } from '../world/ShipIconRenderer';
+import { ResizeSettle } from '../../engine/ui/ResizeSettle';
 import { TILE_SIZE }           from '../constants';
 import type { Difficulty }     from '../../engine/GameState';
 import type { IInput }         from '../../engine/IInput';
@@ -31,6 +32,8 @@ export class HangarScreen {
   private readonly input:    IInput;
   private selectedShipId: string | null = null;
   private bgCanvas:       HTMLCanvasElement | null = null;
+  /** Rebuilds the background once a resize has settled, not on every frame of it. */
+  private readonly bgSettle = new ResizeSettle();
 
   constructor(renderer: IRenderer, input: IInput) {
     this.renderer = renderer;
@@ -46,11 +49,10 @@ export class HangarScreen {
     let tooltip: { x: number; y: number; text: string } | null = null;
 
     // ── Atmospheric background ─────────────────────────────────────────────
-    if (this.bgCanvas === null ||
-        this.bgCanvas.width !== width || this.bgCanvas.height !== height) {
+    if (this.bgSettle.shouldRebuild(width, height) || this.bgCanvas === null) {
       this.bgCanvas = BackgroundGenerator.generate('STANDARD', width, height, 54321);
     }
-    renderer.drawCanvas(this.bgCanvas, 0, 0);
+    ctx.drawImage(this.bgCanvas, 0, 0, width, height); // stretched while a resize settles
     renderer.drawRect(0, 0, width, height, COLOR.scrim, true);
 
     // ── Title ──────────────────────────────────────────────────────────────
