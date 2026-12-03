@@ -199,7 +199,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   TargetingSystem). Setter injection into RenderSystem replaced by constructor parameters.
   Removed the dead sprite layer (no entity has a Sprite component).
 
-### [ ] P2-3 Separate logic from presentation
+### [x] P2-3 Separate logic from presentation — 6275ce7, fbaf365, 3696d47, 5858ab3, 456683a, e17c8b2
 - Ten "systems" (Map, Upgrade, Event, Victory, Hangar, SectorMap, Jump, Tutorial, Power, Targeting)
   draw, read input and mutate the world in one method. UI should emit intents, and logic systems
   should execute them. Example: the map writes a `JumpRequest`, `JumpSystem` executes it.
@@ -235,6 +235,9 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   `applyEventReward` and `HazardSystem` no longer need a map reference. Tests: `StarMap.test.ts`
   (generator guarantees over 60 seeds, jumps, fleet, quests). Small fix: the store cap could demote
   the guaranteed store next to the exit.
+- Not covered (smaller, combat-only): `DoorSystem`, `SelectionSystem`, `TeleportSystem` and
+  `DroneControlSystem` still act on input directly. Convert them to intents when a feature or
+  test needs it; the pattern is in place.
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.
