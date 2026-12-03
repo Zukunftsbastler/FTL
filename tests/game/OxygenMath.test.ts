@@ -12,41 +12,45 @@ import {
 // ── calculateO2Change ─────────────────────────────────────────────────────────
 
 describe('calculateO2Change', () => {
+  it('regenerates faster with more power', () => {
+    expect(calculateO2Change(10, 3, false, 1)).toBe(10 + 3 * O2_REGEN_RATE);
+  });
+
   it('increases O2 when the OXYGEN system is powered', () => {
-    const result = calculateO2Change(50, true, false, 1);
+    const result = calculateO2Change(50, 1, false, 1);
     expect(result).toBeCloseTo(50 + O2_REGEN_RATE);
   });
 
   it('decreases O2 when the OXYGEN system is unpowered', () => {
-    const result = calculateO2Change(50, false, false, 1);
+    const result = calculateO2Change(50, 0, false, 1);
     expect(result).toBeCloseTo(50 - O2_DECAY_RATE);
   });
 
   it('decreases O2 faster with a hull breach (unpowered + breach)', () => {
-    const result = calculateO2Change(50, false, true, 1);
+    const result = calculateO2Change(50, 0, true, 1);
     expect(result).toBeCloseTo(50 - O2_DECAY_RATE - O2_BREACH_RATE);
   });
 
   it('decreases O2 with a breach even when powered', () => {
     // powered regen minus breach penalty
     const expected = 50 + O2_REGEN_RATE - O2_BREACH_RATE;
-    const result   = calculateO2Change(50, true, true, 1);
+    const result   = calculateO2Change(50, 1, true, 1);
     expect(result).toBeCloseTo(expected);
   });
 
   it('clamps O2 to 100 when regenerating from a full room', () => {
-    const result = calculateO2Change(100, true, false, 10);
+    const result = calculateO2Change(100, 1, false, 10);
     expect(result).toBe(100);
   });
 
   it('clamps O2 to 0 and does not go negative', () => {
-    const result = calculateO2Change(0, false, true, 100);
+    const result = calculateO2Change(0, 0, true, 100);
     expect(result).toBe(0);
   });
 
   it('is proportional to dt (half the time = half the change)', () => {
-    const full = calculateO2Change(50, false, false, 1);
-    const half = calculateO2Change(50, false, false, 0.5);
+    const full = calculateO2Change(50, 0, false, 1);
+    const half = calculateO2Change(50, 0, false, 0.5);
     expect(full - 50).toBeCloseTo(2 * (half - 50));
   });
 });

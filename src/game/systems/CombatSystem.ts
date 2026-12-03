@@ -12,6 +12,7 @@ import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { Reactor } from '../components/ReactorComponent';
 import { BeamFired } from '../events/BeamFiredEvent';
+import { systemPower } from '../logic/SystemPower';
 import { ownedBy, findShip } from '../logic/ShipQueries';
 import { volleyStartPoints, type Point } from '../logic/VolleyMath';
 import type { Entity } from '../../engine/Entity';
@@ -58,7 +59,7 @@ export class CombatSystem {
     isEnemy: boolean,
   ): void {
     const allWeapons = this.getShipWeapons(world, shipEntity);
-    const pool = this.getWeaponSystemPower(world, shipEntity);
+    const pool = systemPower(world, shipEntity, 'WEAPONS');
 
     if (isEnemy) {
       // ── Enemy: auto-power in entity-ID order ────────────────────────────────
@@ -330,17 +331,6 @@ export class CombatSystem {
   private getWeaponTemplate(templateId: string): WeaponTemplate | undefined {
     const templates = AssetLoader.getJSON<WeaponTemplate[]>('weapons');
     return templates?.find((t) => t.id === templateId);
-  }
-
-  /**
-   * Returns effective power for the WEAPONS system (currentPower + zoltanBonus).
-   */
-  private getWeaponSystemPower(world: IWorld, shipEntity: Entity): number {
-    for (const entity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys?.type === 'WEAPONS') return sys.currentPower + sys.zoltanBonus;
-    }
-    return 0;
   }
 
   /** Returns true if the given ship has the named augment installed. */

@@ -2,8 +2,7 @@ import { Time } from '../../engine/Time';
 import { calculateMaxShields, rechargeShields } from '../logic/ShieldMath';
 import { Ship } from '../components/ShipComponent';
 import { Shield } from '../components/ShieldComponent';
-import { System } from '../components/SystemComponent';
-import { ownedBy } from '../logic/ShipQueries';
+import { systemPower } from '../logic/SystemPower';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
@@ -23,7 +22,7 @@ export class ShieldSystem {
       const shield = world.get(shipEntity, Shield);
       if (shield === undefined) continue;
 
-      const shieldPower = this.getShieldSystemPower(world, shipEntity);
+      const shieldPower = systemPower(world, shipEntity, 'SHIELDS');
       const newMax = calculateMaxShields(shieldPower);
       shield.maxLayers = newMax;
 
@@ -40,16 +39,5 @@ export class ShieldSystem {
         dt,
       );
     }
-  }
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  /** Returns effective power for the SHIELDS system (currentPower + zoltanBonus). */
-  private getShieldSystemPower(world: IWorld, shipEntity: number): number {
-    for (const entity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys?.type === 'SHIELDS') return sys.currentPower + sys.zoltanBonus;
-    }
-    return 0;
   }
 }

@@ -1,5 +1,6 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
+import { systemPower } from '../logic/SystemPower';
 import { calculateO2Change, equalizeO2, ROOM_EQ_RATE, SPACE_EQ_RATE } from '../logic/OxygenMath';
 import { Crew } from '../components/CrewComponent';
 import { Door, type DoorComponent } from '../components/DoorComponent';
@@ -93,7 +94,7 @@ export class OxygenSystem {
     }
 
     for (const shipEntity of shipEntities) {
-      const isPowered = this.isOxygenPoweredForShip(world, shipEntity);
+      const oxygenPower = systemPower(world, shipEntity, 'OXYGEN');
 
       // Apply regen / decay (+ breach drain) to all rooms owned by this ship.
       const entities = world.query([Room, Oxygen, Owner]);
@@ -110,7 +111,7 @@ export class OxygenSystem {
         const isVenting = ventingRooms.has(`${shipEntity}:${room.roomId}`);
         oxygen.level = calculateO2Change(
           oxygen.level,
-          isPowered && !isVenting,
+          isVenting ? 0 : oxygenPower,
           room.hasBreach || isVenting,
           dt,
         );
@@ -215,16 +216,6 @@ export class OxygenSystem {
     return set;
   }
 
-  /** Returns true if the given ship has an OXYGEN system with ≥ 1 power. */
-  private isOxygenPoweredForShip(world: IWorld, shipEntity: Entity): boolean {
-    for (const entity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys !== undefined && sys.type === 'OXYGEN') {
-        return sys.currentPower > 0;
-      }
-    }
-    return false;
-  }
 
   /**
    * For each ship, checks every burning room and gives it a small per-second

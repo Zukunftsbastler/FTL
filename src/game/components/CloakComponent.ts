@@ -13,8 +13,8 @@ export interface CloakComponent extends Component {
   durationTimer: number;
   /** Seconds remaining in cooldown after deactivation (must reach 0 to re-activate). */
   cooldownTimer: number;
-  /** Total cloak duration in seconds. */
-  readonly maxDuration: number;
+  /** Duration of the current (or last) cloak in seconds; set from CLOAKING power on activation. */
+  maxDuration: number;
   /** Cooldown length in seconds after deactivation. */
   readonly maxCooldown: number;
 }

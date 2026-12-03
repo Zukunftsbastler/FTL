@@ -1,6 +1,7 @@
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
 import { ENEMY_PANEL_W, TOP_BAR_H } from '../../logic/CombatLayout';
 import { Cloak, type CloakComponent } from '../../components/CloakComponent';
+import { Teleporter, type TeleporterComponent } from '../../components/TeleporterComponent';
 import { findPlayerShip, findEnemyShip } from '../../logic/ShipQueries';
 import { UiAnchors } from '../../resources/UiAnchors';
 import type { ShipComponent } from '../../components/ShipComponent';
@@ -15,7 +16,7 @@ const PILL_GAP  = 5;
 /** Width of the FTL button and its gap to the enemy panel (drawn by JumpSystem). */
 const FTL_BUTTON_SPACE = 8 + 160;
 
-/** Top bar: player resource pills, enemy name and hull, cloak status. */
+/** Top bar: player resource pills, enemy name and hull, cloak and teleporter status. */
 export class TopBarRenderSystem {
   private readonly renderer: IRenderer;
   private readonly layout: CombatHudLayout;
@@ -29,10 +30,12 @@ export class TopBarRenderSystem {
     const player = findPlayerShip(world);
     const enemy  = findEnemyShip(world);
     const cloak  = player !== null ? world.get(player.entity, Cloak) : undefined;
+    const tele   = player !== null ? world.get(player.entity, Teleporter) : undefined;
 
     if (player !== null)     this.drawResources(world, player.ship);
     if (enemy  !== null)     this.drawEnemy(enemy.ship);
     if (cloak  !== undefined) this.drawCloak(cloak);
+    if (tele   !== undefined) this.drawTeleporter(tele, cloak !== undefined);
   }
 
   /** Cyan pills inside the left 'player-panel'. */
@@ -89,5 +92,14 @@ export class TopBarRenderSystem {
     const { width } = this.renderer.getCanvasSize();
     const x = width - ENEMY_PANEL_W - FTL_BUTTON_SPACE - 8;
     this.renderer.drawText(label, x, Math.round(TOP_BAR_H / 2) + 6, DASH_FONT, color, 'right');
+  }
+
+  /** Teleporter status; left of the cloak status when the ship has both. */
+  private drawTeleporter(tele: TeleporterComponent, besideCloak: boolean): void {
+    const ready = tele.recharge <= 0;
+    const label = ready ? 'TELEPORT: ready  [T]' : `TELEPORT: ${tele.recharge.toFixed(1)}s`;
+    const { width } = this.renderer.getCanvasSize();
+    const x = width - ENEMY_PANEL_W - FTL_BUTTON_SPACE - 8 - (besideCloak ? 250 : 0);
+    this.renderer.drawText(label, x, Math.round(TOP_BAR_H / 2) + 6, DASH_FONT, ready ? '#88bbcc' : '#556677', 'right');
   }
 }

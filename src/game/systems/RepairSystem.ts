@@ -13,8 +13,8 @@ import type { IWorld } from '../../engine/IWorld';
 /** Physical damage repaired per second at skill level 0 (also used for fire/breach). */
 const BASE_REPAIR_RATE = 1.0;
 
-/** HP regained per second while resting in a powered Medbay. */
-const BASE_HEAL_RATE = 5.0;
+/** HP regained per second in the Medbay, per power bar. */
+const HEAL_RATE_PER_POWER = 5.0;
 
 /**
  * Handles crew-driven system repair and Medbay healing.
@@ -23,7 +23,7 @@ const BASE_HEAL_RATE = 5.0;
  *   1. Determines which room they currently occupy.
  *   2. If that room contains a damaged system (damageAmount > 0), repair it.
  *      Rate = BASE_REPAIR_RATE × (1 + repair_skill × 0.5) × race_multiplier.
- *   3. If that room is a MEDBAY with currentPower > 0, heal the crew member.
+ *   3. If that room is a powered MEDBAY, heal the crew member (faster with more power).
  */
 export class RepairSystem {
   /**
@@ -103,10 +103,10 @@ export class RepairSystem {
       if (
         room.system !== undefined &&
         room.system.type === 'MEDBAY' &&
-        room.system.currentPower > 0 &&
         crew.health < crew.maxHealth
       ) {
-        crew.health = Math.min(crew.maxHealth, crew.health + BASE_HEAL_RATE * dt);
+        const medbayPower = room.system.currentPower + room.system.zoltanBonus;
+        crew.health = Math.min(crew.maxHealth, crew.health + HEAL_RATE_PER_POWER * medbayPower * dt);
       }
     }
   }

@@ -7,7 +7,8 @@ import { Owner, type OwnerComponent } from '../components/OwnerComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
-import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import { systemPower } from '../logic/SystemPower';
+import { findPlayerShip } from '../logic/ShipQueries';
 import type { ShipComponent } from '../components/ShipComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
@@ -36,8 +37,8 @@ const DRONE_PROJECTILE_SPEED = 500;
  * Manages all active drone entities.
  *
  * Activation:
- *   Press 'D' to deploy the first available drone schematic. Requires:
- *     - Player ship has a powered DRONE_CONTROL system.
+ *   Press 'D' to deploy the next drone (combat, then repair). Requires:
+ *     - Free DRONE_CONTROL power ≥ the drone's powerCost (running drones share the power).
  *     - Player has ≥ 1 dronePart resource.
  *   Costs 1 dronePart.
  *
@@ -115,24 +116,38 @@ export class DroneControlSystem {
     if (player === null) return;
     const { entity: shipEntity, ship } = player;
 
-    // Check DRONE_CONTROL system is powered.
-    if (!this.isDroneControlPowered(world, shipEntity)) return;
-
     if (ship.droneParts <= 0) return;
 
-    // Deploy a combat drone if not already active.
-    if (!this.deployedCombat) {
+    // Running drones share the DRONE_CONTROL power: each needs its schematic's powerCost.
+    const freePower = systemPower(world, shipEntity, 'DRONE_CONTROL') - this.playerDronePowerInUse(world);
+
+    // First press: combat drone; next: repair drone — whichever is not out yet and fits.
+    if (!this.deployedCombat && this.droneCost(this.DEFAULT_COMBAT_DRONE) <= freePower) {
       if (this.spawnDrone(world, this.DEFAULT_COMBAT_DRONE, 'PLAYER', ship)) {
         this.deployedCombat = true;
         ship.droneParts -= 1;
       }
-    } else if (!this.deployedInternal) {
-      // Second press deploys an internal repair drone.
-      if (ship.droneParts > 0 && this.spawnDrone(world, this.DEFAULT_INTERNAL_DRONE, 'PLAYER', ship)) {
+    } else if (!this.deployedInternal && this.droneCost(this.DEFAULT_INTERNAL_DRONE) <= freePower) {
+      if (this.spawnDrone(world, this.DEFAULT_INTERNAL_DRONE, 'PLAYER', ship)) {
         this.deployedInternal = true;
         ship.droneParts -= 1;
       }
     }
+  }
+
+  /** Power cost of a drone schematic; Infinity if unknown (never fits). */
+  private droneCost(droneId: string): number {
+    return AssetLoader.getJSON<DroneTemplate[]>('drones')?.find((d) => d.id === droneId)?.powerCost ?? Infinity;
+  }
+
+  /** DRONE_CONTROL power claimed by the player's active drones. */
+  private playerDronePowerInUse(world: IWorld): number {
+    let used = 0;
+    for (const entity of world.query([Drone])) {
+      const drone = world.get(entity, Drone);
+      if (drone?.ownerFaction === 'PLAYER') used += this.droneCost(drone.droneId);
+    }
+    return used;
   }
 
   private spawnDrone(
@@ -405,13 +420,5 @@ export class DroneControlSystem {
       }
     }
     return result;
-  }
-
-  private isDroneControlPowered(world: IWorld, shipEntity: number): boolean {
-    for (const entity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys?.type === 'DRONE_CONTROL') return sys.currentPower > 0;
-    }
-    return false;
   }
 }

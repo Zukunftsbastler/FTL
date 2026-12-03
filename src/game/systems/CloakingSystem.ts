@@ -3,11 +3,13 @@ import { Cloak } from '../components/CloakComponent';
 import { Faction } from '../components/FactionComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Ship } from '../components/ShipComponent';
-import { System } from '../components/SystemComponent';
 import { Weapon } from '../components/WeaponComponent';
-import { ownedBy } from '../logic/ShipQueries';
+import { systemPower } from '../logic/SystemPower';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
+
+/** Seconds of cloak per power bar (5 / 10 / 15 s at levels 1–3). */
+const CLOAK_SECONDS_PER_POWER = 5;
 
 /** Evasion bonus granted while the cloak is active. */
 const CLOAK_EVASION_BONUS = 0.60;
@@ -26,6 +28,7 @@ const EVASION_CAP = 1.0;
  * Key binding: 'C' to activate / deactivate.
  *
  * Behaviour:
+ *   - Lasts 5 s per CLOAKING power bar.
  *   - While active: +0.60 evasion on the player ship, enemy weapon
  *     chargeRateMultiplier set to 0 (freezes charging).
  *   - Deactivates automatically when durationTimer runs out.
@@ -66,10 +69,14 @@ export class CloakingSystem {
           cloak.isActive      = false;
           cloak.durationTimer = 0;
           cloak.cooldownTimer = cloak.maxCooldown;
-        } else if (cloak.cooldownTimer <= 0 && this.isCloakingPowered(world, shipEntity)) {
-          // Activate.
-          cloak.isActive      = true;
-          cloak.durationTimer = cloak.maxDuration;
+        } else {
+          const power = systemPower(world, shipEntity, 'CLOAKING');
+          if (cloak.cooldownTimer <= 0 && power > 0) {
+            // Activate; the duration grows with power.
+            cloak.isActive      = true;
+            cloak.maxDuration   = CLOAK_SECONDS_PER_POWER * power;
+            cloak.durationTimer = cloak.maxDuration;
+          }
         }
       }
 
@@ -82,14 +89,6 @@ export class CloakingSystem {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
-
-  private isCloakingPowered(world: IWorld, shipEntity: number): boolean {
-    for (const roomEntity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(roomEntity, System);
-      if (sys?.type === 'CLOAKING' && sys.currentPower > 0) return true;
-    }
-    return false;
-  }
 
   private freezeEnemyWeapons(world: IWorld): void {
     for (const weaponEntity of world.query([Weapon, Owner])) {

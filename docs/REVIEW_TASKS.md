@@ -172,11 +172,17 @@ out of it. Each task is written so that one agent can take it on its own.
   top) and the scrap balance; header and `tut_upgrades` text updated. Open: the original also
   allows upgrading during a fight; here the Ship Overview is only reachable from the star map.
 
-### [ ] P1-14 System levels beyond 1 do nothing for most systems (found during P2-6)
+### [x] P1-14 System levels beyond 1 do nothing for most systems (found during P2-6)
 - Only SHIELDS, ENGINES and WEAPONS use their power; OXYGEN, MEDBAY, CLOAKING, TELEPORTER and
   DRONE_CONTROL only check "powered at all", so the upgrades from P1-13 are wasted scrap there.
 - Like the original, power should scale the effect: O2 refill rate, medbay heal rate, cloak
   duration, teleporter recharge, and the drone power budget.
+- **Done:** `logic/SystemPower.systemPower(world, ship, type)` (power + Zoltan bonus) replaces six
+  copied helpers. O2 regen = 8 %/s per bar; medbay heal = 5 HP/s per bar; cloak lasts 5 s per bar;
+  the teleporter recharges 20 / 14 / 9 s at 1 / 2 / 3 bars (`TeleporterComponent`, created on first
+  use; status in the top bar) and only charges while powered; drones share DRONE_CONTROL power by
+  their schematic's `powerCost` (1 bar runs the repair drone, 3 bars combat + repair). Tests:
+  `SystemLevels.test.ts` (with the P2-6 fixture), `tests/game/InputStub.ts` for key input.
 
 ### [ ] P1-15 Manning and evasion deviate from the original (found during P2-6)
 - `ManningSystem`: crew with skill 0 give no bonus (the original gives every manning crew a base
