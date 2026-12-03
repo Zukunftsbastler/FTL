@@ -1,13 +1,11 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
-import { Faction } from '../components/FactionComponent';
-import { Owner } from '../components/OwnerComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { findEnemyShip, findPlayerShip, ownedBy } from '../logic/ShipQueries';
 import { FIRE_HEALTH_INITIAL } from './OxygenSystem';
 import type { Entity } from '../../engine/Entity';
-import { Weapon } from '../components/WeaponComponent';
+import { applyIonStorm } from '../logic/IonStorm';
 import { currentNodeHazard } from '../logic/StarMapNavigation';
 import { Run } from '../resources/RunState';
 import type { IWorld } from '../../engine/IWorld';
@@ -25,9 +23,6 @@ const SOLAR_FLARE_INTERVAL_MAX = 30.0;
 const SOLAR_FLARE_FIRES_MIN = 1;
 const SOLAR_FLARE_FIRES_MAX = 2;
 
-/** Charge-rate penalty fraction in an ION_STORM (weapons charge 50% slower). */
-const ION_STORM_CHARGE_PENALTY = 0.5;
-
 /** Travel speed of asteroid projectiles (px/s). */
 const ASTEROID_SPEED = 450;
 
@@ -38,8 +33,7 @@ const ASTEROID_SPEED = 450;
  * ASTEROIDS:   Every 3–7 s an asteroid (1 damage, stopped by shields, can be dodged) flies at a
  *              random room of a random ship.
  * SOLAR_FLARE: Every 20–30 s the star sets 1–2 random rooms on each ship on fire.
- * ION_STORM:   Penalises all player weapon charge rates by 50% (the original halves the
- *              reactor instead, see P1-18).
+ * ION_STORM:   Halves the reactor of both ships while they are at the beacon (logic/IonStorm).
  * NEBULA:      No effect yet.
  *
  * Call update() only while in COMBAT state.
@@ -54,16 +48,18 @@ export class HazardSystem {
   }
 
   update(world: IWorld): void {
-    const dt      = Time.deltaTime;
-    const hazard  = currentNodeHazard(world.resource(Run));
+    const dt     = Time.deltaTime;
+    const hazard = currentNodeHazard(world.resource(Run));
 
-    if (hazard === null) return;
+    // The storm's reactor lock follows the beacon: on here, off everywhere else.
+    for (const ship of [findPlayerShip(world), findEnemyShip(world)]) {
+      if (ship !== null) applyIonStorm(world, ship.entity, hazard === 'ION_STORM');
+    }
 
     switch (hazard) {
       case 'ASTEROIDS':   this.tickAsteroids(world, dt);   break;
       case 'SOLAR_FLARE': this.tickSolarFlare(world, dt);  break;
-      case 'ION_STORM':   this.tickIonStorm(world);        break;
-      // NEBULA: passive — no per-frame effect beyond the render flag.
+      // ION_STORM: the reactor lock above. NEBULA: no effect yet.
     }
   }
 
@@ -140,25 +136,6 @@ export class HazardSystem {
     }
   }
 
-  private tickIonStorm(world: IWorld): void {
-    // Penalise all player weapon charge rates to simulate reduced power capacity.
-    for (const entity of world.query([Weapon, Owner])) {
-      const ownerComp = world.get(entity, Owner);
-      if (ownerComp === undefined) continue;
-
-      // Only penalise if this weapon belongs to the player ship.
-      if (!this.isPlayerShip(world, ownerComp.shipEntity)) continue;
-
-      const weapon = world.get(entity, Weapon);
-      if (weapon !== undefined) {
-        weapon.chargeRateMultiplier = Math.min(
-          weapon.chargeRateMultiplier,
-          ION_STORM_CHARGE_PENALTY,
-        );
-      }
-    }
-  }
-
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   /** Rooms of one ship with their pixel centres (asteroid targets). */
@@ -178,11 +155,6 @@ export class HazardSystem {
       });
     }
     return result;
-  }
-
-  private isPlayerShip(world: IWorld, shipEntity: number): boolean {
-    const faction = world.get(shipEntity, Faction);
-    return faction?.id === 'PLAYER';
   }
 
   private nextAsteroidInterval(): number {

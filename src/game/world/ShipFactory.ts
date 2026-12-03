@@ -109,6 +109,7 @@ export class ShipFactory {
       _type: 'Reactor',
       totalPower: template.startingReactorPower,
       currentPower: template.startingReactorPower,
+      stormLocked: 0,
     };
 
     world.addComponent(shipEntity, shipComp);

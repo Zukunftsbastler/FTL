@@ -231,12 +231,17 @@ out of it. Each task is written so that one agent can take it on its own.
   one bar comes back every 5 s (a new hit restarts the timer) in the new `IonSystem`; crew do
   not repair it; the power panel shows ion bars in blue. Test: `SystemDamage.test.ts`.
 
-### [ ] P1-18 Ion storm slows weapons instead of halving the reactor (found during P2-6)
+### [x] P1-18 Ion storm slows weapons instead of halving the reactor (found during P2-6)
 - `HazardSystem.tickIonStorm` caps the player's weapon charge rate at 50 %. In the original an
   ion storm halves the reactor power of both ships for the whole fight, so the player has to
   choose which systems stay powered.
 - Needs a reactor-side limit (e.g. bars locked in `ReactorComponent`, shown in the power panel,
   respected by `allocatePower` and the enemy's power setup) instead of the weapon penalty.
+- **Done:** `ReactorComponent.stormLocked`; `logic/IonStorm.applyIonStorm(world, ship, active)`
+  locks floor(total / 2) bars, taking free power first and then system power (teleporter …
+  weapons, engines, piloting, shields, oxygen last), and frees them when the ship is no longer
+  at a storm beacon. HazardSystem applies it to both ships every combat frame, `jumpTo` after
+  every jump. The power panel shows locked bars in blue. Test: `HazardSystem.test.ts`.
 
 ---
 

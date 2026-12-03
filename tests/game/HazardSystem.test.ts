@@ -5,7 +5,8 @@ import { frame, loadGameData, spawnTestShip } from './ShipFixture.ts';
 import { Owner } from '../../src/game/components/OwnerComponent.ts';
 import { Projectile } from '../../src/game/components/ProjectileComponent.ts';
 import { Room } from '../../src/game/components/RoomComponent.ts';
-import { Weapon } from '../../src/game/components/WeaponComponent.ts';
+import { Reactor } from '../../src/game/components/ReactorComponent.ts';
+import { System } from '../../src/game/components/SystemComponent.ts';
 import { ownedBy, type ShipRef } from '../../src/game/logic/ShipQueries.ts';
 import { Run } from '../../src/game/resources/RunState.ts';
 import { HazardSystem } from '../../src/game/systems/HazardSystem.ts';
@@ -60,11 +61,30 @@ describe('HazardSystem', () => {
     expect(burningRooms(enemy)).toBe(1);
   });
 
-  it('an ion storm slows the player\'s weapon charging', () => {
+  it('an ion storm halves both reactors, taking power from systems, and ends with the beacon', () => {
     atBeacon('ION_STORM');
+    const reactor = world.get(player.entity, Reactor);
+    if (reactor === undefined) throw new Error('no reactor');
+    const allocated = (): number => reactor.totalPower - reactor.currentPower - reactor.stormLocked;
+    reactor.totalPower = 8;
+    reactor.currentPower = 1; // 7 bars in systems
+    reactor.stormLocked = 0;
+    const powerBefore = ownedBy(world, player.entity, [System])
+      .reduce((sum, e) => sum + (world.get(e, System)?.currentPower ?? 0), 0);
+
     run(new HazardSystem(), 0.1);
-    const mults = ownedBy(world, player.entity, [Weapon]).map((e) => world.get(e, Weapon)?.chargeRateMultiplier);
-    expect(mults.every((m) => m === 0.5)).toBe(true);
+    expect(reactor.stormLocked).toBe(4);
+    expect(reactor.currentPower).toBe(0);
+    expect(allocated()).toBe(4);
+    const powerAfter = ownedBy(world, player.entity, [System])
+      .reduce((sum, e) => sum + (world.get(e, System)?.currentPower ?? 0), 0);
+    expect(powerAfter).toBe(powerBefore - 3);
+    expect(world.get(enemy.entity, Reactor)?.stormLocked).toBeGreaterThan(0);
+
+    atBeacon(null);
+    run(new HazardSystem(), 0.1);
+    expect(reactor.stormLocked).toBe(0);
+    expect(reactor.currentPower).toBe(4);
   });
 
   it('a beacon without hazard does nothing', () => {

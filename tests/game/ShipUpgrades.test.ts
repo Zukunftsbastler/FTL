@@ -17,7 +17,7 @@ function spawnShip(world: World, faction: FactionComponent['id'], scrap: number)
     droneParts: 0, cargoWeapons: [], evasion: 0, augments: [], ftlCharge: 0,
   };
   const fac: FactionComponent = { _type: 'Faction', id: faction };
-  const reactor: ReactorComponent = { _type: 'Reactor', totalPower: 8, currentPower: 2 };
+  const reactor: ReactorComponent = { _type: 'Reactor', totalPower: 8, currentPower: 2, stormLocked: 0 };
   world.addComponent(entity, ship);
   world.addComponent(entity, fac);
   world.addComponent(entity, reactor);

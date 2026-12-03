@@ -1,4 +1,5 @@
 import { NarrativeSystem } from '../systems/NarrativeSystem';
+import { applyIonStorm } from './IonStorm';
 import { findPlayerShip } from './ShipQueries';
 import { REBEL_START_X, generateStarMap, pickRandomSector } from './StarMapGenerator';
 import { distanceToExit, findNodeAtDistance, isProtectedNode, jumpableNodeIds, revealAdjacent } from './StarMapGraph';
@@ -70,6 +71,7 @@ export function jumpTo(world: IWorld, nodeId: number): MapOutcome | null {
   run.jumpsInCurrentSector += 1;
   map.currentNodeId = nodeId;
   node.visibility   = 'VISITED';
+  applyIonStorm(world, player.entity, node.hazard === 'ION_STORM');
   run.distanceToExit = distanceToExit(map, nodeId);
   revealAdjacent(map, nodeId);
 

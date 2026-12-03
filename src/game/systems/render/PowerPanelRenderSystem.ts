@@ -115,7 +115,10 @@ export class PowerPanelRenderSystem {
     }
   }
 
-  /** Reactor as a two-column grid of pips; dark pips are allocated to systems. */
+  /**
+   * Reactor as a two-column grid of pips: dark = allocated to systems, green = free,
+   * blue = taken by an ion storm.
+   */
   private drawReactor(world: IWorld, reactor: ReactorComponent): void {
     const { height: canvasH } = this.renderer.getCanvasSize();
     const ctx    = this.renderer.getContext();
@@ -138,14 +141,18 @@ export class PowerPanelRenderSystem {
     const gridW   = COLS * colStep - REACTOR_PIP_GAP;
     const startX  = REACTOR_PANEL_X + Math.round((REACTOR_PANEL_W - gridW) / 2);
     const startY  = panelY + 18;
-    const usedP   = reactor.totalPower - reactor.currentPower;
+    const usedP   = reactor.totalPower - reactor.currentPower - reactor.stormLocked;
+    const freeEnd = usedP + reactor.currentPower;
 
     for (let pip = 0; pip < reactor.totalPower; pip++) {
-      const px   = startX + (pip % COLS) * colStep;
-      const py   = startY + Math.floor(pip / COLS) * rowStep;
-      const used = pip < usedP;
-      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, used ? '#224422' : '#33ff33', true);
-      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, used ? '#334433' : '#88ff88', false);
+      const px     = startX + (pip % COLS) * colStep;
+      const py     = startY + Math.floor(pip / COLS) * rowStep;
+      const used   = pip < usedP;
+      const locked = pip >= freeEnd;
+      const fill   = used ? '#224422' : locked ? '#1d3f73' : '#33ff33';
+      const border = used ? '#334433' : locked ? '#3399ff' : '#88ff88';
+      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, fill, true);
+      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, border, false);
     }
   }
 

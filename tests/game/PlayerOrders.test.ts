@@ -27,7 +27,7 @@ function playerShip(reactorFree: number): Fixture {
     droneParts: 0, cargoWeapons: [], evasion: 0, augments: [], ftlCharge: 0,
   };
   const faction: FactionComponent = { _type: 'Faction', id: 'PLAYER' };
-  const reactor: ReactorComponent = { _type: 'Reactor', totalPower: 8, currentPower: reactorFree };
+  const reactor: ReactorComponent = { _type: 'Reactor', totalPower: 8, currentPower: reactorFree, stormLocked: 0 };
   world.addComponent(ship, shipComp);
   world.addComponent(ship, faction);
   world.addComponent(ship, reactor);
