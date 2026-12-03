@@ -6,6 +6,7 @@ import { font } from './engine/ui/Theme';
 import { Input } from './engine/Input';
 import { fitViewport } from './engine/Viewport';
 import { svgRaster } from './engine/svg/SvgRaster';
+import { crewPreloadList } from './game/art/ArtSprites';
 import { Renderer } from './engine/Renderer';
 import { Time } from './engine/Time';
 import { World } from './engine/World';
@@ -126,8 +127,10 @@ async function loadAssets(): Promise<void> {
     ...STORY_IDS.map((id) => AssetLoader.loadJSON<StoryTemplate>(id, `/data/stories/${id}.json`)),
     loadUiFont(),
   ]);
-  // Pre-render explosion spritesheets once (WebGL → cached canvases).
+  // Pre-render explosion spritesheets once (WebGL → cached canvases) and decode the crew
+  // figures, so the first frame with crew is complete.
   pregenerateExplosions();
+  await svgRaster.preload(crewPreloadList());
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────

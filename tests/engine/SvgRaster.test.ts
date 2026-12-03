@@ -4,12 +4,15 @@ import { el, g, num, polyD, roundedD, svgDoc } from '../../src/engine/svg/Svg.ts
 
 /** Backend that decodes when the test says so, recording each request. */
 class ManualBackend implements RasterBackend<string> {
-  readonly requests: Array<{ svg: string; scale: number; done: (image: string) => void }> = [];
-  rasterize(svg: string, _w: number, _h: number, scale: number, done: (image: string) => void): void {
+  readonly requests: Array<{ svg: string; scale: number; done: (image: string | null) => void }> = [];
+  rasterize(svg: string, _w: number, _h: number, scale: number, done: (image: string | null) => void): void {
     this.requests.push({ svg, scale, done });
   }
   finishAll(): void {
     for (const r of this.requests.splice(0)) r.done(`bitmap:${r.svg}@${r.scale}`);
+  }
+  failAll(): void {
+    for (const r of this.requests.splice(0)) r.done(null);
   }
 }
 
@@ -61,6 +64,16 @@ describe('SvgRaster', () => {
     expect(raster.get('a', pic('A'))).toBeNull();
     backend.finishAll();
     expect(raster.get('a', pic('A'))?.image).toBe('bitmap:A@2.5');
+  });
+
+  it('a picture that fails to decode is not retried and does not block preload', async () => {
+    const backend = new ManualBackend();
+    const raster = new SvgRaster(backend);
+    const p = raster.preload([['bad', pic('<oops')]]);
+    backend.failAll();
+    await p;
+    expect(raster.get('bad', pic('<oops'))).toBeNull();
+    expect(backend.requests).toHaveLength(0);
   });
 
   it('caps the scale', () => {

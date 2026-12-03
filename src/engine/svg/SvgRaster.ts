@@ -25,9 +25,12 @@ export interface RasterImage<I> {
   readonly height: number;
 }
 
-/** Decodes markup into a bitmap of `width·scale × height·scale` pixels and calls `done` with it. */
+/**
+ * Decodes markup into a bitmap of `width·scale × height·scale` pixels and calls `done` with it,
+ * or with null if the markup cannot be decoded.
+ */
 export interface RasterBackend<I> {
-  rasterize(svg: string, width: number, height: number, scale: number, done: (image: I) => void): void;
+  rasterize(svg: string, width: number, height: number, scale: number, done: (image: I | null) => void): void;
 }
 
 /** Largest bitmap scale; beyond this the memory cost outweighs the sharpness. */
@@ -38,6 +41,8 @@ export class SvgRaster<I> {
   private scale: number;
   private readonly ready   = new Map<string, RasterImage<I>>();
   private readonly pending = new Map<string, Array<() => void>>();
+  /** Keys whose markup failed to decode: never retried, so a broken picture costs one error. */
+  private readonly failed  = new Set<string>();
 
   constructor(backend: RasterBackend<I>, scale = 2) {
     this.backend = backend;
@@ -69,14 +74,14 @@ export class SvgRaster<I> {
   get(key: string, build: () => SvgPicture): RasterImage<I> | null {
     const hit = this.ready.get(key);
     if (hit !== undefined) return hit;
-    if (!this.pending.has(key)) this.start(key, build());
+    if (!this.pending.has(key) && !this.failed.has(key)) this.start(key, build());
     return null;
   }
 
-  /** Decodes every entry that is not cached yet; resolves when all are ready. */
+  /** Decodes every entry that is not cached yet; resolves when all are ready (or failed). */
   preload(entries: ReadonlyArray<readonly [string, () => SvgPicture]>): Promise<void> {
     return Promise.all(entries.map(([key, build]) => new Promise<void>((resolve) => {
-      if (this.ready.has(key)) { resolve(); return; }
+      if (this.ready.has(key) || this.failed.has(key)) { resolve(); return; }
       const waiting = this.pending.get(key);
       if (waiting !== undefined) { waiting.push(resolve); return; }
       this.start(key, build(), resolve);
@@ -96,7 +101,8 @@ export class SvgRaster<I> {
       // A scale change while decoding makes this bitmap stale: drop it.
       if (this.pending.get(key) !== waiting || scale !== this.scale) return;
       this.pending.delete(key);
-      this.ready.set(key, { image, width: pic.width, height: pic.height });
+      if (image === null) this.failed.add(key);
+      else this.ready.set(key, { image, width: pic.width, height: pic.height });
       for (const resolve of waiting) resolve();
     });
   }
@@ -117,12 +123,13 @@ export const browserRasterBackend: RasterBackend<HTMLCanvasElement> = {
       canvas.width  = Math.max(1, Math.ceil(width * scale));
       canvas.height = Math.max(1, Math.ceil(height * scale));
       const ctx = canvas.getContext('2d');
-      if (ctx === null) return;
+      if (ctx === null) { done(null); return; }
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       done(canvas);
     };
     img.onerror = () => {
       console.error('SvgRaster: picture failed to decode', svg.slice(0, 200));
+      done(null);
     };
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   },

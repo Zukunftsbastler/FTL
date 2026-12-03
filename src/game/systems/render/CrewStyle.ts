@@ -11,11 +11,3 @@ export const CREW_RACE_COLOR: Record<CrewRace, string> = {
   LANIUS:  '#8a8f9c',
   CRYSTAL: '#d58ae6',
 };
-
-/** Single-letter icon for each crew class, drawn centred inside the crew shape. */
-export const CREW_CLASS_ICON: Record<string, string> = {
-  PILOT:    'P',
-  ENGINEER: 'E',
-  GUNNER:   'G',
-  SECURITY: 'S',
-};
