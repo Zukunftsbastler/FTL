@@ -1,7 +1,7 @@
-import { GameStateData } from '../../engine/GameState';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { SystemType } from '../data/SystemType';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
+import type { Difficulty } from '../../engine/GameState';
 
 /**
  * Scales an enemy ship template based on the current sector number.
@@ -20,13 +20,14 @@ export class EnemyScaler {
     template: ShipTemplate,
     sector: number,
     availableWeapons: WeaponTemplate[],
+    difficulty: Difficulty,
   ): ShipTemplate {
     // Deep copy — never mutate the cached JSON template.
     const t = JSON.parse(JSON.stringify(template)) as ShipTemplate;
 
     // Effective sector level — shifted by difficulty so enemies feel weaker/stronger.
-    const diffOffset    = GameStateData.difficulty === 'EASY' ? -1
-                        : GameStateData.difficulty === 'HARD' ?  1
+    const diffOffset    = difficulty === 'EASY' ? -1
+                        : difficulty === 'HARD' ?  1
                         : 0;
     const effectiveSector = Math.max(1, sector + diffOffset);
 

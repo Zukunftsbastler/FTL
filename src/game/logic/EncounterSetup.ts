@@ -5,6 +5,7 @@ import { EnemyScaler } from './EnemyScaler';
 import { findPlayerShip, ownedBy } from './ShipQueries';
 import { Weapon } from '../components/WeaponComponent';
 import { Run } from '../resources/RunState';
+import { Settings } from '../resources/Settings';
 import type { IWorld } from '../../engine/IWorld';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
@@ -41,7 +42,7 @@ export function startEncounter(
   const allWeapons = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
   const rawEnemy   = allShips.find((s) => s.id === enemyTemplateId);
   const scaled     = rawEnemy !== undefined
-    ? EnemyScaler.scaleEnemy(rawEnemy, world.resource(Run).sectorNumber, allWeapons)
+    ? EnemyScaler.scaleEnemy(rawEnemy, world.resource(Run).sectorNumber, allWeapons, world.resource(Settings).difficulty)
     : undefined;
   const origin = computeShipOrigin(
     'ENEMY',

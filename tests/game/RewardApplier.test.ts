@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../../src/engine/World.ts';
-import { Run, createRunState } from '../../src/game/resources/RunState.ts';
+import { createTestWorld } from './TestWorld.ts';
+import { Run } from '../../src/game/resources/RunState.ts';
 import { applyCombatReward, applyEventReward } from '../../src/game/logic/RewardApplier.ts';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { FactionComponent } from '../../src/game/components/FactionComponent.ts';
@@ -38,8 +39,7 @@ const noMap = { revealAllNodes: () => {}, delayRebels: () => {}, advanceRebels: 
 describe('applyEventReward', () => {
   let world: World;
   beforeEach(() => {
-    world = new World();
-    world.setResource(Run, createRunState());
+    world = createTestWorld();
   });
 
   it('adds resources, applying scrap_recovery_arm (+10 % per stack)', () => {
@@ -89,8 +89,7 @@ describe('applyEventReward', () => {
 
 describe('applyCombatReward', () => {
   it('adds all resources and the dropped weapon', () => {
-    const world = new World();
-    world.setResource(Run, createRunState());
+    const world = createTestWorld();
     const { ship } = spawnPlayerShip(world);
     applyCombatReward(world, { scrap: 20, fuel: 1, missiles: 2, droneParts: 3, weaponId: 'ion_1' });
     expect(ship).toMatchObject({ scrap: 30, fuel: 6, missiles: 5, droneParts: 4, cargoWeapons: ['ion_1'] });

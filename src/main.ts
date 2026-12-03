@@ -3,8 +3,6 @@ import { Input } from './engine/Input';
 import { Renderer } from './engine/Renderer';
 import { Time } from './engine/Time';
 import { World } from './engine/World';
-import { GameStateData } from './engine/GameState';
-import { TutorialSystem } from './game/systems/TutorialSystem';
 import { pregenerateExplosions } from './game/vfx/ExplosionGenerator';
 import { pregenerateShields } from './game/vfx/ShieldGenerator';
 import { createGameSystems } from './game/scenes/GameSystems';
@@ -18,7 +16,11 @@ import { GameOverScene } from './game/scenes/GameOverScene';
 import { EventScene } from './game/scenes/EventScene';
 import { ShipOverviewScene } from './game/scenes/ShipOverviewScene';
 import { StoreScene } from './game/scenes/StoreScene';
+import { isTutorialOpen } from './game/logic/Tutorials';
 import { Run, createRunState } from './game/resources/RunState';
+import { Settings, createSettings } from './game/resources/Settings';
+import { Tutorial, createTutorialState } from './game/resources/TutorialState';
+import { UiAnchors } from './game/resources/UiAnchors';
 import type { SceneContext } from './game/scenes/SceneContext';
 import type { AugmentTemplate } from './game/data/AugmentTemplate';
 import type { CrewRaceStats } from './game/data/CrewRaceStats';
@@ -47,8 +49,12 @@ if (ctx2d === null) {
 
 const renderer = new Renderer(ctx2d);
 const world    = new World();
-// Empty until the Hangar starts a run (startNewRun replaces it).
+// Run is empty until the Hangar starts a run (startNewRun replaces it); the others live
+// for the whole session.
 world.setResource(Run, createRunState());
+world.setResource(Settings, createSettings());
+world.setResource(Tutorial, createTutorialState());
+world.setResource(UiAnchors, {});
 const input    = new Input(canvas);
 
 /** Fits the canvas to the window at the screen's pixel density (sharp on Retina). */
@@ -123,7 +129,7 @@ async function init(): Promise<void> {
   function frame(timestamp: number): void {
     // An open tutorial modal handles its button and swallows every click before any
     // scene can read the mouse this frame.
-    TutorialSystem.handleInput(renderer, input);
+    systems.tutorial.handleInput(world);
 
     // Moving the window to a screen with a different pixel density fires no resize event.
     if ((window.devicePixelRatio || 1) !== renderer.getPixelRatio()) resizeCanvas();
@@ -133,7 +139,7 @@ async function init(): Promise<void> {
     systems.shipLayout.update(world, width, height);
 
     // dt = 0 while paused or while a tutorial modal is open: all timers freeze.
-    const frozen = router.isPaused() || GameStateData.tutorialActive;
+    const frozen = router.isPaused() || isTutorialOpen(world);
     Time.tick(frozen ? lastTimestamp : timestamp, lastTimestamp);
     lastTimestamp = timestamp;
 
@@ -143,7 +149,7 @@ async function init(): Promise<void> {
     world.flushEvents();
 
     // Tutorial modal overlays everything.
-    TutorialSystem.draw(renderer, input);
+    systems.tutorial.draw(world);
 
     // Flush "just pressed" last, so every system above saw this frame's input.
     input.update();

@@ -13,6 +13,7 @@ import { Position } from '../components/PositionComponent';
 import { System } from '../components/SystemComponent';
 import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import { Run } from '../resources/RunState';
+import { Settings } from '../resources/Settings';
 import type { Reward } from '../logic/RewardGenerator';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -94,7 +95,7 @@ export class VictorySystem {
       this.victoryIsCrewKill  = true;
       const weaponIds = this.collectWeaponIds();
       this.pendingReward = generateCombatReward(
-        world.resource(Run).sectorNumber, weaponIds, 'CREW_KILL',
+        world.resource(Run).sectorNumber, weaponIds, 'CREW_KILL', world.resource(Settings).difficulty,
       );
       return 'VICTORY';
     }
@@ -104,7 +105,9 @@ export class VictorySystem {
       this.triggered         = true;
       this.victoryIsCrewKill = false;
       const weaponIds = this.collectWeaponIds();
-      this.pendingReward = generateCombatReward(world.resource(Run).sectorNumber, weaponIds, 'HULL');
+      this.pendingReward = generateCombatReward(
+        world.resource(Run).sectorNumber, weaponIds, 'HULL', world.resource(Settings).difficulty,
+      );
       return 'VICTORY';
     }
 

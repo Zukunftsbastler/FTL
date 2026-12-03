@@ -1,14 +1,15 @@
 import { AssetLoader }         from '../../utils/AssetLoader';
 import { UIRenderer }          from '../../engine/ui/UIRenderer';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
-import { GameStateData }       from '../../engine/GameState';
 import { drawShipIcon }        from '../world/ShipIconRenderer';
 import { TILE_SIZE }           from '../constants';
+import { Settings } from '../resources/Settings';
 import type { Difficulty }     from '../../engine/GameState';
 import type { IInput }         from '../../engine/IInput';
 import type { IRenderer }      from '../../engine/IRenderer';
 import type { ShipTemplate }   from '../data/ShipTemplate';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
+import type { IWorld } from '../../engine/IWorld';
 
 interface Hitbox { x: number; y: number; w: number; h: number; action: () => void }
 
@@ -23,6 +24,7 @@ export class HangarSystem {
   private bgCanvas:       HTMLCanvasElement | null = null;
 
   draw(
+    world:    IWorld,
     renderer: IRenderer,
     input:    IInput,
     onLaunch: (shipId: string) => void,
@@ -30,6 +32,7 @@ export class HangarSystem {
     const { width, height } = renderer.getCanvasSize();
     const ctx               = renderer.getContext();
     const hitboxes: Hitbox[] = [];
+    const settings = world.resource(Settings);
 
     // ── Atmospheric background ─────────────────────────────────────────────
     if (this.bgCanvas === null ||
@@ -70,7 +73,7 @@ export class HangarSystem {
       const mouse = input.getMousePosition();
 
       for (const lvl of levels) {
-        const isActive = GameStateData.difficulty === lvl;
+        const isActive = settings.difficulty === lvl;
         const pillColor = isActive
           ? (lvl === 'EASY' ? '#00cc66' : lvl === 'HARD' ? '#cc3333' : '#00ccdd')
           : 'rgba(60,70,90,0.7)';
@@ -80,7 +83,7 @@ export class HangarSystem {
           isActive ? '#001830' : '#556677', 'center');
         const capLvl = lvl;
         hitboxes.push({ x: dx, y: dy, w: PILL_W, h: PILL_H,
-          action: () => { GameStateData.difficulty = capLvl; } });
+          action: () => { settings.difficulty = capLvl; } });
 
         // Tooltip on hover.
         if (mouse.x >= dx && mouse.x <= dx + PILL_W &&
@@ -97,7 +100,7 @@ export class HangarSystem {
       const TW  = 170; const TH = 28;
       const TX  = width / 2 - TW / 2;
       const TY  = 118;
-      const tutOn  = GameStateData.tutorialEnabled;
+      const tutOn  = settings.tutorialEnabled;
       const tutMouse = input.getMousePosition();
       UIRenderer.drawPill(ctx, TX, TY, TW, TH, tutOn ? '#00cc66' : 'rgba(60,70,90,0.7)');
       renderer.drawText(`TUTORIAL: ${tutOn ? 'ON' : 'OFF'}`,
@@ -105,7 +108,7 @@ export class HangarSystem {
         tutOn ? 'bold 11px monospace' : '11px monospace',
         tutOn ? '#001830' : '#556677', 'center');
       hitboxes.push({ x: TX, y: TY, w: TW, h: TH,
-        action: () => { GameStateData.tutorialEnabled = !GameStateData.tutorialEnabled; } });
+        action: () => { settings.tutorialEnabled = !settings.tutorialEnabled; } });
       if (tutMouse.x >= TX && tutMouse.x <= TX + TW && tutMouse.y >= TY && tutMouse.y <= TY + TH) {
         renderer.drawTooltip(TX + TW / 2, TY,
           tutOn ? 'Click to disable in-game tutorial pop-ups.'

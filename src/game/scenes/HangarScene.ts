@@ -13,7 +13,7 @@ export class HangarScene implements Scene {
   update(): void {
     const { world, renderer, input, router, systems } = this.ctx;
     renderer.clear('#000814');
-    systems.hangar.draw(renderer, input, (shipId) => {
+    systems.hangar.draw(world, renderer, input, (shipId) => {
       router.goTo(startNewRun(world, systems, shipId, renderer.getCanvasSize()));
     });
   }

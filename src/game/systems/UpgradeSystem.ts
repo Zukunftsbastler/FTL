@@ -1,6 +1,5 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
-import { GameStateData } from '../../engine/GameState';
 import { Room } from '../components/RoomComponent';
 import { Faction } from '../components/FactionComponent';
 import { Crew } from '../components/CrewComponent';
@@ -10,6 +9,7 @@ import { System, type SystemComponent } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { ownedBy } from '../logic/ShipQueries';
 import { Run } from '../resources/RunState';
+import { UiAnchors } from '../resources/UiAnchors';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -183,7 +183,7 @@ export class UpgradeSystem {
           hasSlot ? '#44ff44' : '#444444');
         // Register anchor for the first cargo row (tutorial spotlight target).
         if (isFirstCargoRow) {
-          GameStateData.uiAnchors['cargo_weapon_first'] = {
+          world.resource(UiAnchors)['cargo_weapon_first'] = {
             x: CP_X + PAD, y: wy, w: CP_W - PAD * 2, h: PILL_H,
           };
           isFirstCargoRow = false;

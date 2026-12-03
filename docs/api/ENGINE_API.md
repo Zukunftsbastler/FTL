@@ -82,10 +82,14 @@ The one-frame delay keeps the result independent of system order. State that mus
 
 ### Resources
 State that belongs to no entity lives in resources (`src/game/resources/`), not in module
-globals. `Run` (`RunState`) holds everything of the current run: sector, sector tree, story
-flags, quests, store, background planet. `startNewRun` replaces it with `createRunState()`,
-so nothing leaks from one run into the next. `main.ts` sets an empty one at startup; tests set
-their own.
+globals. `main.ts` sets all of them at startup; tests use `createTestWorld()` (tests/game/TestWorld.ts).
+
+| Resource | Type | Lifetime | Holds |
+|----------|------|----------|-------|
+| `Run` | `RunState` | one run (`startNewRun` replaces it) | sector, sector tree, story flags, quests, store, planet |
+| `Settings` | `GameSettings` | session | difficulty, tutorials on/off |
+| `Tutorial` | `TutorialState` | session | shown ids, open modal, queue — change via `logic/Tutorials.ts` |
+| `UiAnchors` | `UiAnchorMap` | rewritten each frame | screen rects tutorials point at |
 
 ## 4. Rendering API (Canvas 2D Wrapper)
 The Renderer is strictly for drawing. It should primarily be called by dedicated Render Systems or UI Systems, not by gameplay logic systems.

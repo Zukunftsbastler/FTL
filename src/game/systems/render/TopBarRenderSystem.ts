@@ -1,8 +1,8 @@
-import { GameStateData } from '../../../engine/GameState';
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
 import { ENEMY_PANEL_W, TOP_BAR_H } from '../../logic/CombatLayout';
 import { Cloak, type CloakComponent } from '../../components/CloakComponent';
 import { findPlayerShip, findEnemyShip } from '../../logic/ShipQueries';
+import { UiAnchors } from '../../resources/UiAnchors';
 import type { ShipComponent } from '../../components/ShipComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
@@ -30,13 +30,13 @@ export class TopBarRenderSystem {
     const enemy  = findEnemyShip(world);
     const cloak  = player !== null ? world.get(player.entity, Cloak) : undefined;
 
-    if (player !== null)     this.drawResources(player.ship);
+    if (player !== null)     this.drawResources(world, player.ship);
     if (enemy  !== null)     this.drawEnemy(enemy.ship);
     if (cloak  !== undefined) this.drawCloak(cloak);
   }
 
   /** Cyan pills inside the left 'player-panel'. */
-  private drawResources(ship: ShipComponent): void {
+  private drawResources(world: IWorld, ship: ShipComponent): void {
     const ctx   = this.renderer.getContext();
     const pillY = Math.round((TOP_BAR_H - PILL_H) / 2);
     let pillX   = (this.layout.getBounds('player-panel')?.x ?? 0) + 12;
@@ -57,7 +57,7 @@ export class TopBarRenderSystem {
       ctx.textAlign = 'left';
       ctx.fillText(label, pillX + PILL_PAD, pillY + PILL_H / 2 + 5);
       // Tutorial spotlight anchor for the missile counter.
-      if (i === 2) GameStateData.uiAnchors['msl_counter'] = { x: pillX, y: pillY, w: pw, h: PILL_H };
+      if (i === 2) world.resource(UiAnchors)['msl_counter'] = { x: pillX, y: pillY, w: pw, h: PILL_H };
       pillX += pw + PILL_GAP;
     }
   }

@@ -1,118 +1,44 @@
-import { GameStateData }  from '../../engine/GameState';
-import { UIRenderer }     from '../../engine/ui/UIRenderer';
-import type { IInput }    from '../../engine/IInput';
+import { UIRenderer } from '../../engine/ui/UIRenderer';
+import { dismissTutorial } from '../logic/Tutorials';
+import { Tutorial } from '../resources/TutorialState';
+import { UiAnchors } from '../resources/UiAnchors';
+import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
-
-/** Visual severity of a tutorial message. Controls the panel border style. */
-export type TutorialType = 'INFO' | 'WARNING' | 'CRITICAL';
-
-interface PendingModal {
-  id:       string;
-  text:     string;
-  type:     TutorialType;
-  anchorId: string | null;
-}
+import type { IWorld } from '../../engine/IWorld';
 
 /**
- * The Tutorial Director — all methods are static so any system can call
- * `TutorialSystem.showTutorial(...)` without needing an injected instance.
+ * Shows the open tutorial modal (the `Tutorial` resource) and handles its button.
+ * Systems open tutorials with `showTutorial` / `enqueueTutorial` from logic/Tutorials.ts.
  *
  * Per frame:
- *   1. `TutorialSystem.handleInput(renderer, input)` first, before any other system
- *      reads the mouse — an open modal swallows all clicks.
- *   2. `TutorialSystem.draw(renderer, input)` at the end of the render pass
- *      (before `input.update()`) so the overlay stays on top.
+ *   1. `handleInput(world)` first, before any other system reads the mouse: an open modal
+ *      swallows all clicks.
+ *   2. `draw(world)` after the scene, before `input.update()`, so the overlay stays on top.
  */
 export class TutorialSystem {
-  private static modal: PendingModal | null = null;
-  /** Modals queued to display after the current one is dismissed. */
-  private static readonly pendingQueue: PendingModal[] = [];
+  private readonly renderer: IRenderer;
+  private readonly input: IInput;
 
-  // ── Public API ─────────────────────────────────────────────────────────────
-
-  /**
-   * Show a tutorial modal immediately if nothing is active.  Silently ignored if:
-   *   - `tutorialEnabled` is false, OR
-   *   - `id` is already in `seenTutorials`, OR
-   *   - another modal is already active.
-   *
-   * @param anchorId  Optional key into `GameStateData.uiAnchors` to spotlight.
-   */
-  static showTutorial(
-    id:        string,
-    text:      string,
-    type:      TutorialType,
-    anchorId?: string,
-  ): void {
-    if (!GameStateData.tutorialEnabled)       return;
-    if (GameStateData.seenTutorials.has(id))  return;
-    if (GameStateData.tutorialActive)         return;
-
-    GameStateData.seenTutorials.add(id);
-    GameStateData.tutorialActive = true;
-    TutorialSystem.modal = { id, text, type, anchorId: anchorId ?? null };
-  }
-
-  /**
-   * Enqueue a tutorial in the pending-display queue.
-   *
-   * Unlike `showTutorial`, this method will not silently drop the modal if
-   * another is currently active — instead the modal is appended to the queue
-   * so the sequence is preserved.  Duplicate IDs and already-seen IDs are
-   * still filtered.
-   *
-   * If no modal is currently active the item is shown immediately.
-   */
-  static enqueueTutorial(
-    id:        string,
-    text:      string,
-    type:      TutorialType,
-    anchorId?: string,
-  ): void {
-    if (!GameStateData.tutorialEnabled)      return;
-    if (GameStateData.seenTutorials.has(id)) return;
-    // Prevent duplicate queue entries.
-    if (TutorialSystem.pendingQueue.some((m) => m.id === id)) return;
-    // Also skip if it is somehow already the active modal.
-    if (TutorialSystem.modal?.id === id) return;
-
-    const item: PendingModal = { id, text, type, anchorId: anchorId ?? null };
-
-    if (!GameStateData.tutorialActive) {
-      GameStateData.seenTutorials.add(id);
-      GameStateData.tutorialActive = true;
-      TutorialSystem.modal = item;
-    } else {
-      TutorialSystem.pendingQueue.push(item);
-    }
-  }
-
-  /** Advance to the next queued modal (called internally on dismiss). */
-  private static showNextFromQueue(): void {
-    while (TutorialSystem.pendingQueue.length > 0) {
-      const next = TutorialSystem.pendingQueue.shift()!;
-      if (GameStateData.seenTutorials.has(next.id)) continue;
-      GameStateData.seenTutorials.add(next.id);
-      GameStateData.tutorialActive = true;
-      TutorialSystem.modal = next;
-      return;
-    }
+  constructor(renderer: IRenderer, input: IInput) {
+    this.renderer = renderer;
+    this.input    = input;
   }
 
   /**
    * Draw the tutorial overlay if active.  Must be called every frame
    * AFTER all game-state rendering and BEFORE `input.update()`.
    */
-  static draw(renderer: IRenderer, input: IInput): void {
-    if (!GameStateData.tutorialActive || TutorialSystem.modal === null) return;
+  draw(world: IWorld): void {
+    const modal = world.resource(Tutorial).open;
+    if (modal === null) return;
 
+    const { renderer, input } = this;
     const { width, height } = renderer.getCanvasSize();
     const ctx               = renderer.getContext();
-    const modal             = TutorialSystem.modal;
 
     // Resolve the anchor bounding box (may be null if not registered yet).
     const anchor = modal.anchorId !== null
-      ? (GameStateData.uiAnchors[modal.anchorId] ?? null)
+      ? (world.resource(UiAnchors)[modal.anchorId] ?? null)
       : null;
 
     // ── Darkening overlay with optional spotlight hole ─────────────────────
@@ -207,27 +133,24 @@ export class TutorialSystem {
   }
 
   /**
-   * Handles clicks for the active modal. Call once at the START of every frame, before any
+   * Handles clicks for the open modal. Call once at the START of every frame, before any
    * other system reads the mouse. While a modal is open it is blocking: its button is the only
    * thing that reacts, and every click is consumed so nothing underneath sees it.
    */
-  static handleInput(renderer: IRenderer, input: IInput): void {
-    if (!GameStateData.tutorialActive || TutorialSystem.modal === null) return;
+  handleInput(world: IWorld): void {
+    const state = world.resource(Tutorial);
+    if (state.open === null) return;
 
-    const { width, height } = renderer.getCanvasSize();
+    const { width, height } = this.renderer.getCanvasSize();
     const { BX, BY, BW, BH } = TutorialSystem.computeLayout(width, height);
-    const mouse = input.getMousePosition();
+    const mouse = this.input.getMousePosition();
     const hovered =
       mouse.x >= BX && mouse.x <= BX + BW &&
       mouse.y >= BY && mouse.y <= BY + BH;
 
-    if (input.isMouseJustPressed(0) && hovered) {
-      GameStateData.tutorialActive = false;
-      TutorialSystem.modal = null;
-      TutorialSystem.showNextFromQueue();
-    }
-    input.consumeMouse(0);
-    input.consumeMouse(2);
+    if (this.input.isMouseJustPressed(0) && hovered) dismissTutorial(state);
+    this.input.consumeMouse(0);
+    this.input.consumeMouse(2);
   }
 
   /** Modal panel and dismiss-button rectangles, shared by draw() and handleInput(). */

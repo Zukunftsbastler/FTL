@@ -1,4 +1,3 @@
-import { GameStateData } from '../../../engine/GameState';
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
 import { BOTTOM_HUD_H } from '../../logic/CombatLayout';
 import { findPlayerShip } from '../../logic/ShipQueries';
@@ -12,6 +11,7 @@ import {
 } from '../PowerSystem';
 import { UI_PANEL_BORDER } from './CombatHudLayout';
 import { Reactor, type ReactorComponent } from '../../components/ReactorComponent';
+import { UiAnchors } from '../../resources/UiAnchors';
 import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
@@ -51,7 +51,7 @@ export class PowerPanelRenderSystem {
     if (reactor === undefined) return;
 
     this.drawSystemColumns(world, player.entity);
-    this.drawReactor(reactor);
+    this.drawReactor(world, reactor);
     this.drawEnergyFlowLine();
   }
 
@@ -64,7 +64,7 @@ export class PowerPanelRenderSystem {
     this.renderer.drawLine(SYSPANEL_X, sysY0 - 14, SYSPANEL_X + SYSPANEL_W, sysY0 - 14, UI_PANEL_BORDER, 1);
 
     const systems = this.powerSystem.getPlayerSystems(world, playerShip);
-    GameStateData.uiAnchors['systems'] = {
+    world.resource(UiAnchors)['systems'] = {
       x: SYSPANEL_X, y: sysY0,
       w: Math.max(SYSTEM_COL_W, systems.length * SYSTEM_COL_W),
       h: BOTTOM_HUD_H - 6,
@@ -116,13 +116,13 @@ export class PowerPanelRenderSystem {
   }
 
   /** Reactor as a two-column grid of pips; dark pips are allocated to systems. */
-  private drawReactor(reactor: ReactorComponent): void {
+  private drawReactor(world: IWorld, reactor: ReactorComponent): void {
     const { height: canvasH } = this.renderer.getCanvasSize();
     const ctx    = this.renderer.getContext();
     const panelY = canvasH - BOTTOM_HUD_H + 4;
     const panelH = BOTTOM_HUD_H - 8;
 
-    GameStateData.uiAnchors['reactor'] = { x: REACTOR_PANEL_X, y: panelY, w: REACTOR_PANEL_W, h: panelH };
+    world.resource(UiAnchors)['reactor'] = { x: REACTOR_PANEL_X, y: panelY, w: REACTOR_PANEL_W, h: panelH };
 
     UIRenderer.drawSciFiPanel(ctx, REACTOR_PANEL_X, panelY, REACTOR_PANEL_W, panelH, {
       chamfer: 6, borderColor: '#33aa33', alpha: 0.90,

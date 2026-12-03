@@ -1,4 +1,3 @@
-import { GameStateData } from '../../../engine/GameState';
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
 import {
   WEAPON_BOX_H,
@@ -9,6 +8,7 @@ import {
 import { findPlayerShip } from '../../logic/ShipQueries';
 import { SYSPANEL_X, SYSTEM_COL_W } from '../PowerSystem';
 import { weaponDisplayName } from './WeaponName';
+import { UiAnchors } from '../../resources/UiAnchors';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 import type { PowerSystem } from '../PowerSystem';
@@ -44,7 +44,7 @@ export class WeaponBarRenderSystem {
 
     const { width, height } = this.renderer.getCanvasSize();
     const bar = computeWeaponBar(weapons.length, width, height);
-    GameStateData.uiAnchors['weapons'] = { x: bar.startX, y: bar.y, w: bar.totalW, h: WEAPON_BOX_H };
+    world.resource(UiAnchors)['weapons'] = { x: bar.startX, y: bar.y, w: bar.totalW, h: WEAPON_BOX_H };
 
     const selected   = this.targetingSystem.getSelectedWeaponEntity();
     const chargeBarY = bar.y + WEAPON_BOX_H - PAD - CHARGE_H;
@@ -55,7 +55,7 @@ export class WeaponBarRenderSystem {
       const [entity, weapon] = weapons[i];
       const bx = weaponBoxX(bar.startX, i);
       const by = bar.y;
-      GameStateData.uiAnchors[`weapon_${weapon.templateId}`] = { x: bx, y: by, w: WEAPON_BOX_W, h: WEAPON_BOX_H };
+      world.resource(UiAnchors)[`weapon_${weapon.templateId}`] = { x: bx, y: by, w: WEAPON_BOX_W, h: WEAPON_BOX_H };
 
       UIRenderer.drawSciFiPanel(ctx, bx, by, WEAPON_BOX_W, WEAPON_BOX_H, {
         lightBg:     weapon.isPowered,

@@ -214,7 +214,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   For agents: a new component = interface + `componentKey` line in its own file; then
   `world.get(e, Key)` everywhere.
 
-### [ ] P2-5 Events and state inside the ECS
+### [x] P2-5 Events and state inside the ECS — 39fb045, 0cdb45d, step 3 below
 - A simple event queue in `World` replaces the setter injection between systems
   (`setCombatSystem`, `setParticleSystem` …) and the `getAndClear…` flags.
 - `GameStateData`, the static `TutorialSystem` and the private sets in `ProjectileSystem`
@@ -229,7 +229,12 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   Run-scoped state moved from `GameStateData` into the `Run` resource (`src/game/resources/RunState.ts`);
   `startNewRun` replaces it with `createRunState()`, so a new run cannot inherit flags, quests or the store.
   Helpers get `RunState` as a parameter (NarrativeSystem, RandomPlanet, MapSystem.nextSector).
-  Open: the session part of `GameStateData` (difficulty, tutorial flags, UI anchors) and static `TutorialSystem`.
+- Done (step 3): `GameStateData` is gone. Session state lives in the `Settings` (difficulty,
+  tutorials on/off), `Tutorial` (shown ids, open modal, queue) and `UiAnchors` resources.
+  `TutorialSystem` is an instance (in `GameSystems`) that only draws the modal and handles its
+  button; systems open tutorials with `showTutorial` / `enqueueTutorial` (`logic/Tutorials.ts`).
+  Difficulty is passed explicitly to `EnemyScaler.scaleEnemy` and `generateCombatReward`.
+  Tests build their world with `createTestWorld()` (tests/game/TestWorld.ts).
 
 ### [ ] P2-6 System tests
 - A small World fixture (spawn ship from template without DOM) plus tests per system. This is what lets agents verify their own changes.

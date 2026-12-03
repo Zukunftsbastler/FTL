@@ -1,13 +1,13 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { ENEMY_PANEL_W } from '../logic/CombatLayout';
-import { GameStateData } from '../../engine/GameState';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { Crew } from '../components/CrewComponent';
 import { Position } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
 import { System } from '../components/SystemComponent';
 import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import { UiAnchors } from '../resources/UiAnchors';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
@@ -61,7 +61,7 @@ export class JumpSystem {
 
     const ftlCharge = this.chargeFtlDrive(world, dt);
 
-    this.drawButton(ftlCharge);
+    this.drawButton(world, ftlCharge);
 
     // Only clickable when fully charged.
     if (ftlCharge >= 1.0 && this.input.isMouseJustPressed(0)) {
@@ -156,12 +156,12 @@ export class JumpSystem {
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
-  private drawButton(ftlCharge: number): void {
+  private drawButton(world: IWorld, ftlCharge: number): void {
     const { width } = this.renderer.getCanvasSize();
     const bx    = width - ENEMY_PANEL_W - FTL_BTN_GAP - FTL_BTN_W;
     const by    = FTL_BTN_TOP;
     const ctx   = this.renderer.getContext();
-    GameStateData.uiAnchors['ftl_button'] = { x: bx, y: by, w: FTL_BTN_W, h: FTL_BTN_H };
+    world.resource(UiAnchors)['ftl_button'] = { x: bx, y: by, w: FTL_BTN_W, h: FTL_BTN_H };
     const isReady = ftlCharge >= 1.0;
     const label   = isReady ? 'FTL ESCAPE' : 'FTL CHARGING';
 

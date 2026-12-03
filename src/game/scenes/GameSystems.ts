@@ -30,6 +30,7 @@ import { ShieldSystem } from '../systems/ShieldSystem';
 import { ShipLayoutSystem } from '../systems/ShipLayoutSystem';
 import { TargetingSystem } from '../systems/TargetingSystem';
 import { TeleportSystem } from '../systems/TeleportSystem';
+import { TutorialSystem } from '../systems/TutorialSystem';
 import { TutorialTriggerSystem } from '../systems/TutorialTriggerSystem';
 import { UpgradeSystem } from '../systems/UpgradeSystem';
 import { VictorySystem } from '../systems/VictorySystem';
@@ -42,7 +43,6 @@ import type { SceneRouter } from './SceneRouter';
 
 /**
  * Every system instance of the game. Created once; scenes pick the ones they run.
- * (TutorialSystem is static and not listed.)
  */
 export interface GameSystems {
   // ── Input-driven combat systems ──
@@ -83,6 +83,8 @@ export interface GameSystems {
   readonly events:    EventSystem;
   readonly upgrades:  UpgradeSystem;
   readonly hangar:    HangarSystem;
+  // ── Overlay (run by the frame loop in main.ts, on top of every scene) ──
+  readonly tutorial:  TutorialSystem;
 }
 
 /** Composition root: creates all systems. Systems talk through world events, not references. */
@@ -144,5 +146,6 @@ export function createGameSystems(
     events:    new EventSystem(),
     upgrades:  new UpgradeSystem(),
     hangar:    new HangarSystem(),
+    tutorial:  new TutorialSystem(renderer, input),
   };
 }

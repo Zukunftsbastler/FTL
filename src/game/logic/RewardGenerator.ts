@@ -1,7 +1,7 @@
-import { GameStateData } from '../../engine/GameState';
 import type { CrewTemplate, CrewSkills } from '../data/CrewTemplate';
 import type { CrewRace } from '../data/CrewRace';
 import type { CrewClass } from '../data/CrewClass';
+import type { Difficulty } from '../../engine/GameState';
 
 /**
  * A fully resolved combat reward object.
@@ -41,17 +41,19 @@ function pick<T>(arr: T[]): T {
  *
  * @param sectorLevel       Current sector depth (1–8); scales scrap amount.
  * @param availableWeaponIds Weapon IDs eligible for the drop pool (from weapons.json).
- * @param victoryType       'HULL' (default) or 'CREW_KILL' — crew kill grants +25% scrap and higher weapon chance.
+ * @param victoryType       'HULL' or 'CREW_KILL' — crew kill grants +25% scrap and higher weapon chance.
+ * @param difficulty        Scrap multiplier: EASY ×1.5, NORMAL ×1, HARD ×0.9.
  */
 export function generateCombatReward(
   sectorLevel: number,
   availableWeaponIds: string[],
-  victoryType: 'HULL' | 'CREW_KILL' = 'HULL',
+  victoryType: 'HULL' | 'CREW_KILL',
+  difficulty: Difficulty,
 ): Reward {
   const isCrewKill   = victoryType === 'CREW_KILL';
   const scrapBase    = 10 + sectorLevel * 5 + Math.floor(Math.random() * 11);
-  const diffMult     = GameStateData.difficulty === 'EASY' ? 1.5
-                     : GameStateData.difficulty === 'HARD' ? 0.9
+  const diffMult     = difficulty === 'EASY' ? 1.5
+                     : difficulty === 'HARD' ? 0.9
                      : 1.0;
   const scrapFinal   = Math.round(scrapBase * (isCrewKill ? 1.25 : 1.0) * diffMult);
   const reward: Reward = {

@@ -1,11 +1,11 @@
 import { TILE_SIZE }      from '../constants';
-import { TutorialSystem } from './TutorialSystem';
 import { WEAPON_BOX_H, WEAPON_BOX_MARGIN, WEAPON_BOX_W, computeWeaponBar } from '../logic/CombatLayout';
 import { Position } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { findPlayerShip, findEnemyShip, ownedBy } from '../logic/ShipQueries';
+import { enqueueTutorial, showTutorial } from '../logic/Tutorials';
 import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -97,7 +97,7 @@ export class TargetingSystem {
           );
           if (weapon.powerRequired <= pool - usedByOthers) {
             weapon.userPowered = true;
-            TutorialSystem.enqueueTutorial('tut_weapon_activate',
+            enqueueTutorial(world, 'tut_weapon_activate',
               'Weapon powered on! Click it again (LMB) to activate its targeting system and select an enemy room to fire at.',
               'INFO', 'weapons');
           }
@@ -107,7 +107,7 @@ export class TargetingSystem {
           const wasIdle = this.selectedWeaponEntity === null;
           this.selectedWeaponEntity = this.selectedWeaponEntity === entity ? null : entity;
           if (wasIdle && this.selectedWeaponEntity === entity) {
-            TutorialSystem.enqueueTutorial('tut_target_select',
+            enqueueTutorial(world, 'tut_target_select',
               'Targeting active! Click on a room inside the enemy ship to set it as the target.',
               'INFO');
           }
@@ -124,7 +124,7 @@ export class TargetingSystem {
         const weapon = world.get(this.selectedWeaponEntity, Weapon);
         if (weapon !== undefined) {
           weapon.targetRoomEntity = targetEntity;
-          TutorialSystem.showTutorial('tut_sensors',
+          showTutorial(world, 'tut_sensors',
             'Room targeted. Upgrading your Sensors system reveals enemy crew positions so you can target occupied rooms for maximum crew damage.',
             'INFO');
         }

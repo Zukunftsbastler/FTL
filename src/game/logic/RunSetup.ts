@@ -1,5 +1,4 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { GameStateData } from '../../engine/GameState';
 import { Run, createRunState } from '../resources/RunState';
 import { Pathfinder } from '../../utils/Pathfinder';
 import { ShipFactory } from '../world/ShipFactory';
@@ -8,6 +7,7 @@ import { rollRandomPlanet } from '../world/RandomPlanet';
 import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
 import { findPlayerShip } from './ShipQueries';
 import { Owner } from '../components/OwnerComponent';
+import { Settings } from '../resources/Settings';
 import type { IWorld } from '../../engine/IWorld';
 import type { SectorTemplate } from '../data/SectorTemplate';
 import type { ShipTemplate } from '../data/ShipTemplate';
@@ -92,7 +92,7 @@ export function startNewRun(
 
   const player = findPlayerShip(world);
   if (player !== null) {
-    const bonus = DIFFICULTY_BONUS[GameStateData.difficulty];
+    const bonus = DIFFICULTY_BONUS[world.resource(Settings).difficulty];
     player.ship.scrap      += bonus.scrap;
     player.ship.fuel       += bonus.fuel;
     player.ship.missiles   += bonus.missiles;

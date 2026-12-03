@@ -1,5 +1,4 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { GameStateData } from '../../engine/GameState';
 import { NarrativeSystem } from './NarrativeSystem';
 import { getPlanetNodeColor } from '../world/PlanetGenerator';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
@@ -7,12 +6,15 @@ import { drawShipIcon }        from '../world/ShipIconRenderer';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { Run, type RunState } from '../resources/RunState';
+import { Settings } from '../resources/Settings';
+import { UiAnchors } from '../resources/UiAnchors';
 import type { MapTheme }       from '../world/BackgroundGenerator';
 import type { ShipTemplate }   from '../data/ShipTemplate';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 import type { SectorTemplate } from '../data/SectorTemplate';
+import type { Difficulty } from '../../engine/GameState';
 
 // ── Segment intersection helpers ──────────────────────────────────────────────
 
@@ -264,7 +266,7 @@ export class MapSystem {
       );
       // Register fleet anchor around the warning text.
       const textW = 90;
-      GameStateData.uiAnchors['fleet'] = {
+      world.resource(UiAnchors)['fleet'] = {
         x: Math.max(0, this.rebelFleetX - textW - 8), y: height / 2 - 22,
         w: textW, h: 28,
       };
@@ -313,7 +315,7 @@ export class MapSystem {
       // Outer selection ring (only for non-hidden nodes).
       if (isCurrent) {
         renderer.drawPolygon(dmnd(node.x, node.y, NODE_RADIUS + 6), NODE_CURRENT_RING,  false, 2);
-        GameStateData.uiAnchors['current_node'] = {
+        world.resource(UiAnchors)['current_node'] = {
           x: node.x - NODE_RADIUS, y: node.y - NODE_RADIUS,
           w: NODE_RADIUS * 2,      h: NODE_RADIUS * 2,
         };
@@ -441,7 +443,7 @@ export class MapSystem {
       const botPanelH  = PILL_H + PANEL_PAD * 2;
       const botPanelY  = height - botPanelH - 10;
 
-      GameStateData.uiAnchors['sector_info'] = { x: 0, y: botPanelY, w: botPanelW, h: botPanelH };
+      world.resource(UiAnchors)['sector_info'] = { x: 0, y: botPanelY, w: botPanelW, h: botPanelH };
 
       UIRenderer.drawSciFiPanel(ctx, 0, botPanelY, botPanelW, botPanelH,
         { noLeftChamfer: true, lightBg: true, borderColor: '#ffffff', alpha: 0.93 });
@@ -486,7 +488,7 @@ export class MapSystem {
         + PANEL_PAD * 2;
       const panelH     = PILL_H + PANEL_PAD * 2;
 
-      GameStateData.uiAnchors['resources'] = { x: PANEL_X, y: PANEL_Y, w: panelW, h: panelH };
+      world.resource(UiAnchors)['resources'] = { x: PANEL_X, y: PANEL_Y, w: panelW, h: panelH };
 
       UIRenderer.drawSciFiPanel(ctx, PANEL_X, PANEL_Y, panelW, panelH,
         { noLeftChamfer: true, lightBg: true, borderColor: '#ffffff', alpha: 0.93 });
@@ -526,7 +528,7 @@ export class MapSystem {
       const BTN_H = 34;
       const BTN_X = PANEL_X;
       const BTN_Y = PANEL_Y + panelH + 6;
-      GameStateData.uiAnchors['ship_menu'] = { x: BTN_X, y: BTN_Y, w: BTN_W, h: BTN_H };
+      world.resource(UiAnchors)['ship_menu'] = { x: BTN_X, y: BTN_Y, w: BTN_W, h: BTN_H };
       UIRenderer.drawSciFiPanel(ctx, BTN_X, BTN_Y, BTN_W, BTN_H,
         { noLeftChamfer: true, lightBg: true, borderColor: '#ffffff', alpha: 0.95 });
       renderer.drawText('⚙  SHIP', BTN_X + BTN_W / 2, BTN_Y + BTN_H / 2 + 6,
@@ -553,7 +555,7 @@ export class MapSystem {
     const fuel    = this.getPlayerShip(world)?.fuel ?? 0;
     const hasFuel = fuel > 0;
     if (!hasFuel) {
-      this.drawOutOfFuelPanel(renderer, input, callbacks, width);
+      this.drawOutOfFuelPanel(renderer, input, callbacks, width, world.resource(Settings).difficulty);
     }
 
     // ── Input: click jumpable nodes ───────────────────────────────────────────
@@ -581,6 +583,7 @@ export class MapSystem {
     input:     IInput,
     callbacks: { onCombat: (shipId: string) => void; onEvent: (eventId?: string) => void },
     width:     number,
+    difficulty: Difficulty,
   ): void {
     const ctx = renderer.getContext();
     const PW = 500, PH = 118;
@@ -600,7 +603,7 @@ export class MapSystem {
 
     if (hovered && input.isMouseJustPressed(0)) {
       input.consumeMouse(0);
-      this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier();
+      this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier(difficulty);
       const here = this.nodes[this.currentNodeId];
       if (here !== undefined && here.x <= this.rebelFleetX) {
         callbacks.onCombat('rebel_a');
@@ -611,9 +614,9 @@ export class MapSystem {
   }
 
   /** Difficulty factor for one rebel-fleet advance step. */
-  private fleetAdvanceMultiplier(): number {
-    return GameStateData.difficulty === 'EASY' ? 0.85
-         : GameStateData.difficulty === 'HARD' ? 1.1
+  private fleetAdvanceMultiplier(difficulty: Difficulty): number {
+    return difficulty === 'EASY' ? 0.85
+         : difficulty === 'HARD' ? 1.1
          : 1.0;
   }
 
@@ -916,7 +919,7 @@ export class MapSystem {
     const run        = world.resource(Run);
 
     this.deductFuel(world);
-    this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier();
+    this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier(world.resource(Settings).difficulty);
 
     // Track jumps for the Narrative Director.
     run.jumpsInCurrentSector += 1;

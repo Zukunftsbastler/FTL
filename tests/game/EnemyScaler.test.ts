@@ -12,7 +12,7 @@ describe('EnemyScaler', () => {
   it('injected system rooms are connected to the ship by a door', () => {
     if (rebel === undefined) throw new Error('rebel_a missing');
     vi.spyOn(Math, 'random').mockReturnValue(0); // force DRONE_CONTROL and CLOAKING injection
-    const t = EnemyScaler.scaleEnemy(rebel, 5, []);
+    const t = EnemyScaler.scaleEnemy(rebel, 5, [], 'NORMAL');
     expect(t.systems.map((s) => s.type)).toEqual(expect.arrayContaining(['DRONE_CONTROL', 'CLOAKING']));
     expect(unreachableRooms(t)).toEqual([]);
   });
@@ -21,7 +21,7 @@ describe('EnemyScaler', () => {
     if (rebel === undefined) throw new Error('rebel_a missing');
     const rooms = rebel.rooms.length;
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    EnemyScaler.scaleEnemy(rebel, 5, []);
+    EnemyScaler.scaleEnemy(rebel, 5, [], 'NORMAL');
     expect(rebel.rooms).toHaveLength(rooms);
   });
 });

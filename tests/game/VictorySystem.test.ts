@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../../src/engine/World.ts';
+import { createTestWorld } from './TestWorld.ts';
 import { VictorySystem } from '../../src/game/systems/VictorySystem.ts';
 import { TILE_SIZE } from '../../src/game/constants.ts';
 import { Owner } from '../../src/game/components/OwnerComponent';
@@ -9,7 +10,6 @@ import { Ship } from '../../src/game/components/ShipComponent';
 import { Crew } from '../../src/game/components/CrewComponent';
 import { Projectile } from '../../src/game/components/ProjectileComponent';
 import { Explosion } from '../../src/game/components/ExplosionComponent';
-import { Run, createRunState } from '../../src/game/resources/RunState';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { BoarderComponent } from '../../src/game/components/BoarderComponent.ts';
 import type { CrewComponent } from '../../src/game/components/CrewComponent.ts';
@@ -99,8 +99,7 @@ describe('VictorySystem — crew conditions', () => {
   let enemy: Entity;
 
   beforeEach(() => {
-    world   = new World();
-    world.setResource(Run, createRunState());
+    world   = createTestWorld();
     victory = new VictorySystem();
     player  = spawnShip(world, 'PLAYER');
     enemy   = spawnShip(world, 'ENEMY');
@@ -149,8 +148,7 @@ describe('VictorySystem.destroyEnemyShip', () => {
   let enemy: Entity;
 
   beforeEach(() => {
-    world   = new World();
-    world.setResource(Run, createRunState());
+    world   = createTestWorld();
     victory = new VictorySystem();
     player  = spawnShip(world, 'PLAYER');
     enemy   = spawnShip(world, 'ENEMY');
