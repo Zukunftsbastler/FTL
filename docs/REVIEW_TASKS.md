@@ -205,6 +205,9 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   `ui/FtlButton` (emits `FtlJumpRequest`, CombatScene executes). Victory/Game Over drawing moved to
   `ui/VictoryScreen` and `ui/GameOverScreen`; views return an action, the scene executes it.
   `createGameSystems` no longer needs `world` or `router`.
+- Done (step 3, Hangar + Sector map): `HangarSystem` → `ui/HangarScreen` (returns LAUNCH /
+  SET_DIFFICULTY / TOGGLE_TUTORIAL; HangarScene changes Settings or starts the run),
+  `SectorMapSystem` → `ui/SectorMapScreen` (returns the chosen sector; SectorSelectionScene applies it).
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.

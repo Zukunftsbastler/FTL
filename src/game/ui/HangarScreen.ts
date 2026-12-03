@@ -3,36 +3,44 @@ import { UIRenderer }          from '../../engine/ui/UIRenderer';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { drawShipIcon }        from '../world/ShipIconRenderer';
 import { TILE_SIZE }           from '../constants';
-import { Settings } from '../resources/Settings';
 import type { Difficulty }     from '../../engine/GameState';
 import type { IInput }         from '../../engine/IInput';
 import type { IRenderer }      from '../../engine/IRenderer';
 import type { ShipTemplate }   from '../data/ShipTemplate';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
-import type { IWorld } from '../../engine/IWorld';
+import type { GameSettings } from '../resources/Settings';
 
-interface Hitbox { x: number; y: number; w: number; h: number; action: () => void }
+/** What the player chose on the Hangar screen; HangarScene executes it. */
+export type HangarAction =
+  | { readonly kind: 'LAUNCH'; readonly shipId: string }
+  | { readonly kind: 'SET_DIFFICULTY'; readonly difficulty: Difficulty }
+  | { readonly kind: 'TOGGLE_TUTORIAL' };
+
+/** Ship selection is local UI state and never leaves the screen. */
+type HitAction = HangarAction | { readonly kind: 'SELECT_SHIP'; readonly shipId: string };
+
+interface Hitbox { x: number; y: number; w: number; h: number; action: HitAction }
 
 /**
- * Renders the Hangar — the main-menu ship selection screen.
- *
- * Call `draw(renderer, input, onLaunch)` each frame while state === 'HANGAR'.
- * When the player clicks LAUNCH, `onLaunch(selectedShipId)` is called.
+ * The Hangar (main menu): ship list and preview, difficulty, tutorial switch and LAUNCH.
+ * `draw(settings)` draws one frame and returns the player's choice, or null.
  */
-export class HangarSystem {
+export class HangarScreen {
+  private readonly renderer: IRenderer;
+  private readonly input:    IInput;
   private selectedShipId: string | null = null;
   private bgCanvas:       HTMLCanvasElement | null = null;
 
-  draw(
-    world:    IWorld,
-    renderer: IRenderer,
-    input:    IInput,
-    onLaunch: (shipId: string) => void,
-  ): void {
+  constructor(renderer: IRenderer, input: IInput) {
+    this.renderer = renderer;
+    this.input    = input;
+  }
+
+  draw(settings: Readonly<GameSettings>): HangarAction | null {
+    const { renderer, input } = this;
     const { width, height } = renderer.getCanvasSize();
     const ctx               = renderer.getContext();
     const hitboxes: Hitbox[] = [];
-    const settings = world.resource(Settings);
 
     // ── Atmospheric background ─────────────────────────────────────────────
     if (this.bgCanvas === null ||
@@ -83,7 +91,7 @@ export class HangarSystem {
           isActive ? '#001830' : '#556677', 'center');
         const capLvl = lvl;
         hitboxes.push({ x: dx, y: dy, w: PILL_W, h: PILL_H,
-          action: () => { settings.difficulty = capLvl; } });
+          action: { kind: 'SET_DIFFICULTY', difficulty: capLvl } });
 
         // Tooltip on hover.
         if (mouse.x >= dx && mouse.x <= dx + PILL_W &&
@@ -108,7 +116,7 @@ export class HangarSystem {
         tutOn ? 'bold 11px monospace' : '11px monospace',
         tutOn ? '#001830' : '#556677', 'center');
       hitboxes.push({ x: TX, y: TY, w: TW, h: TH,
-        action: () => { settings.tutorialEnabled = !settings.tutorialEnabled; } });
+        action: { kind: 'TOGGLE_TUTORIAL' } });
       if (tutMouse.x >= TX && tutMouse.x <= TX + TW && tutMouse.y >= TY && tutMouse.y <= TY + TH) {
         renderer.drawTooltip(TX + TW / 2, TY,
           tutOn ? 'Click to disable in-game tutorial pop-ups.'
@@ -140,7 +148,7 @@ export class HangarSystem {
 
       const capturedId = ship.id;
       hitboxes.push({ x: LP_X + 8, y: listY, w: LP_W - 16, h: rowH,
-        action: () => { this.selectedShipId = capturedId; } });
+        action: { kind: 'SELECT_SHIP', shipId: capturedId } });
 
       listY += rowH + 6;
     }
@@ -223,28 +231,28 @@ export class HangarSystem {
     // ── LAUNCH button ──────────────────────────────────────────────────────
     const BW = 220; const BH = 48;
     const BX = width / 2 - BW / 2; const BY = height - BH - 12;
-    const canLaunch = this.selectedShipId !== null;
+    const launchId  = this.selectedShipId;
+    const canLaunch = launchId !== null;
 
     UIRenderer.drawSciFiPanel(ctx, BX, BY, BW, BH,
       { lightBg: canLaunch, borderColor: canLaunch ? '#00ffcc' : '#334455', alpha: 0.97 });
     renderer.drawText('▶  LAUNCH', BX + BW / 2, BY + BH / 2 + 7,
       'bold 16px monospace', canLaunch ? '#001830' : '#334455', 'center');
 
-    if (canLaunch) {
-      hitboxes.push({ x: BX, y: BY, w: BW, h: BH,
-        action: () => { onLaunch(this.selectedShipId!); } });
+    if (launchId !== null) {
+      hitboxes.push({ x: BX, y: BY, w: BW, h: BH, action: { kind: 'LAUNCH', shipId: launchId } });
     }
 
     // ── Click handling ─────────────────────────────────────────────────────
-    if (input.isMouseJustPressed(0)) {
-      const mouse = input.getMousePosition();
-      for (const hb of hitboxes) {
-        if (mouse.x >= hb.x && mouse.x <= hb.x + hb.w &&
-            mouse.y >= hb.y && mouse.y <= hb.y + hb.h) {
-          hb.action();
-          break;
-        }
-      }
+    if (!input.isMouseJustPressed(0)) return null;
+    const mouse = input.getMousePosition();
+    const hit = hitboxes.find((hb) =>
+      mouse.x >= hb.x && mouse.x <= hb.x + hb.w && mouse.y >= hb.y && mouse.y <= hb.y + hb.h);
+    if (hit === undefined) return null;
+    if (hit.action.kind === 'SELECT_SHIP') {
+      this.selectedShipId = hit.action.shipId;
+      return null;
     }
+    return hit.action;
   }
 }

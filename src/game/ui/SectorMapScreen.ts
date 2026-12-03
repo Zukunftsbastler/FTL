@@ -1,13 +1,12 @@
 import { UIRenderer }    from '../../engine/ui/UIRenderer';
 import { AssetLoader }   from '../../utils/AssetLoader';
 import { drawShipIcon }  from '../world/ShipIconRenderer';
-import { Run } from '../resources/RunState';
 import type { IInput }          from '../../engine/IInput';
 import type { IRenderer }       from '../../engine/IRenderer';
 import type { SectorNode }      from '../data/SectorNode';
 import type { SectorTemplate }  from '../data/SectorTemplate';
 import type { ShipTemplate }    from '../data/ShipTemplate';
-import type { IWorld } from '../../engine/IWorld';
+import type { RunState } from '../resources/RunState';
 
 // ── Layout constants ───────────────────────────────────────────────────────────
 
@@ -23,25 +22,31 @@ const TYPE_COLORS: Record<string, string> = {
   BOSS:     '#ff2222',
 };
 
+/** The sector the player picked at a sector exit. */
+export interface SectorChoice {
+  readonly node:     SectorNode;
+  readonly template: SectorTemplate;
+}
+
 /**
- * Renders and handles the overarching sector-selection DAG.
- *
- * Call `draw()` each frame while in the SECTOR_MAP_SELECTION state.
- * When the player clicks a valid next-sector node, `onSelect` is called
- * with the chosen SectorNode so SectorSelectionScene can advance the game state.
+ * The sector-selection graph shown at a sector exit. `draw(run)` draws one frame and returns
+ * the sector the player clicked (only reachable ones), or null. SectorSelectionScene applies it.
  */
-export class SectorMapSystem {
-  draw(
-    world:    IWorld,
-    renderer: IRenderer,
-    input:    IInput,
-    onSelect: (node: SectorNode, template: SectorTemplate) => void,
-  ): void {
+export class SectorMapScreen {
+  private readonly renderer: IRenderer;
+  private readonly input:    IInput;
+
+  constructor(renderer: IRenderer, input: IInput) {
+    this.renderer = renderer;
+    this.input    = input;
+  }
+
+  draw(run: Readonly<RunState>): SectorChoice | null {
+    const { renderer, input } = this;
     const { width, height } = renderer.getCanvasSize();
     const ctx               = renderer.getContext();
     const mouse             = input.getMousePosition();
 
-    const run        = world.resource(Run);
     const tree       = run.sectorTree;
     const curId      = run.currentSectorNodeId;
     const curNode    = tree.find((n) => n.id === curId);
@@ -194,19 +199,18 @@ export class SectorMapSystem {
       width / 2, height - 18, '11px monospace', '#445566', 'center');
 
     // ── Click handling ────────────────────────────────────────────────────────
-    if (input.isMouseJustPressed(0)) {
-      for (const node of tree) {
-        if (!reachable.has(node.id)) continue;
-        const pos = positions.get(node.id);
-        if (pos === undefined) continue;
-        const dx = mouse.x - pos.x;
-        const dy = mouse.y - pos.y;
-        if (dx * dx + dy * dy <= NODE_R * NODE_R) {
-          const tmpl = templates.find((t) => t.id === node.sectorTemplateId);
-          if (tmpl !== undefined) onSelect(node, tmpl);
-          break;
-        }
+    if (!input.isMouseJustPressed(0)) return null;
+    for (const node of tree) {
+      if (!reachable.has(node.id)) continue;
+      const pos = positions.get(node.id);
+      if (pos === undefined) continue;
+      const dx = mouse.x - pos.x;
+      const dy = mouse.y - pos.y;
+      if (dx * dx + dy * dy <= NODE_R * NODE_R) {
+        const template = templates.find((t) => t.id === node.sectorTemplateId);
+        return template === undefined ? null : { node, template };
       }
     }
+    return null;
   }
 }

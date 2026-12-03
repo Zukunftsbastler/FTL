@@ -12,7 +12,6 @@ import { EventSystem } from '../systems/EventSystem';
 import { ExplosionRenderSystem } from '../systems/ExplosionRenderSystem';
 import { ExplosionSystem } from '../systems/ExplosionSystem';
 import { FtlDriveSystem } from '../systems/FtlDriveSystem';
-import { HangarSystem } from '../systems/HangarSystem';
 import { HazardSystem } from '../systems/HazardSystem';
 import { ManningSystem } from '../systems/ManningSystem';
 import { MapSystem } from '../systems/MapSystem';
@@ -25,7 +24,6 @@ import { ProjectileRenderSystem } from '../systems/ProjectileRenderSystem';
 import { ProjectileSystem } from '../systems/ProjectileSystem';
 import { RenderSystem } from '../systems/RenderSystem';
 import { RepairSystem } from '../systems/RepairSystem';
-import { SectorMapSystem } from '../systems/SectorMapSystem';
 import { SelectionSystem } from '../systems/SelectionSystem';
 import { ShieldSystem } from '../systems/ShieldSystem';
 import { ShipLayoutSystem } from '../systems/ShipLayoutSystem';
@@ -84,10 +82,8 @@ export interface GameSystems {
   readonly ftlButton:         FtlButton;
   // ── Screens (draw + input + logic in one, see REVIEW_TASKS P2-3) ──
   readonly map:       MapSystem;
-  readonly sectorMap: SectorMapSystem;
   readonly events:    EventSystem;
   readonly upgrades:  UpgradeSystem;
-  readonly hangar:    HangarSystem;
   // ── Overlay (run by the frame loop in main.ts, on top of every scene) ──
   readonly tutorial:  TutorialSystem;
 }
@@ -142,10 +138,8 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     particles,
     ftlButton: new FtlButton(input, renderer),
     map,
-    sectorMap: new SectorMapSystem(),
     events:    new EventSystem(),
     upgrades:  new UpgradeSystem(),
-    hangar:    new HangarSystem(),
     tutorial:  new TutorialSystem(renderer, input),
   };
 }
