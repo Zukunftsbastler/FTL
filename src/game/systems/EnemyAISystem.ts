@@ -9,6 +9,7 @@ import { Room } from '../components/RoomComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
+import { findCrewPath } from '../logic/ShipPaths';
 import type { IWorld } from '../../engine/IWorld';
 import type { GridCoord } from '../data/GridCoord';
 import type { MannedStation } from '../logic/StationManning';
@@ -217,7 +218,7 @@ export class EnemyAISystem {
       const hpFraction = crew.health / crew.maxHealth;
       if (hpFraction < MEDBAY_FLEE_HP_FRACTION && medbayRoom !== null) {
         if (this.isSystemPowered(world, enemyShipEntity, 'MEDBAY')) {
-          this.sendCrewTo(world, pathfinding, pos, medbayRoom);
+          this.sendCrewTo(world, enemyShipEntity, pathfinding, pos, medbayRoom);
           continue;
         }
       }
@@ -226,7 +227,7 @@ export class EnemyAISystem {
       // One crew member goes to the most damaged room if nobody is in it yet.
       const here = this.roomAt(world, enemyShipEntity, pos);
       if (repairTarget !== null && !mannedRooms.has(repairTarget)) {
-        this.sendCrewTo(world, pathfinding, pos, repairTarget);
+        this.sendCrewTo(world, enemyShipEntity, pathfinding, pos, repairTarget);
         mannedRooms.add(repairTarget);
         continue;
       }
@@ -237,51 +238,34 @@ export class EnemyAISystem {
       if (here !== null && stationRooms.includes(here)) continue;
       const freeStation = stationRooms.find((room) => !mannedRooms.has(room));
       if (freeStation !== undefined) {
-        this.sendCrewTo(world, pathfinding, pos, freeStation);
+        this.sendCrewTo(world, enemyShipEntity, pathfinding, pos, freeStation);
         mannedRooms.add(freeStation); // claim this slot so other crew don't also rush there
       }
     }
   }
 
   /**
-   * Sets `pathfinding.path` to a single waypoint (enemy-ship grid coords) pointing
-   * at the centre tile of `targetRoomEntity`. MovementSystem will advance the crew
-   * toward that waypoint each frame.
-   *
-   * Limitation: MovementSystem.advanceCrewAlongPaths() uses the player ship's pixel
-   * origin to convert grid coords → pixels. For enemy crew this is incorrect. A
-   * dedicated EnemyMovementSystem would be needed for accurate movement.  This is
-   * acceptable for now since all current enemy ship templates have empty startingCrew.
+   * Sends a crew member along an A* path (through doors, logic/ShipPaths) to the centre tile of
+   * `targetRoomEntity` on their ship. No-op if they are already there or it is unreachable.
    */
   private sendCrewTo(
     world: IWorld,
+    shipEntity: number,
     pathfinding: PathfindingComponent,
     crewPos: PositionComponent,
     targetRoomEntity: number,
   ): void {
     const tRoom = world.get(targetRoomEntity, Room);
-    const tPos  = world.get(targetRoomEntity, Position);
-    if (tRoom === undefined || tPos === undefined) return;
-
-    // Derive the enemy ship's pixel origin from the target room's stored position.
-    const shipOriginX = tPos.x - tRoom.x * TILE_SIZE;
-    const shipOriginY = tPos.y - tRoom.y * TILE_SIZE;
-
-    // Target grid tile: centre of the target room.
-    const targetGridX = tRoom.x + Math.floor(tRoom.width  / 2);
-    const targetGridY = tRoom.y + Math.floor(tRoom.height / 2);
-
-    // Current grid tile of this crew member.
-    const crewGridX = Math.floor((crewPos.x - shipOriginX) / TILE_SIZE);
-    const crewGridY = Math.floor((crewPos.y - shipOriginY) / TILE_SIZE);
-
-    // If already at the target tile, nothing to do.
-    if (crewGridX === targetGridX && crewGridY === targetGridY) return;
-
-    const waypoint: GridCoord = { x: targetGridX, y: targetGridY };
-    pathfinding.targetX = targetGridX;
-    pathfinding.targetY = targetGridY;
-    pathfinding.path    = [waypoint];
+    if (tRoom === undefined) return;
+    const target: GridCoord = {
+      x: tRoom.x + Math.floor(tRoom.width  / 2),
+      y: tRoom.y + Math.floor(tRoom.height / 2),
+    };
+    const path = findCrewPath(world, shipEntity, crewPos, target);
+    if (path === null || path.length === 0) return;
+    pathfinding.targetX = target.x;
+    pathfinding.targetY = target.y;
+    pathfinding.path    = path;
   }
 
   // ── Room queries ──────────────────────────────────────────────────────────

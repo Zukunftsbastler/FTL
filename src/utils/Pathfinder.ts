@@ -1,6 +1,4 @@
-import type { DoorTemplate } from '../game/data/DoorTemplate';
 import type { GridCoord } from '../game/data/GridCoord';
-import type { RoomTemplate } from '../game/data/RoomTemplate';
 
 // ── Internal A* node ─────────────────────────────────────────────────────────
 
@@ -21,33 +19,39 @@ const NEIGHBORS: ReadonlyArray<readonly [number, number]> = [
   [ 0, -1],
 ];
 
+/** A room as the pathfinder sees it (grid tiles). RoomTemplate and RoomComponent fit. */
+export interface PathRoom {
+  readonly roomId: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /**
- * Pre-computes the ship's navigation graph from static template data, then
- * answers A* path queries efficiently.
- *
- * Graph rules:
- *  - Every tile inside a room is a walkable node.
- *  - Adjacent tiles WITHIN the same room are always connected.
- *  - Adjacent tiles in DIFFERENT rooms are connected only if a door joins those two rooms.
- *  - Tiles in open space (outside all rooms) are non-walkable.
- *  - Movement is strictly 4-directional (no diagonals).
- *  - Heuristic: Manhattan distance.
- *
- * Construct once after loading the ship JSON; reuse for every crew pathfinding request.
+ * A door at a grid wall position: a vertical door at (x, y) joins tiles (x−1, y) and (x, y),
+ * a horizontal one joins (x, y−1) and (x, y). Doors to 'SPACE' are airlocks and never walkable.
+ */
+export interface PathDoor {
+  readonly x: number;
+  readonly y: number;
+  readonly vertical: boolean;
+  readonly roomA: number | 'SPACE';
+  readonly roomB: number | 'SPACE';
+}
+
+/**
+ * A* over one ship's tiles. As in the original:
+ *  - tiles of one room are connected to each other;
+ *  - crew cross into another room only through a door tile (open or closed: doors open for
+ *    their own crew), never through a wall and never through an airlock.
  */
 export class Pathfinder {
-  /** "x,y" → roomId for every walkable tile. */
-  private readonly tileToRoom: Map<string, number> = new Map();
+  private readonly tileToRoom = new Map<string, number>();
+  /** "x1,y1|x2,y2" for both directions of every interior door. */
+  private readonly doorSteps = new Set<string>();
 
-  /**
-   * Set of "roomIdA:roomIdB" keys (both orderings) for pairs of rooms
-   * connected by at least one interior door that is currently OPEN.
-   * Updated each time `updateOpenDoors()` is called.
-   */
-  private openConnections: Set<string> = new Set();
-
-  constructor(rooms: RoomTemplate[], doors: DoorTemplate[]) {
-    // Build tile → room lookup.
+  constructor(rooms: readonly PathRoom[], doors: readonly PathDoor[]) {
     for (const room of rooms) {
       for (let ty = room.y; ty < room.y + room.height; ty++) {
         for (let tx = room.x; tx < room.x + room.width; tx++) {
@@ -55,35 +59,20 @@ export class Pathfinder {
         }
       }
     }
-
-    // Seed with all template doors open so the first frame before any door state
-    // is applied still produces valid paths.
     for (const door of doors) {
       if (door.roomA === 'SPACE' || door.roomB === 'SPACE') continue;
-      this.openConnections.add(`${door.roomA}:${door.roomB}`);
-      this.openConnections.add(`${door.roomB}:${door.roomA}`);
+      const a = door.vertical ? `${door.x - 1},${door.y}` : `${door.x},${door.y - 1}`;
+      const b = `${door.x},${door.y}`;
+      this.doorSteps.add(`${a}|${b}`);
+      this.doorSteps.add(`${b}|${a}`);
     }
   }
 
-  /**
-   * Rebuilds the set of passable room–room connections from live ECS door states.
-   * Call this once per frame in MovementSystem before any pathfinding requests.
-   *
-   * @param openDoorPairs  Set of "roomIdA:roomIdB" strings for every OPEN door
-   *                       (both orderings). Build this from DoorComponent queries.
-   */
-  updateOpenDoors(openDoorPairs: Set<string>): void {
-    this.openConnections = openDoorPairs;
+  /** True if the grid tile belongs to one of the ship's rooms. */
+  hasTile(x: number, y: number): boolean {
+    return this.tileToRoom.has(`${x},${y}`);
   }
 
-  /**
-   * Finds the shortest walkable path from (startX, startY) to (targetX, targetY)
-   * using 4-directional A* with Manhattan distance heuristic.
-   *
-   * @returns Ordered array of grid coordinates from the FIRST step to the target
-   *          (start tile is excluded). Returns null if no path exists.
-   *          Returns an empty array if start equals target.
-   */
   findPath(
     startX: number,
     startY: number,
@@ -158,11 +147,9 @@ export class Pathfinder {
   private isPassable(fromX: number, fromY: number, toX: number, toY: number): boolean {
     const fromRoom = this.tileToRoom.get(`${fromX},${fromY}`);
     const toRoom   = this.tileToRoom.get(`${toX},${toY}`);
-
     if (fromRoom === undefined || toRoom === undefined) return false;
     if (fromRoom === toRoom) return true;
-
-    return this.openConnections.has(`${fromRoom}:${toRoom}`);
+    return this.doorSteps.has(`${fromX},${fromY}|${toX},${toY}`);
   }
 
   private manhattan(ax: number, ay: number, bx: number, by: number): number {

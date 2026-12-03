@@ -1,4 +1,5 @@
 import { Faction, type FactionComponent } from '../components/FactionComponent';
+import { Boarder } from '../components/BoarderComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Ship, type ShipComponent } from '../components/ShipComponent';
 import type { Entity } from '../../engine/Entity';
@@ -38,4 +39,13 @@ export function findEnemyShip(world: IWorld): ShipRef | null {
  */
 export function ownedBy(world: IWorld, shipEntity: Entity, keys: readonly AnyComponentKey[]): Entity[] {
   return world.query([...keys, Owner]).filter((e) => world.get(e, Owner)?.shipEntity === shipEntity);
+}
+
+/**
+ * The side a crew member fights for: their home ship's faction. Boarders stand on the other
+ * ship (Owner) but belong to `Boarder.homeShip`.
+ */
+export function crewFaction(world: IWorld, crewEntity: Entity): FactionComponent['id'] | undefined {
+  const home = world.get(crewEntity, Boarder)?.homeShip ?? world.get(crewEntity, Owner)?.shipEntity;
+  return home === undefined ? undefined : world.get(home, Faction)?.id;
 }

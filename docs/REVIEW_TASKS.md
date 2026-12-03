@@ -231,7 +231,7 @@ out of it. Each task is written so that one agent can take it on its own.
   one bar comes back every 5 s (a new hit restarts the timer) in the new `IonSystem`; crew do
   not repair it; the power panel shows ion bars in blue. Test: `SystemDamage.test.ts`.
 
-### [x] P1-18 Ion storm slows weapons instead of halving the reactor (found during P2-6)
+### [x] P1-18 Ion storm slows weapons instead of halving the reactor (found during P2-6) — d5e3df5
 - `HazardSystem.tickIonStorm` caps the player's weapon charge rate at 50 %. In the original an
   ion storm halves the reactor power of both ships for the whole fight, so the player has to
   choose which systems stay powered.
@@ -242,6 +242,21 @@ out of it. Each task is written so that one agent can take it on its own.
   weapons, engines, piloting, shields, oxygen last), and frees them when the ship is no longer
   at a storm beacon. HazardSystem applies it to both ships every combat frame, `jumpTo` after
   every jump. The power panel shows locked bars in blue. Test: `HazardSystem.test.ts`.
+
+### [x] P1-19 Crew walk through walls; boarders cannot be ordered (found during P2-6)
+- The only `Pathfinder` was built from the player's template at run start. Enemy crew got one
+  straight waypoint from `EnemyAISystem.sendCrewTo` and walked through walls; door states of both
+  ships were merged by roomId (ids collide between ships); and any two adjacent rooms with a door
+  counted as connected along the whole wall, not only at the door tile.
+- Our boarders on the enemy ship could be neither selected nor ordered (selection and right-click
+  only knew the player ship). In the original you command boarding parties like your crew.
+- **Done:** `Pathfinder` takes rooms and door tiles (`PathRoom`, `PathDoor`); crossing into
+  another room needs a door at that tile, airlocks are never walkable. `logic/ShipPaths`
+  (`shipOrigin`, `tileAt`, `shipPathfinder`, `findCrewPath`) builds it from a ship's Room and
+  Door components on demand. `MovementSystem` right-click works on whichever ship was clicked and
+  orders our selected crew standing there; `SelectionSystem` selects our boarders
+  (`ShipQueries.crewFaction`); enemy crew AI walks real paths. No pathfinder is injected any
+  more (GameSystems, RunSetup). Test: `MovementSystem.test.ts`; `InputStub` can click.
 
 ---
 

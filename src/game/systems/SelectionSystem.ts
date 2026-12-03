@@ -1,11 +1,10 @@
 import { TILE_SIZE } from '../constants';
 import { Crew } from '../components/CrewComponent';
-import { Faction } from '../components/FactionComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
-import { Room } from '../components/RoomComponent';
 import { Selectable } from '../components/SelectableComponent';
-import { ownedBy } from '../logic/ShipQueries';
+import { crewFaction } from '../logic/ShipQueries';
+import { shipOrigin } from '../logic/ShipPaths';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
 
@@ -13,7 +12,8 @@ import type { IWorld } from '../../engine/IWorld';
  * Handles crew selection via left mouse click.
  *
  * Rules:
- *  - Only PLAYER faction crew may be selected. ENEMY crew are always deselected.
+ *  - Only our crew may be selected (crewFaction: also our boarders on the enemy ship).
+ *    ENEMY crew are always deselected.
  *  - On every left-click, derives each crew member's ship pixel origin dynamically
  *    (via OwnerComponent → any owned room) so the grid conversion is correct for
  *    any ship position — fixing the bug where selection coords were hardcoded to
@@ -31,10 +31,7 @@ export class SelectionSystem {
 
     // ── Cursor: pointer when hovering a PLAYER crew member ───────────────────
     for (const entity of world.query([Crew, Selectable, Position, Owner])) {
-      const ownerComp = world.get(entity, Owner);
-      if (ownerComp === undefined) continue;
-      const faction = world.get(ownerComp.shipEntity, Faction);
-      if (faction?.id !== 'PLAYER') continue;
+      if (crewFaction(world, entity) !== 'PLAYER') continue;
 
       const pos = world.get(entity, Position);
       if (pos === undefined) continue;
@@ -55,15 +52,14 @@ export class SelectionSystem {
       const selectable = world.get(entity, Selectable);
       if (ownerComp === undefined || selectable === undefined) continue;
 
-      const faction = world.get(ownerComp.shipEntity, Faction);
-      if (faction?.id !== 'PLAYER') {
-        // Enemy crew can never be selected.
+      if (crewFaction(world, entity) !== 'PLAYER') {
+        // Enemy crew can never be selected; our boarders on the enemy ship can.
         selectable.isSelected = false;
         continue;
       }
 
       // Derive ship pixel origin from any room owned by this crew's parent ship.
-      const origin = this.getShipOrigin(world, ownerComp.shipEntity);
+      const origin = shipOrigin(world, ownerComp.shipEntity);
       if (origin === null) { selectable.isSelected = false; continue; }
 
       // Convert click pixel → grid tile using the crew member's own ship origin.
@@ -78,23 +74,5 @@ export class SelectionSystem {
 
       selectable.isSelected = crewGridX === clickGridX && crewGridY === clickGridY;
     }
-  }
-
-  // ── Helpers ─────────────────────────────────────────────────────────────────
-
-  /**
-   * Derives the ship's pixel origin (top-left corner) by finding any room owned
-   * by the given ship entity and back-calculating:
-   *   originX = roomPos.x - room.x * TILE_SIZE
-   */
-  private getShipOrigin(world: IWorld, shipEntity: number): { x: number; y: number } | null {
-    for (const re of ownedBy(world, shipEntity, [Room, Position])) {
-      const pos  = world.get(re, Position);
-      const room = world.get(re, Room);
-      if (pos !== undefined && room !== undefined) {
-        return { x: pos.x - room.x * TILE_SIZE, y: pos.y - room.y * TILE_SIZE };
-      }
-    }
-    return null;
   }
 }

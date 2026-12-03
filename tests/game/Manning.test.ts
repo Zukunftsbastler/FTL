@@ -174,9 +174,11 @@ describe('enemy crew AI fills stations (P1-15)', () => {
     placeIn(world, zara, roomOf(world, enemy, 'OXYGEN').entity);
     new EnemyAISystem().update(world);
     expect(pathOf(krix)).toBe(0);
-    expect(pathOf(zara)).toBe(1);
+    // A real path through the door, ending on the centre tile of ENGINES.
     const engines = world.get(roomOf(world, enemy, 'ENGINES').entity, Room);
-    expect(world.get(zara, Pathfinding)?.targetX).toBe((engines?.x ?? -1) + 1);
+    const path    = world.get(zara, Pathfinding)?.path ?? [];
+    expect(path.length).toBeGreaterThan(1);
+    expect(path[path.length - 1]).toEqual({ x: (engines?.x ?? -1) + 1, y: (engines?.y ?? -1) + 1 });
   });
 
   it('one crew member leaves a station to repair an empty damaged room', () => {

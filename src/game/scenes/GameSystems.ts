@@ -1,5 +1,3 @@
-import { AssetLoader } from '../../utils/AssetLoader';
-import { Pathfinder } from '../../utils/Pathfinder';
 import { AugmentSystem } from '../systems/AugmentSystem';
 import { CloakingSystem } from '../systems/CloakingSystem';
 import { CombatSystem } from '../systems/CombatSystem';
@@ -36,7 +34,6 @@ import { IonSystem } from '../systems/IonSystem';
 import { FtlButton } from '../ui/FtlButton';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
-import type { ShipTemplate } from '../data/ShipTemplate';
 
 /**
  * Every system instance of the game. Created once; scenes pick the ones they run.
@@ -87,8 +84,6 @@ export interface GameSystems {
 /** Composition root: creates all systems. Systems talk through world events, not references. */
 export function createGameSystems(renderer: IRenderer, input: IInput): GameSystems {
   // Placeholder pathfinder until the first run picks a ship (RunSetup replaces it).
-  const kestrel = AssetLoader.getJSON<ShipTemplate[]>('ships')?.find((s) => s.id === 'kestrel_a');
-  if (kestrel === undefined) throw new Error('createGameSystems: kestrel_a template not found.');
 
   const targeting   = new TargetingSystem(input, renderer);
   const projectiles = new ProjectileSystem();
@@ -104,7 +99,7 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     power,
     doors:      new DoorSystem(input),
     selection:  new SelectionSystem(input),
-    movement:   new MovementSystem(input, new Pathfinder(kestrel.rooms, kestrel.doors)),
+    movement:   new MovementSystem(input),
     teleport:   new TeleportSystem(input),
     drones,
     cloaking:   new CloakingSystem(input),

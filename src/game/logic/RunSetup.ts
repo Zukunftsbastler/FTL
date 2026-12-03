@@ -1,6 +1,5 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { Run, createRunState } from '../resources/RunState';
-import { Pathfinder } from '../../utils/Pathfinder';
 import { ShipFactory } from '../world/ShipFactory';
 import { SectorGenerator } from '../world/SectorGenerator';
 import { rollRandomPlanet } from '../world/RandomPlanet';
@@ -15,14 +14,12 @@ import type { SectorTemplate } from '../data/SectorTemplate';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { StoryTemplate } from '../data/StoryTemplate';
 import type { DroneControlSystem } from '../systems/DroneControlSystem';
-import type { MovementSystem } from '../systems/MovementSystem';
 import type { VictorySystem } from '../systems/VictorySystem';
 
 /** Systems that hold run-scoped state and are reset when a run starts. */
 export interface RunDeps {
   readonly victory:  VictorySystem;
   readonly drones:   DroneControlSystem;
-  readonly movement: MovementSystem;
 }
 
 const STORY_POOL = [
@@ -78,9 +75,6 @@ export function startNewRun(
 
   // ── Player ship ────────────────────────────────────────────────────────────
   const shipTpl = (AssetLoader.getJSON<ShipTemplate[]>('ships') ?? []).find((s) => s.id === shipId);
-  if (shipTpl !== undefined) {
-    deps.movement.setPathfinder(new Pathfinder(shipTpl.rooms, shipTpl.doors));
-  }
   const origin = computeShipOrigin(
     'PLAYER',
     computeGridSize(shipTpl?.rooms ?? []),
