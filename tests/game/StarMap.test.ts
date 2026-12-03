@@ -67,6 +67,15 @@ describe('generateStarMap', () => {
     }
   });
 
+  // P3-3: distress calls are a minority (about one beacon in seven, as in the original); they
+  // only stand out because, unlike the rest, they are visible from the start.
+  it('about one beacon in seven is a distress call', () => {
+    const inner = maps.flatMap((m) => m.nodes.slice(1, -1));
+    const share = inner.filter((n) => n.nodeType === 'DISTRESS').length / inner.length;
+    expect(share).toBeGreaterThan(0.08);
+    expect(share).toBeLessThan(0.22);
+  });
+
   it('extra edges do not cross (only START\'s forced second edge may)', () => {
     for (const map of maps) {
       const extra = map.edges.filter(([a, b]) => a !== 0 && b !== 0);

@@ -520,7 +520,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   charge bars clamp, the FTL charge bar no longer covers its tooltip, Lanius and Crystal have crew colours.
   Power-panel labels are horizontal at 11 px (the rotated 8 px ones were unreadable).
 
-### [x] P3-2 Combat HUD
+### [x] P3-2 Combat HUD — 691bc1c
 - Left pillar is ~80 % empty; crew roster HP bars overlap the names.
 - Power panel: rotated 8–9 px labels are unreadable.
 - Room labels are clipped ("PILOTIN", "LOAKING"); power shown as ASCII `[||]`.
@@ -550,10 +550,17 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   legal link moved to the bottom-right corner (free on every screen). The rotated power-panel
   labels were already fixed in P3-1; the stray divider above the power panel is gone.
 
-### [ ] P3-3 Star map
+### [x] P3-3 Star map
 - The bright galaxy outshines the beacons; dim/blur the background behind the graph.
 - The "STAR MAP" title is drawn and then painted over by the map.
 - Almost every visible beacon is `[DISTRESS]` — check the generator's distribution.
+- **Done:** The background is dimmed (backdrop colour at 55 %) before edges and beacons are
+  drawn. The title and the jump hint sit in a panel at the top centre, drawn after the map
+  (the out-of-fuel panel moved below it). The distribution was fine: about 15 % distress calls
+  (new test over 60 seeded maps). They stood out because, as in the original, they are visible
+  from the start while other beacons stay hidden, and each carried a "Beacon N" name. As in the
+  original only START and EXIT/FLAGSHIP are named now; other beacons show just their tag and
+  hazard (`ION STORM`, no underscore).
 
 ### [ ] P3-4 Hangar, Events, Tutorial
 - Hangar: ship preview overflows its frame into title and stats; right half of the screen is empty.

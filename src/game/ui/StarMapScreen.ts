@@ -22,6 +22,11 @@ const LABEL_FONT = font('sm', 'semibold');
 const TAG_FONT   = font('xs', 'bold');
 
 const REBEL_FILL = withAlpha(COLOR.danger, 0.3);
+/** Darkens the sector background so beacons, edges and labels stand out against it. */
+const BACKGROUND_DIM = withAlpha(COLOR.backdrop, 0.55);
+/** Title panel at the top centre. */
+const TITLE_H    = 58;
+const TITLE_HINT = 'Click a connected beacon to jump (costs 1 fuel)';
 
 const HAZARD_COLORS: Record<HazardType, string> = {
   ASTEROIDS:   COLOR.textMuted,
@@ -80,6 +85,7 @@ export class StarMapScreen {
     let action: StarMapAction | null = null;
 
     r.drawCanvas(this.background(map, width, height), 0, 0);
+    r.drawRect(0, 0, width, height, BACKGROUND_DIM, true);
     this.drawRebelFleet(world, map, height);
     this.drawEdges(map, jumpable);
     const hasScanners = findPlayerShip(world)?.ship.augments.includes('long_range_scanners') ?? false;
@@ -87,6 +93,7 @@ export class StarMapScreen {
     this.drawPlayerIcon(run, map);
     this.drawQuestMarkers(run, map);
     this.drawSectorPanel(world, run, map, height);
+    this.drawTitle(width);
 
     const shipButton = this.drawResourcePanel(world, interactive);
     if (clicked && inside(mouse, shipButton)) {
@@ -179,15 +186,18 @@ export class StarMapScreen {
       return;
     }
 
-    // VISIBLE or VISITED: full information.
+    // VISIBLE or VISITED: full information. Only START and EXIT carry a name, as in the
+    // original; other beacons show what they hold (until visited).
     this.drawDiamond(x, y, nodeFill(run, node));
-    r.drawText(node.label, x, below, LABEL_FONT, node.isExit ? COLOR.warning : COLOR.text, 'center');
-    if (node.visibility === 'VISITED') return;
-    const tag = node.isExit ? undefined : TYPE_TAG[node.nodeType];
-    if (tag !== undefined) r.drawText(tag.text, x, below + 13, TAG_FONT, tag.color, 'center');
-    if (node.hazard !== null) {
-      r.drawText(`⚡${node.hazard}`, x, y + NODE_RADIUS + (node.isExit ? 29 : 42), TAG_FONT, HAZARD_COLORS[node.hazard], 'center');
+    const lines: Array<{ text: string; font: string; color: string }> = [];
+    const named = node.id === 0 || node.isExit;
+    if (named) lines.push({ text: node.label, font: LABEL_FONT, color: node.isExit ? COLOR.warning : COLOR.text });
+    if (node.visibility !== 'VISITED') {
+      const tag = node.isExit ? undefined : TYPE_TAG[node.nodeType];
+      if (tag !== undefined) lines.push({ text: tag.text, font: TAG_FONT, color: tag.color });
+      if (node.hazard !== null) lines.push({ text: `⚡ ${node.hazard.replace('_', ' ')}`, font: TAG_FONT, color: HAZARD_COLORS[node.hazard] });
     }
+    lines.forEach((line, i) => r.drawText(line.text, x, below + i * 13, line.font, line.color, 'center'));
   }
 
   /** Drop shadow, filled diamond, white border. */
@@ -251,10 +261,20 @@ export class StarMapScreen {
     return button;
   }
 
+  /** Top centre: screen title and how to jump. */
+  private drawTitle(width: number): void {
+    const r = this.renderer;
+    const w = Math.max(r.measureText('STAR MAP', font('lg', 'bold')), r.measureText(TITLE_HINT, font('xs'))) + SPACE.xl * 2;
+    const x = Math.round(width / 2 - w / 2);
+    UIRenderer.drawSciFiPanel(r.getContext(), x, 0, w, TITLE_H, { chamfer: 8 });
+    r.drawText('STAR MAP', width / 2, 27, font('lg', 'bold'), COLOR.text, 'center');
+    r.drawText(TITLE_HINT, width / 2, 46, font('xs'), COLOR.textMuted, 'center');
+  }
+
   /** Out of fuel: jumps are blocked; WAIT is the only way on. Returns the WAIT button. */
   private drawOutOfFuelPanel(width: number): Rect {
     const r  = this.renderer;
-    const PW = 500, PH = 118, PY = 16;
+    const PW = 500, PH = 118, PY = TITLE_H + SPACE.sm;
     const PX = Math.round(width / 2 - PW / 2);
     UIRenderer.drawSciFiPanel(r.getContext(), PX, PY, PW, PH, { borderColor: COLOR.danger });
     r.drawText('OUT OF FUEL', width / 2, PY + 30, font('lg', 'bold'), COLOR.danger, 'center');
