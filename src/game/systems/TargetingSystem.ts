@@ -1,5 +1,6 @@
 import { roomAt } from '../logic/ShipRooms';
-import { WEAPON_BOX_H, WEAPON_BOX_MARGIN, WEAPON_BOX_W, computeWeaponBar } from '../logic/CombatLayout';
+import { weaponSlotAt } from '../logic/CombatHud';
+import { playerRack } from '../logic/PlayerHud';
 import { WeaponPowerRequest } from '../intents/WeaponPowerRequest';
 import { WeaponTargetRequest } from '../intents/WeaponTargetRequest';
 import { canPowerWeapon, playerWeapons, type PlayerWeapon } from '../logic/PlayerWeapons';
@@ -37,7 +38,7 @@ export class TargetingSystem {
     if (targeting.selectedWeapon !== null && !weapons.some((w) => w.entity === targeting.selectedWeapon)) {
       targeting.selectedWeapon = null;
     }
-    const hovered = this.weaponUnderMouse(weapons);
+    const hovered = this.weaponUnderMouse(world, weapons);
 
     this.updateCursor(world, hovered, targeting.selectedWeapon !== null);
 
@@ -94,18 +95,11 @@ export class TargetingSystem {
     }
   }
 
-  private weaponUnderMouse(weapons: PlayerWeapon[]): PlayerWeapon | null {
-    const { width, height } = this.renderer.getCanvasSize();
-    const bar   = computeWeaponBar(weapons.length, width, height);
+  private weaponUnderMouse(world: IWorld, weapons: PlayerWeapon[]): PlayerWeapon | null {
     const mouse = this.input.getMousePosition();
-    for (let i = 0; i < weapons.length; i++) {
-      const bx = bar.startX + i * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
-      if (mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W &&
-          mouse.y >= bar.y && mouse.y <= bar.y + WEAPON_BOX_H) {
-        return weapons[i];
-      }
-    }
-    return null;
+    const rack  = playerRack(world, this.renderer.getCanvasSize().height);
+    const i = weaponSlotAt(rack.layout, mouse.x, mouse.y);
+    return i === null ? null : (weapons[i] ?? null);
   }
 
   private enemyRoomAt(world: IWorld, mx: number, my: number): Entity | null {

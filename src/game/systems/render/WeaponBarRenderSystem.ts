@@ -1,26 +1,24 @@
-import { UIRenderer } from '../../../engine/ui/UIRenderer';
-import { COLOR, PIP, font, withAlpha } from '../../../engine/ui/Theme';
-import {
-  WEAPON_BOX_H,
-  WEAPON_BOX_W,
-  computeWeaponBar,
-  weaponBoxX,
-} from '../../logic/CombatLayout';
-import { playerWeapons } from '../../logic/PlayerWeapons';
-import { SYSPANEL_X, SYSTEM_COL_W, playerPanelSystems } from '../../logic/PowerPanel';
+import { COLOR, PIP, font } from '../../../engine/ui/Theme';
+import { chamferedRect, drawPlate } from '../../art/HudArt';
+import { playerConsole, playerRack } from '../../logic/PlayerHud';
 import { Targeting } from '../../resources/TargetingState';
 import { weaponDisplayName } from './WeaponName';
 import { UiAnchors } from '../../resources/UiAnchors';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-const NAME_FONT = font('sm', 'semibold');
+const NAME_FONT = font('xs', 'bold');
 const CHARGE_H  = 6;
-const PAD       = 8;
+const PAD       = 10;
+const BAR_SIZE  = 11;
+const TRENCH_W  = 6;
+const LIT_W     = 3;
 
 /**
- * Weapon boxes at the bottom centre (name, power, charge bar, selection highlight) and the
- * power lines from the WEAPONS system column to each box. Clicks: TargetingSystem.
+ * Weapon rack attached to the power console (geometry: logic/CombatHud). A bus runs from the
+ * WEAPONS column along the bottom into the rack and up to every slot; it is lit as far as the
+ * last powered weapon. Each slot shows name, power bars, charge and the selection.
+ * Clicks: TargetingSystem.
  */
 export class WeaponBarRenderSystem {
   private readonly renderer: IRenderer;
@@ -30,76 +28,88 @@ export class WeaponBarRenderSystem {
   }
 
   update(world: IWorld): void {
-    const weapons = playerWeapons(world).map(({ entity, weapon }) => [entity, weapon] as const);
+    const { height } = this.renderer.getCanvasSize();
+    const console = playerConsole(world, height);
+    const { layout, weapons } = playerRack(world, height, console);
     if (weapons.length === 0) return;
 
-    const { width, height } = this.renderer.getCanvasSize();
-    const bar = computeWeaponBar(weapons.length, width, height);
-    world.resource(UiAnchors)['weapons'] = { x: bar.startX, y: bar.y, w: bar.totalW, h: WEAPON_BOX_H };
+    const anchors = world.resource(UiAnchors);
+    const p = layout.plate;
+    anchors['weapons'] = p;
+    drawPlate(this.renderer, [
+      { x: p.x, y: p.y }, { x: p.x + p.w - 20, y: p.y }, { x: p.x + p.w, y: p.y + 20 }, { x: p.x + p.w, y: height + 10 }, { x: p.x, y: height + 10 },
+    ]);
 
-    const selected   = world.resource(Targeting).selectedWeapon;
-    const chargeBarY = bar.y + WEAPON_BOX_H - PAD - CHARGE_H;
-    const chargeBarW = WEAPON_BOX_W - PAD * 2;
-    const ctx        = this.renderer.getContext();
+    this.drawBus(console.layout.busY, console.layout.conduitY, console, layout.slots.map((s) => s.x + s.w / 2), weapons.map((w) => w.weapon.isPowered));
 
-    for (let i = 0; i < weapons.length; i++) {
-      const [entity, weapon] = weapons[i];
-      const bx = weaponBoxX(bar.startX, i);
-      const by = bar.y;
-      world.resource(UiAnchors)[`weapon_${weapon.templateId}`] = { x: bx, y: by, w: WEAPON_BOX_W, h: WEAPON_BOX_H };
-
+    const selected = world.resource(Targeting).selectedWeapon;
+    weapons.forEach(({ entity, weapon }, i) => {
+      const s = layout.slots[i];
+      anchors[`weapon_${weapon.templateId}`] = s;
       const isSelected = entity === selected;
-      const fill = isSelected ? COLOR.insetHover : COLOR.inset;
-      UIRenderer.drawSciFiPanel(ctx, bx, by, WEAPON_BOX_W, WEAPON_BOX_H, {
-        fillTop: fill, fillBottom: fill,
-        borderColor: isSelected ? COLOR.accent : weapon.isPowered ? COLOR.positive : COLOR.border,
+      const lit = weapon.isPowered;
+      drawPlate(this.renderer, chamferedRect(s.x, s.y, s.w, s.h, { tl: 6, br: 6 }), {
+        radius: 2,
+        border: isSelected ? COLOR.accent : lit ? COLOR.power : COLOR.divider,
+        fillTop: isSelected ? COLOR.insetHover : COLOR.inset, fillBottom: COLOR.inset,
       });
+      this.renderer.drawText(weaponDisplayName(weapon.templateId).toUpperCase(), s.x + PAD, s.y + 19, NAME_FONT,
+        lit ? COLOR.text : COLOR.textMuted, 'left');
 
-      const textColor = weapon.isPowered ? COLOR.text : COLOR.textDim;
-      this.renderer.drawText(weaponDisplayName(weapon.templateId), bx + PAD, by + 18, NAME_FONT, textColor, 'left');
-
-      // Power toggle indicator, top-right.
-      const pipSize = 10;
-      const pipX = bx + WEAPON_BOX_W - PAD - pipSize;
-      const pipY = by + PAD;
-      const toggle = weapon.userPowered ? PIP.powered : PIP.empty;
-      this.renderer.drawRect(pipX, pipY, pipSize, pipSize, toggle.fill, true);
-      this.renderer.drawRect(pipX, pipY, pipSize, pipSize, toggle.border, false);
-
-      const powColor = weapon.isPowered ? COLOR.power : COLOR.textDim;
-      this.renderer.drawText('●'.repeat(weapon.powerRequired), bx + PAD, by + 34, font('xs'), powColor, 'left');
-
-      this.renderer.drawRect(bx + PAD, chargeBarY, chargeBarW, CHARGE_H, COLOR.powerEmpty, true);
-      if (weapon.maxCharge > 0) {
-        const fillW = Math.round(Math.min(1, weapon.charge / weapon.maxCharge) * chargeBarW);
-        const full  = weapon.charge >= weapon.maxCharge;
-        if (fillW > 0) this.renderer.drawRect(bx + PAD, chargeBarY, fillW, CHARGE_H, full ? COLOR.positive : COLOR.accent, true);
+      // One bar per power the weapon needs, right-aligned; lit while the weapon is powered.
+      const style = weapon.userPowered ? (lit ? PIP.powered : PIP.empty) : PIP.empty;
+      for (let b = 0; b < weapon.powerRequired; b++) {
+        const bx = s.x + s.w - PAD - BAR_SIZE - b * (BAR_SIZE + 3);
+        this.renderer.drawRect(bx, s.y + 9, BAR_SIZE, BAR_SIZE, style.fill, true);
+        this.renderer.drawRect(bx, s.y + 9, BAR_SIZE, BAR_SIZE, style.border, false);
       }
-    }
 
-    this.drawPowerLines(world, weapons.map(([, w]) => w.isPowered), bar.startX, bar.y, height);
+      const barX = s.x + PAD, barW = s.w - PAD * 2, barY = s.y + s.h - PAD - CHARGE_H;
+      this.renderer.drawRect(barX, barY, barW, CHARGE_H, COLOR.powerEmpty, true);
+      if (weapon.maxCharge > 0) {
+        const frac = Math.min(1, weapon.charge / weapon.maxCharge);
+        const fillW = Math.round(frac * barW);
+        if (fillW > 0) this.renderer.drawRect(barX, barY, fillW, CHARGE_H, frac >= 1 ? COLOR.positive : COLOR.accent, true);
+      }
+    });
   }
 
-  /** Lines from the bottom of the WEAPONS system column to each weapon box. */
-  private drawPowerLines(world: IWorld, powered: boolean[], startX: number, boxY: number, canvasH: number): void {
-    const wSysIdx = playerPanelSystems(world).findIndex(({ system }) => system.type === 'WEAPONS');
-    if (wSysIdx < 0) return;
+  /**
+   * From the WEAPONS column's riser down to the bus line, along the bottom into the rack and up
+   * into each slot. Lit as far as the last powered weapon.
+   */
+  private drawBus(
+    busY: number, conduitY: number, console: ReturnType<typeof playerConsole>,
+    slotCx: readonly number[], powered: readonly boolean[],
+  ): void {
+    const wi  = console.systems.findIndex(({ system }) => system.type === 'WEAPONS');
+    const col = wi >= 0 ? console.layout.columns[wi] : undefined;
+    if (col === undefined || slotCx.length === 0) return;
+    const ctx = this.renderer.getContext();
+    const slotBottom = this.renderer.getCanvasSize().height - 30;
+    const litLast = powered.lastIndexOf(true);
 
-    const colX   = SYSPANEL_X + wSysIdx * SYSTEM_COL_W + Math.round(SYSTEM_COL_W / 2);
-    const colBot = canvasH;    // the system columns reach down to the canvas bottom
-    const ctx    = this.renderer.getContext();
-
-    for (let i = 0; i < powered.length; i++) {
-      const boxCX = weaponBoxX(startX, i) + Math.round(WEAPON_BOX_W / 2);
-      ctx.save();
-      ctx.strokeStyle = powered[i] ? withAlpha(COLOR.power, 0.75) : withAlpha(COLOR.power, 0.25);
-      ctx.lineWidth   = powered[i] ? 2 : 1;
-      ctx.setLineDash(powered[i] ? [] : [4, 4]);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const run = (toIndex: number, width: number, color: string): void => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
       ctx.beginPath();
-      ctx.moveTo(colX, colBot);
-      ctx.lineTo(boxCX, boxY + WEAPON_BOX_H);
+      ctx.moveTo(col.cx, conduitY);
+      ctx.lineTo(col.cx, busY);
+      ctx.lineTo(slotCx[toIndex], busY);
       ctx.stroke();
-      ctx.restore();
-    }
+      for (let i = 0; i <= toIndex; i++) {
+        if (color === COLOR.power && !powered[i]) continue;
+        ctx.beginPath();
+        ctx.moveTo(slotCx[i], busY);
+        ctx.lineTo(slotCx[i], slotBottom);
+        ctx.stroke();
+      }
+    };
+    run(slotCx.length - 1, TRENCH_W, PIP.used.fill);
+    if (litLast >= 0) run(litLast, LIT_W, COLOR.power);
+    ctx.restore();
   }
 }

@@ -1,6 +1,6 @@
-import { FTL_BUTTON, ftlButtonX } from '../logic/CombatLayout';
-import { UIRenderer } from '../../engine/ui/UIRenderer';
-import { COLOR, withAlpha } from '../../engine/ui/Theme';
+import { COLOR, font } from '../../engine/ui/Theme';
+import { drawPlate, chamferedRect } from '../art/HudArt';
+import { computeTopHud, inRect, type TopHudLayout } from '../logic/CombatHud';
 import { FtlJumpRequest } from '../intents/FtlJumpRequest';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { UiAnchors } from '../resources/UiAnchors';
@@ -8,11 +8,9 @@ import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 
-const { w: FTL_BTN_W, h: FTL_BTN_H, top: FTL_BTN_TOP } = FTL_BUTTON;
-
 /**
- * The FTL button in the combat top bar: shows the charge and, once fully charged, emits
- * FtlJumpRequest on click. CombatScene executes the escape.
+ * The FTL plate in the combat HUD (logic/CombatHud): drive charge bar and the JUMP button,
+ * which emits FtlJumpRequest on click once fully charged. CombatScene executes the escape.
  */
 export class FtlButton {
   private readonly input:    IInput;
@@ -25,44 +23,43 @@ export class FtlButton {
 
   update(world: IWorld): void {
     const ftlCharge = findPlayerShip(world)?.ship.ftlCharge ?? 0;
-    this.drawButton(world, ftlCharge);
+    const layout    = computeTopHud(this.renderer.getCanvasSize().width);
+    this.draw(world, layout, ftlCharge);
 
-    if (ftlCharge >= 1.0 && this.input.isMouseJustPressed(0) && this.isHovered()) {
+    if (ftlCharge >= 1.0 && this.input.isMouseJustPressed(0) && this.isHovered(layout)) {
       world.emit(FtlJumpRequest, {});
       this.input.consumeMouse(0);
     }
   }
 
-  private buttonX(): number {
-    return ftlButtonX(this.renderer.getCanvasSize().width);
-  }
-
-  private isHovered(): boolean {
-    const bx = this.buttonX();
+  private isHovered(layout: TopHudLayout): boolean {
     const mouse = this.input.getMousePosition();
-    return mouse.x >= bx && mouse.x <= bx + FTL_BTN_W &&
-           mouse.y >= FTL_BTN_TOP && mouse.y <= FTL_BTN_TOP + FTL_BTN_H;
+    return inRect(layout.jump, mouse.x, mouse.y);
   }
 
-  private drawButton(world: IWorld, ftlCharge: number): void {
-    const bx    = this.buttonX();
-    const by    = FTL_BTN_TOP;
-    const ctx   = this.renderer.getContext();
-    world.resource(UiAnchors)['ftl_button'] = { x: bx, y: by, w: FTL_BTN_W, h: FTL_BTN_H };
+  private draw(world: IWorld, layout: TopHudLayout, ftlCharge: number): void {
+    const { ftl, jump, ftlCharge: bar } = layout;
+    world.resource(UiAnchors)['ftl_button'] = ftl;
     const isReady = ftlCharge >= 1.0;
-    const label   = isReady ? 'FTL ESCAPE' : 'FTL CHARGING';
+    const hovered = this.isHovered(layout);
 
-    // Beveled button — cyan when ready, dark when charging.
-    UIRenderer.drawBeveledButton(ctx, bx, by, FTL_BTN_W, FTL_BTN_H, label, isReady);
+    drawPlate(this.renderer, [
+      { x: ftl.x, y: -10 }, { x: ftl.x + ftl.w, y: -10 }, { x: ftl.x + ftl.w, y: ftl.h - 18 },
+      { x: ftl.x + ftl.w - 18, y: ftl.h }, { x: ftl.x + 18, y: ftl.h }, { x: ftl.x, y: ftl.h - 18 },
+    ]);
+    this.renderer.drawText('FTL DRIVE', bar.x, 26, font('xs', 'bold'), COLOR.textMuted, 'left');
+    this.renderer.drawText(isReady ? 'READY' : `${Math.round(ftlCharge * 100)}%`, bar.x + bar.w, 26,
+      font('xs', 'bold'), isReady ? COLOR.accent : COLOR.textDim, 'right');
+    this.renderer.drawRect(bar.x, bar.y, bar.w, bar.h, COLOR.powerEmpty, true);
+    this.renderer.drawRect(bar.x, bar.y, Math.round(bar.w * Math.min(1, ftlCharge)), bar.h, COLOR.accent, true);
 
-    // Charge bar inside the button, below the tooltip.
-    if (ftlCharge > 0 && !isReady) {
-      this.renderer.drawRect(bx, by,
-        Math.round(FTL_BTN_W * ftlCharge), FTL_BTN_H, withAlpha(COLOR.warning, 0.25), true);
-    }
+    drawPlate(this.renderer, chamferedRect(jump.x, jump.y, jump.w, jump.h, { tl: 6, br: 6 }), isReady
+      ? { radius: 2, border: hovered ? COLOR.accentHover : COLOR.accent, fillTop: hovered ? COLOR.accentHover : COLOR.accent, fillBottom: COLOR.accent }
+      : { radius: 2, border: COLOR.divider, fillTop: COLOR.inset, fillBottom: COLOR.inset });
+    this.renderer.drawText('JUMP', jump.x + jump.w / 2, jump.y + jump.h / 2 + 5, font('md', 'bold'),
+      isReady ? COLOR.textOnAccent : COLOR.textDim, 'center');
 
-    // Tooltip on hover.
-    if (this.isHovered()) {
+    if (hovered) {
       const mouse = this.input.getMousePosition();
       const tip = isReady
         ? 'Click to escape combat via FTL jump.'

@@ -1,25 +1,30 @@
-import { SPACE } from '../../../engine/ui/Theme';
-import { LEFT_PANEL_W, TOP_BAR_H } from '../../logic/CombatLayout';
+import { TOP_BAR_H } from '../../logic/CombatLayout';
 
 /**
- * Geometry of the crew column: the crew list in the top-left corner, as tall as the crew
- * needs, and the skill sheet of the selected crew member right below it.
+ * Geometry of the crew column: crew cards hanging from a rail at the left edge, one per crew
+ * member, and the skill sheet of the selected crew member right below them.
  */
 export const ROSTER = {
-  x:        SPACE.xs,
-  y:        TOP_BAR_H + SPACE.sm,
-  w:        LEFT_PANEL_W - SPACE.xs * 2,
-  headerH:  22,
-  rowH:     30,
-  rowGap:   4,
-  rowPad:   6,
-  barH:     4,
+  /** The rail runs down at this x, from the status plate to the last card. */
+  railX:    6,
+  x:        14,
+  y:        TOP_BAR_H + 14,
+  w:        162,
+  rowH:     40,
+  rowGap:   6,
+  /** Portrait box at the card's left. */
+  portrait: 32,
+  barH:     6,
   /** The original caps a crew at eight. */
   maxRows:  8,
 } as const;
 
+/** Top of card `i`. */
+export function rosterRowY(i: number): number {
+  return ROSTER.y + i * (ROSTER.rowH + ROSTER.rowGap);
+}
+
 /** Y of the bottom edge of the crew list for `rows` crew members. */
 export function rosterBottom(rows: number): number {
-  const shown = Math.min(rows, ROSTER.maxRows);
-  return ROSTER.y + ROSTER.headerH + shown * (ROSTER.rowH + ROSTER.rowGap) + SPACE.xs;
+  return rosterRowY(Math.min(rows, ROSTER.maxRows)) - ROSTER.rowGap;
 }

@@ -9,14 +9,14 @@ import type { FactionComponent } from '../components/FactionComponent';
  * ShipFactory callers / ShipLayoutSystem place ships with the same functions.
  */
 
-/** Height of the top resource bar. */
-export const TOP_BAR_H = 50;
+/** Height of the top status plate (CombatHud); ships stay below it. */
+export const TOP_BAR_H = 66;
 /** Width of the crew list at the left edge; ships stay right of it. */
 export const LEFT_PANEL_W = 180;
 /** Least space between a ship's hull and the edge of the safe zone. */
 export const SHIP_EDGE_GAP = 16;
-/** Height of the bottom HUD strip (reactor + systems + weapons). */
-export const BOTTOM_HUD_H = 110;
+/** Height of the bottom power console and weapon rack (CombatHud); ships stay above it. */
+export const BOTTOM_HUD_H = 118;
 
 /** Canvas area not covered by any HUD panel, in CSS pixels. */
 export interface SafeZone {
@@ -136,51 +136,4 @@ export function computeShipOrigin(
     ? computeShipOrigins(footprint, null, safe)
     : computeShipOrigins(null, footprint, safe);
   return (faction === 'PLAYER' ? origins.player : origins.enemy) ?? { x: safe.x, y: safe.y };
-}
-
-/** Width of the enemy status panel at the right end of the top bar. */
-export const ENEMY_PANEL_W = 300;
-
-/** FTL button in the top bar, just left of the enemy panel. */
-export const FTL_BUTTON = {
-  w:   160,
-  h:   40,
-  /** Centres the button in the top bar. */
-  top: (TOP_BAR_H - 40) / 2,
-  /** Gap between the button and the enemy panel. */
-  gap: 8,
-} as const;
-
-/** Left edge of the FTL button on a canvas `canvasW` wide. */
-export function ftlButtonX(canvasW: number): number {
-  return canvasW - ENEMY_PANEL_W - FTL_BUTTON.gap - FTL_BUTTON.w;
-}
-
-// ── Weapon bar (bottom centre) ────────────────────────────────────────────────
-
-export const WEAPON_BOX_W      = 130;
-export const WEAPON_BOX_H      = 65;
-export const WEAPON_BOX_MARGIN = 8;
-/** Distance of the weapon boxes from the bottom of the canvas. */
-export const WEAPON_BOX_BOTTOM = 10;
-
-/** Geometry of the weapon bar for `count` weapon boxes, centred horizontally. */
-export interface WeaponBarLayout {
-  readonly startX: number;
-  readonly y: number;
-  readonly totalW: number;
-}
-
-export function computeWeaponBar(count: number, canvasW: number, canvasH: number): WeaponBarLayout {
-  const totalW = count * (WEAPON_BOX_W + WEAPON_BOX_MARGIN) - WEAPON_BOX_MARGIN;
-  return {
-    startX: count > 0 ? Math.round(canvasW / 2 - totalW / 2) : WEAPON_BOX_MARGIN,
-    y:      canvasH - WEAPON_BOX_H - WEAPON_BOX_BOTTOM,
-    totalW,
-  };
-}
-
-/** Left edge of weapon box `index` in a bar starting at `startX`. */
-export function weaponBoxX(startX: number, index: number): number {
-  return startX + index * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
 }

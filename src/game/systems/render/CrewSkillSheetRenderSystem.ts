@@ -1,4 +1,4 @@
-import { UIRenderer } from '../../../engine/ui/UIRenderer';
+import { chamferedRect, drawPlate } from '../../art/HudArt';
 import { COLOR, SPACE, font, healthColor } from '../../../engine/ui/Theme';
 import { playerCrew } from '../../logic/CrewVisibility';
 import { ROSTER, rosterBottom } from './CrewRosterLayout';
@@ -47,7 +47,9 @@ export class CrewSkillSheetRenderSystem {
     const x = ROSTER.x, w = ROSTER.w, h = PANEL_H;
     const px = x + 8;
 
-    UIRenderer.drawSciFiPanel(this.renderer.getContext(), x, y, w, h, { chamfer: 8 });
+    this.renderer.drawLine(ROSTER.railX, y - SPACE.sm, ROSTER.railX, y + 14, COLOR.border, 2);
+    this.renderer.drawLine(ROSTER.railX, y + 14, x, y + 14, COLOR.border, 2);
+    drawPlate(this.renderer, chamferedRect(x, y, w, h, { tr: 8, bl: 8 }), { radius: 2, border: COLOR.positive });
     this.renderer.drawText(`${crew.name}  [${crew.crewClass}]`, px, y + 18, PANEL_TITLE_F, COLOR.text, 'left');
     this.renderer.drawText(`Race: ${crew.race}`, px, y + 34, PANEL_TEXT_F, COLOR.textMuted, 'left');
 

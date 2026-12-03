@@ -1,7 +1,5 @@
-import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { BackgroundRenderSystem } from './render/BackgroundRenderSystem';
 import { CombatFxRenderSystem } from './render/CombatFxRenderSystem';
-import { CombatHudLayout } from './render/CombatHudLayout';
 import { CrewRenderSystem } from './render/CrewRenderSystem';
 import { CrewRosterRenderSystem } from './render/CrewRosterRenderSystem';
 import { CrewSkillSheetRenderSystem } from './render/CrewSkillSheetRenderSystem';
@@ -24,9 +22,6 @@ import type { IWorld } from '../../engine/IWorld';
  * Read-only: no layer mutates game state (they only register tutorial UI anchors).
  */
 export class RenderSystem {
-  private readonly renderer: IRenderer;
-  private readonly hudLayout = new CombatHudLayout();
-
   // ── World layers ──
   private readonly background: BackgroundRenderSystem;
   private readonly hulls:      HullRenderSystem;
@@ -48,7 +43,6 @@ export class RenderSystem {
     renderer: IRenderer,
     input: IInput,
   ) {
-    this.renderer   = renderer;
     this.background = new BackgroundRenderSystem(renderer);
     this.hulls      = new HullRenderSystem(renderer);
     this.rooms      = new RoomRenderSystem(renderer);
@@ -57,7 +51,7 @@ export class RenderSystem {
     this.drones     = new DroneRenderSystem(renderer);
     this.combatFx   = new CombatFxRenderSystem(renderer);
     this.shields    = new ShieldRenderSystem(renderer);
-    this.topBar     = new TopBarRenderSystem(renderer, this.hudLayout);
+    this.topBar     = new TopBarRenderSystem(renderer);
     this.roster     = new CrewRosterRenderSystem(renderer);
     this.powerPanel = new PowerPanelRenderSystem(renderer, input);
     this.skillSheet = new CrewSkillSheetRenderSystem(renderer);
@@ -66,9 +60,6 @@ export class RenderSystem {
   }
 
   update(world: IWorld): void {
-    const { width, height } = this.renderer.getCanvasSize();
-    const hud = this.hudLayout.solve(width, height);
-
     // ── World, back to front ──
     this.background.update(world);
     this.hulls.update(world);
@@ -79,8 +70,7 @@ export class RenderSystem {
     this.combatFx.update(world);
     this.shields.update(world);
 
-    // ── HUD: panel frames first, then their content ──
-    UIRenderer.renderTree(this.renderer.getContext(), hud);
+    // ── HUD: plates that grow out of the screen edges (logic/CombatHud) ──
     this.topBar.update(world);
     this.roster.update(world);
     this.powerPanel.update(world);

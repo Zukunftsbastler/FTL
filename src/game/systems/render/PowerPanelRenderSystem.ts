@@ -1,33 +1,26 @@
-import { UIRenderer } from '../../../engine/ui/UIRenderer';
-import { COLOR, PIP, font, withAlpha } from '../../../engine/ui/Theme';
-import { BOTTOM_HUD_H } from '../../logic/CombatLayout';
+import { COLOR, PIP, withAlpha } from '../../../engine/ui/Theme';
+import { drawSystemIcon } from '../../art/ArtSprites';
+import { chamferedRect, drawPlate } from '../../art/HudArt';
+import { POWER_COLUMN, REACTOR_BAR, REACTOR_ROWS, inRect, type PowerColumn, type PowerConsoleLayout } from '../../logic/CombatHud';
+import { playerConsole } from '../../logic/PlayerHud';
 import { findPlayerShip } from '../../logic/ShipQueries';
-import {
-  SYSPANEL_PIP_GAP,
-  SYSPANEL_PIP_H,
-  SYSPANEL_PIP_W,
-  SYSPANEL_X,
-  SYSTEM_COL_W,
-  playerPanelSystems,
-} from '../../logic/PowerPanel';
 import { Reactor, type ReactorComponent } from '../../components/ReactorComponent';
 import { UiAnchors } from '../../resources/UiAnchors';
-import { SYSTEM_ABBREV } from './SystemLabels';
 import { systemPipStyle } from './SystemPips';
 import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
+import type { SystemComponent } from '../../components/SystemComponent';
 
-const REACTOR_PANEL_X = 4;
-const REACTOR_PANEL_W = 58;
-const REACTOR_PIP_W   = 10;
-const REACTOR_PIP_H   = 10;
-const REACTOR_PIP_GAP = 2;
-
+/** Width of the conduit trench and of the lit line inside it. */
+const TRENCH_W = 6;
+const LIT_W    = 3;
+const SUB_PIP_W = 18;
 
 /**
- * Bottom-left power HUD: reactor pips, a dashed energy line, and one column of power pips
- * per player system. Clicks on the columns are handled by PowerSystem (same geometry).
+ * Bottom-left power console (geometry: logic/CombatHud): the reactor tube, a conduit from it
+ * along the console and one column per system, so the conduit lights up as far as the systems
+ * that draw power. Sub-systems sit apart, without a conduit. Clicks: PowerPanelInputSystem.
  */
 export class PowerPanelRenderSystem {
   private readonly renderer: IRenderer;
@@ -44,110 +37,123 @@ export class PowerPanelRenderSystem {
     const reactor = world.get(player.entity, Reactor);
     if (reactor === undefined) return;
 
-    this.drawSystemColumns(world);
-    this.drawReactor(world, reactor);
-    this.drawEnergyFlowLine();
+    const { height } = this.renderer.getCanvasSize();
+    const { layout, systems, subsystems } = playerConsole(world, height);
+    const anchors = world.resource(UiAnchors);
+    anchors['reactor'] = layout.reactor;
+    const first = layout.columns[0];
+    const last  = layout.columns[layout.columns.length - 1];
+    if (first !== undefined && last !== undefined) {
+      anchors['systems'] = { x: first.hit.x, y: layout.plate.y, w: last.hit.x + last.hit.w - first.hit.x, h: layout.plate.h };
+    }
+
+    const p = layout.plate;
+    drawPlate(this.renderer, [
+      { x: -10, y: p.y }, { x: p.w - 20, y: p.y }, { x: p.w, y: p.y + 20 }, { x: p.w, y: height + 10 }, { x: -10, y: height + 10 },
+    ]);
+
+    this.drawConduit(layout, systems.map(({ system }) => system));
+    this.drawReactor(layout, reactor);
+    systems.forEach(({ system }, i) => this.drawColumn(layout, layout.columns[i], system));
+
+    if (subsystems.length > 0) {
+      this.renderer.drawLine(layout.separatorX, p.y + 22, layout.separatorX, height - 8, COLOR.divider, 1.5);
+      subsystems.forEach(({ system }, i) => this.drawSubColumn(layout, layout.subColumns[i], system));
+    }
   }
 
-  private drawSystemColumns(world: IWorld): void {
-    const { height: canvasH } = this.renderer.getCanvasSize();
-    const sysY0 = canvasH - BOTTOM_HUD_H + 6;
-    const mouse = this.input.getMousePosition();
+  /** Free bars lit at the bottom of the tube, bars out in the systems dark, storm-locked blue on top. */
+  private drawReactor(layout: PowerConsoleLayout, reactor: ReactorComponent): void {
+    const r = layout.reactor;
+    drawPlate(this.renderer, chamferedRect(r.x, r.y, r.w, r.h, { tl: 5, tr: 5 }),
+      { radius: 3, border: COLOR.divider, fillTop: COLOR.inset, fillBottom: COLOR.inset });
+    const free = reactor.currentPower;
+    const used = reactor.totalPower - reactor.currentPower - reactor.stormLocked;
+    for (let b = 0; b < reactor.totalPower; b++) {
+      const col = Math.floor(b / REACTOR_ROWS);
+      const row = b % REACTOR_ROWS;
+      const x = r.x + 5 + col * (REACTOR_BAR.w + REACTOR_BAR.gap);
+      const y = r.y + r.h - 5 - (row + 1) * REACTOR_BAR.h - row * REACTOR_BAR.gap;
+      const style = b < free ? PIP.powered : b < free + used ? PIP.used : PIP.ion;
+      this.renderer.drawRect(x, y, REACTOR_BAR.w, REACTOR_BAR.h, style.fill, true);
+      this.renderer.drawRect(x, y, REACTOR_BAR.w, REACTOR_BAR.h, style.border, false);
+    }
+  }
 
-    const systems = playerPanelSystems(world).map(({ system }) => system);
-    world.resource(UiAnchors)['systems'] = {
-      x: SYSPANEL_X, y: sysY0,
-      w: Math.max(SYSTEM_COL_W, systems.length * SYSTEM_COL_W),
-      h: BOTTOM_HUD_H - 6,
+  /** Trench from the reactor along the console; lit up to the last column that draws power. */
+  private drawConduit(layout: PowerConsoleLayout, systems: readonly SystemComponent[]): void {
+    const ctx = this.renderer.getContext();
+    const r   = layout.reactor;
+    const sx  = r.x + r.w / 2;
+    const y   = layout.conduitY;
+    const lastCol = layout.columns[layout.columns.length - 1];
+    const endX = lastCol !== undefined ? lastCol.cx : sx;
+    let litEnd = -1;
+    systems.forEach((s, i) => { if (s.currentPower + s.zoltanBonus > 0) litEnd = i; });
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const path = (toX: number): void => {
+      ctx.beginPath();
+      ctx.moveTo(sx, r.y + r.h);
+      ctx.lineTo(sx, y);
+      ctx.lineTo(toX, y);
+      ctx.stroke();
     };
+    ctx.strokeStyle = PIP.used.fill;
+    ctx.lineWidth = TRENCH_W;
+    path(endX);
+    if (litEnd >= 0) {
+      ctx.strokeStyle = COLOR.power;
+      ctx.lineWidth = LIT_W;
+      path(layout.columns[litEnd].cx);
+    }
+    ctx.restore();
+  }
 
-    const pipStartY = sysY0 + 22; // below the abbreviation label
+  /** Riser from the conduit, the system icon, and its power bars stacked above. */
+  private drawColumn(layout: PowerConsoleLayout, col: PowerColumn, sys: SystemComponent): void {
+    const mouse = this.input.getMousePosition();
+    if (inRect(col.hit, mouse.x, mouse.y)) {
+      this.renderer.drawRect(col.hit.x + 2, col.hit.y, col.hit.w - 4, col.hit.h, COLOR.accentDim, true);
+    }
+    const powered = sys.currentPower + sys.zoltanBonus > 0;
+    const iconBottom = layout.iconY + POWER_COLUMN.icon;
+    this.renderer.drawLine(col.cx, layout.conduitY, col.cx, iconBottom, powered ? COLOR.power : PIP.used.fill, powered ? LIT_W : TRENCH_W - 2);
 
-    for (let i = 0; i < systems.length; i++) {
-      const sys   = systems[i];
-      const colX  = SYSPANEL_X + i * SYSTEM_COL_W;
-      const colCX = colX + SYSTEM_COL_W / 2;
-
-      const hovered = mouse.x >= colX && mouse.x < colX + SYSTEM_COL_W
-                   && mouse.y >= sysY0 && mouse.y < sysY0 + BOTTOM_HUD_H;
-      if (hovered) {
-        this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, BOTTOM_HUD_H - 6, COLOR.accentDim, true);
-      }
-
-      // Abbreviated name above the pips (three letters fit the column at the smallest size).
-      this.renderer.drawText(SYSTEM_ABBREV[sys.type], colCX, sysY0 + 14,
-        font('xs', 'semibold'), sys.currentPower > 0 ? COLOR.text : COLOR.textDim, 'center');
-
-      if (sys.damageAmount > 0) {
-        const dmgFrac = Math.min(1, sys.damageAmount / sys.level);
-        this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, 3, withAlpha(COLOR.danger, dmgFrac * 0.8), true);
-      }
-
-      // Power pips: green = powered, yellow = Zoltan bonus, blue = ion-locked, red = damaged,
-      // dark = free.
-      const pipOffX = Math.round((SYSTEM_COL_W - SYSPANEL_PIP_W) / 2);
-      for (let p = 0; p < sys.level; p++) {
-        const px      = colX + pipOffX;
-        const py      = pipStartY + p * (SYSPANEL_PIP_H + SYSPANEL_PIP_GAP);
-        const pip     = systemPipStyle(sys, p);
-        this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, pip.fill, true);
-        this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, pip.border, false);
-      }
+    // Bar slots: a dark well as tall as the level, the bars inside it.
+    const { pipW, pipH, step, icon } = POWER_COLUMN;
+    const wellTop = layout.pipBottom - sys.level * step - 3;
+    this.renderer.drawRect(col.cx - pipW / 2 - 3, wellTop, pipW + 6, layout.pipBottom - wellTop + 2, COLOR.inset, true);
+    for (let k = 0; k < sys.level; k++) {
+      const y   = layout.pipBottom - (k + 1) * step + (step - pipH);
+      const pip = systemPipStyle(sys, k);
+      this.renderer.drawRect(col.cx - pipW / 2, y, pipW, pipH, pip.fill, true);
+      this.renderer.drawRect(col.cx - pipW / 2, y, pipW, pipH, pip.border, false);
+    }
+    drawSystemIcon(this.renderer, sys.type, this.iconColor(sys), Math.round(col.cx - icon / 2), layout.iconY, icon);
+    if (sys.damageAmount > 0) {
+      this.renderer.drawRect(col.cx - pipW / 2 - 3, wellTop - 4, pipW + 6, 2, withAlpha(COLOR.danger, 0.9), true);
     }
   }
 
-  /**
-   * Reactor as a two-column grid of pips: dark = allocated to systems, green = free,
-   * blue = taken by an ion storm.
-   */
-  private drawReactor(world: IWorld, reactor: ReactorComponent): void {
-    const { height: canvasH } = this.renderer.getCanvasSize();
-    const ctx    = this.renderer.getContext();
-    const panelY = canvasH - BOTTOM_HUD_H + 4;
-    const panelH = BOTTOM_HUD_H - 8;
-
-    world.resource(UiAnchors)['reactor'] = { x: REACTOR_PANEL_X, y: panelY, w: REACTOR_PANEL_W, h: panelH };
-
-    UIRenderer.drawSciFiPanel(ctx, REACTOR_PANEL_X, panelY, REACTOR_PANEL_W, panelH, {
-      chamfer: 6, borderColor: COLOR.power,
-    });
-    ctx.font      = font('xs', 'bold');
-    ctx.fillStyle = COLOR.power;
-    ctx.textAlign = 'center';
-    ctx.fillText('POWER', REACTOR_PANEL_X + REACTOR_PANEL_W / 2, panelY + 12);
-
-    const COLS    = 2;
-    const colStep = REACTOR_PIP_W + REACTOR_PIP_GAP;
-    const rowStep = REACTOR_PIP_H + REACTOR_PIP_GAP;
-    const gridW   = COLS * colStep - REACTOR_PIP_GAP;
-    const startX  = REACTOR_PANEL_X + Math.round((REACTOR_PANEL_W - gridW) / 2);
-    const startY  = panelY + 18;
-    const usedP   = reactor.totalPower - reactor.currentPower - reactor.stormLocked;
-    const freeEnd = usedP + reactor.currentPower;
-
-    for (let bar = 0; bar < reactor.totalPower; bar++) {
-      const px     = startX + (bar % COLS) * colStep;
-      const py     = startY + Math.floor(bar / COLS) * rowStep;
-      const used   = bar < usedP;
-      const locked = bar >= freeEnd;
-      const style  = used ? PIP.used : locked ? PIP.ion : PIP.powered;
-      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, style.fill, true);
-      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, style.border, false);
+  /** Sub-systems: their bars and icon, no conduit (they need no reactor power). */
+  private drawSubColumn(layout: PowerConsoleLayout, col: PowerColumn, sys: SystemComponent): void {
+    const { pipH, step, icon } = POWER_COLUMN;
+    for (let k = 0; k < sys.level; k++) {
+      const y   = layout.pipBottom - (k + 1) * step + (step - pipH);
+      const pip = systemPipStyle(sys, k);
+      this.renderer.drawRect(col.cx - SUB_PIP_W / 2, y, SUB_PIP_W, pipH, pip.fill, true);
+      this.renderer.drawRect(col.cx - SUB_PIP_W / 2, y, SUB_PIP_W, pipH, pip.border, false);
     }
+    drawSystemIcon(this.renderer, sys.type, sys.damageAmount > 0 ? COLOR.danger : COLOR.textMuted,
+      Math.round(col.cx - icon / 2), layout.iconY, icon);
   }
 
-  /** Dashed line from the reactor to the system columns. */
-  private drawEnergyFlowLine(): void {
-    const { height: canvasH } = this.renderer.getCanvasSize();
-    const ctx  = this.renderer.getContext();
-    const midY = canvasH - BOTTOM_HUD_H / 2;
-    ctx.beginPath();
-    ctx.moveTo(REACTOR_PANEL_X + REACTOR_PANEL_W, midY);
-    ctx.lineTo(SYSPANEL_X - 2, midY);
-    ctx.strokeStyle = withAlpha(COLOR.power, 0.4);
-    ctx.lineWidth   = 2;
-    ctx.setLineDash([6, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  private iconColor(sys: SystemComponent): string {
+    if (sys.ionDamage > 0)    return COLOR.ion;
+    if (sys.damageAmount > 0) return COLOR.danger;
+    return sys.currentPower + sys.zoltanBonus > 0 ? COLOR.power : COLOR.textDim;
   }
 }

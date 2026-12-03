@@ -1,118 +1,157 @@
-import { UIRenderer } from '../../../engine/ui/UIRenderer';
-import { COLOR, baselineOffset, font } from '../../../engine/ui/Theme';
-import { FTL_BUTTON, TOP_BAR_H, ftlButtonX } from '../../logic/CombatLayout';
+import { COLOR, font, withAlpha } from '../../../engine/ui/Theme';
+import { chamferedRect, drawPlate, drawResourceIcon, RESOURCE_ICON_SIZE, type ResourceIcon } from '../../art/HudArt';
+import { ABILITY_TAB, computeTopHud, type Rect, type TopHudLayout } from '../../logic/CombatHud';
+import { findEnemyShip, findPlayerShip, ownedBy } from '../../logic/ShipQueries';
 import { Cloak, type CloakComponent } from '../../components/CloakComponent';
+import { Oxygen } from '../../components/OxygenComponent';
+import { Shield, type ShieldComponent } from '../../components/ShieldComponent';
 import { Teleporter, type TeleporterComponent } from '../../components/TeleporterComponent';
-import { findPlayerShip, findEnemyShip } from '../../logic/ShipQueries';
 import { UiAnchors } from '../../resources/UiAnchors';
-import type { ShipComponent } from '../../components/ShipComponent';
+import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { CombatHudLayout } from './CombatHudLayout';
+import type { ShipComponent } from '../../components/ShipComponent';
 
-const DASH_FONT = font('sm', 'semibold');
-const PILL_H    = 22;
-const PILL_PAD  = 8;
-const PILL_GAP  = 5;
-/** Enemy panel: inner padding, hull bar height and the gap between hull segments. */
-const ENEMY_PAD     = 12;
-const HULL_BAR_H    = 8;
-const HULL_SEG_GAP  = 1;
+const LABEL_FONT = font('xs', 'bold');
+const VALUE_FONT = font('sm', 'bold');
+const BAND_H     = 14;
+const SHIELD_R   = 7;
 
-/** Top bar: player resource pills, enemy name and hull, cloak and teleporter status pills. */
+/**
+ * Top of the combat HUD (geometry: logic/CombatHud): the status plate with hull band, shield
+ * layers, evasion and oxygen; resource tabs attached to it; ability tabs below them; the enemy
+ * plate at the right edge. The FTL plate between them is drawn by ui/FtlButton.
+ */
 export class TopBarRenderSystem {
   private readonly renderer: IRenderer;
-  private readonly layout: CombatHudLayout;
 
-  constructor(renderer: IRenderer, layout: CombatHudLayout) {
+  constructor(renderer: IRenderer) {
     this.renderer = renderer;
-    this.layout   = layout;
   }
 
   update(world: IWorld): void {
+    const layout = computeTopHud(this.renderer.getCanvasSize().width);
     const player = findPlayerShip(world);
     const enemy  = findEnemyShip(world);
-    const cloak  = player !== null ? world.get(player.entity, Cloak) : undefined;
-    const tele   = player !== null ? world.get(player.entity, Teleporter) : undefined;
 
-    if (player !== null) this.drawResources(world, player.ship);
-    if (enemy  !== null) this.drawEnemy(enemy.ship);
-
-    // Ability status pills, right-aligned left of the FTL button.
-    let right = ftlButtonX(this.renderer.getCanvasSize().width) - FTL_BUTTON.gap;
-    if (cloak !== undefined) right = this.drawStatusPill(right, ...this.cloakStatus(cloak));
-    if (tele  !== undefined) this.drawStatusPill(right, ...this.teleporterStatus(tele));
-  }
-
-  /** Cyan pills inside the left 'player-panel'. */
-  private drawResources(world: IWorld, ship: ShipComponent): void {
-    const ctx   = this.renderer.getContext();
-    const pillY = Math.round((TOP_BAR_H - PILL_H) / 2);
-    let pillX   = (this.layout.getBounds('player-panel')?.x ?? 0) + 12;
-
-    const resources = [
-      `HULL ${Math.ceil(ship.currentHull)}/${ship.maxHull}`,
-      `FUEL ${ship.fuel}`,
-      `MSL ${ship.missiles}`,
-      `SCRAP ${ship.scrap}`,
-    ];
-    for (let i = 0; i < resources.length; i++) {
-      const label = resources[i];
-      const pw    = this.renderer.measureText(label, DASH_FONT) + PILL_PAD * 2;
-      UIRenderer.drawPill(ctx, pillX, pillY, pw, PILL_H, COLOR.accentDim);
-      this.renderer.drawText(label, pillX + PILL_PAD, pillY + PILL_H / 2 + baselineOffset('sm'), DASH_FONT, COLOR.text, 'left');
-      // Tutorial spotlight anchor for the missile counter.
-      if (i === 2) world.resource(UiAnchors)['msl_counter'] = { x: pillX, y: pillY, w: pw, h: PILL_H };
-      pillX += pw + PILL_GAP;
+    if (player !== null) {
+      this.drawResources(world, layout, player.ship);
+      this.drawStatus(world, layout.status, player.entity, player.ship);
+      this.drawAbilities(layout, world.get(player.entity, Cloak), world.get(player.entity, Teleporter));
     }
+    if (enemy !== null) this.drawEnemy(layout.enemy, enemy.ship, world.get(enemy.entity, Shield));
   }
 
-  /** Enemy name and hull (number and one segment per hull point) in the right 'enemy-panel'. */
-  private drawEnemy(ship: ShipComponent): void {
-    const bounds = this.layout.getBounds('enemy-panel');
-    if (bounds === undefined) return;
-    const x = bounds.x + ENEMY_PAD;
-    const w = bounds.w - ENEMY_PAD * 2;
-    const textY = bounds.y + 19;
-    const hull  = Math.max(0, Math.ceil(ship.currentHull));
-    this.renderer.drawText(ship.name.toUpperCase(), x, textY, font('xs', 'bold'), COLOR.enemy, 'left');
-    this.renderer.drawText(`HULL ${hull}/${ship.maxHull}`, x + w, textY, font('xs', 'semibold'), COLOR.text, 'right');
+  /** Hull band on the first row; shields, evasion, oxygen and the hull number on the second. */
+  private drawStatus(world: IWorld, r: Rect, ship: Entity, s: ShipComponent): void {
+    const right = r.x + r.w;
+    drawPlate(this.renderer, [
+      { x: -10, y: -10 }, { x: right, y: -10 }, { x: right, y: r.h - 16 }, { x: right - 16, y: r.h }, { x: -10, y: r.h },
+    ]);
+    const hull = Math.max(0, Math.ceil(s.currentHull));
+    this.renderer.drawText('HULL', 16, 24, LABEL_FONT, COLOR.textMuted, 'left');
+    this.drawBand(62, 12, right - 16 - 62, s.maxHull, hull, hull / Math.max(1, s.maxHull) > 0.33 ? COLOR.hull : COLOR.danger);
 
-    const barY = bounds.y + 27;
-    const n    = Math.max(1, ship.maxHull);
-    const gap  = (w - (n - 1) * HULL_SEG_GAP) / n >= 3 ? HULL_SEG_GAP : 0;
-    const segW = (w - (n - 1) * gap) / n;
-    if (gap === 0) {
-      this.renderer.drawRect(x, barY, w, HULL_BAR_H, COLOR.powerEmpty, true);
-      this.renderer.drawRect(x, barY, Math.round(w * Math.min(1, hull / n)), HULL_BAR_H, COLOR.enemy, true);
+    const rowY = 50;
+    this.renderer.drawText('SHIELDS', 16, rowY, LABEL_FONT, COLOR.textMuted, 'left');
+    let x = this.drawShieldPips(84, rowY - 4, world.get(ship, Shield));
+    x += 14;
+    this.renderer.drawText(`EVASION ${Math.round(s.evasion * 100)}%`, x, rowY, LABEL_FONT, COLOR.textMuted, 'left');
+    x += 112;
+    const o2 = this.averageOxygen(world, ship);
+    this.renderer.drawText(`O₂ ${o2}%`, x, rowY, LABEL_FONT, o2 < 25 ? COLOR.danger : COLOR.textMuted, 'left');
+    this.renderer.drawText(`${hull} / ${s.maxHull}`, right - 18, rowY, VALUE_FONT, COLOR.text, 'right');
+  }
+
+  /** One segment per hull point, or a plain bar when there are too many to tell apart. */
+  private drawBand(x: number, y: number, w: number, max: number, value: number, color: string): void {
+    const n   = Math.max(1, max);
+    const gap = 2;
+    const seg = Math.floor((w + gap) / n) - gap;
+    if (seg < 3) {
+      this.renderer.drawRect(x, y, w, BAND_H, COLOR.powerEmpty, true);
+      this.renderer.drawRect(x, y, Math.round(w * Math.min(1, value / n)), BAND_H, color, true);
       return;
     }
     for (let i = 0; i < n; i++) {
-      const sx = Math.round(x + i * (segW + gap));
-      const sw = Math.round(x + (i + 1) * (segW + gap) - gap) - sx;
-      this.renderer.drawRect(sx, barY, sw, HULL_BAR_H, i < hull ? COLOR.enemy : COLOR.powerEmpty, true);
+      this.renderer.drawRect(x + i * (seg + gap), y, seg, BAND_H, i < value ? color : COLOR.powerEmpty, true);
+    }
+  }
+
+  /** Filled circle per active layer, hollow for a layer that is down; returns the right edge. */
+  private drawShieldPips(x: number, cy: number, shield: ShieldComponent | undefined): number {
+    const max = shield?.maxLayers ?? 0;
+    const cur = Math.floor(shield?.currentLayers ?? 0);
+    for (let i = 0; i < max; i++) {
+      const cx = x + SHIELD_R + i * (SHIELD_R * 2 + 6);
+      if (i < cur) this.renderer.drawCircle(cx, cy, SHIELD_R, COLOR.shield, true);
+      else         this.renderer.drawCircle(cx, cy, SHIELD_R, withAlpha(COLOR.shield, 0.6), false, 1.5);
+    }
+    return x + Math.max(1, max) * (SHIELD_R * 2 + 6);
+  }
+
+  private averageOxygen(world: IWorld, ship: Entity): number {
+    const rooms = ownedBy(world, ship, [Oxygen]).flatMap((e) => world.get(e, Oxygen) ?? []);
+    if (rooms.length === 0) return 100;
+    return Math.round(rooms.reduce((sum, o) => sum + o.level, 0) / rooms.length);
+  }
+
+  /** Fuel, missiles, drone parts and scrap on tabs in the plate attached to the status plate. */
+  private drawResources(world: IWorld, layout: TopHudLayout, s: ShipComponent): void {
+    const r = layout.resources;
+    drawPlate(this.renderer, [
+      { x: r.x - 16, y: -10 }, { x: r.x + r.w, y: -10 }, { x: r.x + r.w, y: r.h - 12 }, { x: r.x + r.w - 12, y: r.h }, { x: r.x - 16, y: r.h },
+    ]);
+    const items: Array<[ResourceIcon, number]> = [['FUEL', s.fuel], ['MISSILE', s.missiles], ['DRONE', s.droneParts], ['SCRAP', s.scrap]];
+    items.forEach(([icon, value], i) => {
+      const tab = layout.resourceTab(i);
+      this.renderer.drawRect(tab.x, tab.y, tab.w, tab.h, COLOR.inset, true);
+      this.renderer.drawRect(tab.x, tab.y, tab.w, tab.h, COLOR.divider, false);
+      drawResourceIcon(this.renderer, icon, tab.x + 7, tab.y + (tab.h - RESOURCE_ICON_SIZE) / 2);
+      this.renderer.drawText(String(value), tab.x + 32, tab.y + 19, VALUE_FONT, COLOR.text, 'left');
+      // Tutorial spotlight anchor for the missile counter.
+      if (icon === 'MISSILE') world.resource(UiAnchors)['msl_counter'] = tab;
+    });
+  }
+
+  /** Cloak and teleporter state on small tabs hanging below the resource plate. */
+  private drawAbilities(layout: TopHudLayout, cloak: CloakComponent | undefined, tele: TeleporterComponent | undefined): void {
+    const tabs: Array<[string, string]> = [];
+    if (cloak !== undefined) tabs.push(this.cloakStatus(cloak));
+    if (tele  !== undefined) tabs.push(this.teleporterStatus(tele));
+    let x = layout.resources.x + 12;
+    const y = ABILITY_TAB.top;
+    for (const [label, color] of tabs) {
+      const w = this.renderer.measureText(label, LABEL_FONT) + 20;
+      drawPlate(this.renderer, chamferedRect(x, y - 6, w, ABILITY_TAB.h + 6, { bl: 6, br: 6 }), { radius: 3 });
+      this.renderer.drawText(label, x + 10, y + 13, LABEL_FONT, color, 'left');
+      x += w + ABILITY_TAB.gap;
     }
   }
 
   private cloakStatus(cloak: CloakComponent): [string, string] {
     if (cloak.isActive)          return [`CLOAK ${cloak.durationTimer.toFixed(1)}s`, COLOR.accent];
     if (cloak.cooldownTimer > 0) return [`CLOAK ${cloak.cooldownTimer.toFixed(1)}s`, COLOR.textDim];
-    return ['CLOAK ready [C]', COLOR.text];
+    return ['CLOAK READY [C]', COLOR.text];
   }
 
   private teleporterStatus(tele: TeleporterComponent): [string, string] {
     return tele.recharge <= 0
-      ? ['TELEPORT ready [T]', COLOR.text]
+      ? ['TELEPORT READY [T]', COLOR.text]
       : [`TELEPORT ${tele.recharge.toFixed(1)}s`, COLOR.textDim];
   }
 
-  /** A status pill whose right edge is at `right`; returns where the next pill must end. */
-  private drawStatusPill(right: number, label: string, color: string): number {
-    const pw    = this.renderer.measureText(label, DASH_FONT) + PILL_PAD * 2;
-    const pillX = right - pw;
-    const pillY = Math.round((TOP_BAR_H - PILL_H) / 2);
-    UIRenderer.drawPill(this.renderer.getContext(), pillX, pillY, pw, PILL_H, COLOR.inset);
-    this.renderer.drawText(label, pillX + PILL_PAD, pillY + PILL_H / 2 + baselineOffset('sm'), DASH_FONT, color, 'left');
-    return pillX - PILL_GAP;
+  /** Enemy name, shield layers and hull band on a plate at the right edge. */
+  private drawEnemy(r: Rect, ship: ShipComponent, shield: ShieldComponent | undefined): void {
+    const right = r.x + r.w;
+    drawPlate(this.renderer, [
+      { x: r.x, y: -10 }, { x: right + 10, y: -10 }, { x: right + 10, y: r.h }, { x: r.x + 20, y: r.h }, { x: r.x, y: r.h - 20 },
+    ], { border: withAlpha(COLOR.enemy, 0.7) });
+    const hull = Math.max(0, Math.ceil(ship.currentHull));
+    this.renderer.drawText(ship.name.toUpperCase(), r.x + 24, 24, VALUE_FONT, COLOR.enemy, 'left');
+    const max = shield?.maxLayers ?? 0;
+    this.drawShieldPips(right - 18 - max * (SHIELD_R * 2 + 6), 19, shield);
+    this.drawBand(r.x + 24, 34, r.w - 48 - 54, ship.maxHull, hull, COLOR.enemy);
+    this.renderer.drawText(`${hull}/${ship.maxHull}`, right - 18, 46, LABEL_FONT, COLOR.text, 'right');
   }
 }

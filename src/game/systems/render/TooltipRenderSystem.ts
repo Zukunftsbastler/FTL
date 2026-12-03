@@ -1,14 +1,7 @@
 import { TILE_SIZE } from '../../constants';
-import {
-  BOTTOM_HUD_H,
-  WEAPON_BOX_H,
-  WEAPON_BOX_W,
-  computeWeaponBar,
-  weaponBoxX,
-} from '../../logic/CombatLayout';
+import { inRect, powerColumnAt, weaponSlotAt } from '../../logic/CombatHud';
+import { playerConsole, playerRack } from '../../logic/PlayerHud';
 import { findPlayerShip, ownedBy } from '../../logic/ShipQueries';
-import { playerWeapons } from '../../logic/PlayerWeapons';
-import { SYSPANEL_X, SYSTEM_COL_W, playerPanelSystems } from '../../logic/PowerPanel';
 import { findWeaponTemplate } from './WeaponName';
 import { Crew } from '../../components/CrewComponent';
 import { Position } from '../../components/PositionComponent';
@@ -59,28 +52,22 @@ export class TooltipRenderSystem {
   }
 
   private weaponCard(world: IWorld, mouse: Point): Card | null {
-    const { width, height } = this.renderer.getCanvasSize();
-    const weapons = playerWeapons(world);
-    const bar     = computeWeaponBar(weapons.length, width, height);
-    for (let i = 0; i < weapons.length; i++) {
-      const bx = weaponBoxX(bar.startX, i);
-      if (mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W && mouse.y >= bar.y && mouse.y <= bar.y + WEAPON_BOX_H) {
-        return this.buildWeaponCard(weapons[i].weapon);
-      }
-    }
-    return null;
+    const rack = playerRack(world, this.renderer.getCanvasSize().height);
+    const i = weaponSlotAt(rack.layout, mouse.x, mouse.y);
+    return i === null ? null : this.buildWeaponCard(rack.weapons[i].weapon);
   }
 
   private systemColumnCard(world: IWorld, mouse: Point): Card | null {
-    const sysY0   = this.renderer.getCanvasSize().height - BOTTOM_HUD_H + 6;
-    const systems = playerPanelSystems(world).map(({ system }) => system);
-    for (let i = 0; i < systems.length; i++) {
-      const colX = SYSPANEL_X + i * SYSTEM_COL_W;
-      if (mouse.x >= colX && mouse.x < colX + SYSTEM_COL_W && mouse.y >= sysY0 && mouse.y < sysY0 + BOTTOM_HUD_H) {
-        return { title: systems[i].type, lines: this.buildSystemLines(systems[i]) };
-      }
+    const console = playerConsole(world, this.renderer.getCanvasSize().height);
+    const i = powerColumnAt(console.layout, mouse.x, mouse.y);
+    if (i !== null) {
+      const sys = console.systems[i].system;
+      return { title: sys.type, lines: this.buildSystemLines(sys) };
     }
-    return null;
+    const j = console.layout.subColumns.findIndex((c) => inRect(c.hit, mouse.x, mouse.y));
+    if (j === -1) return null;
+    const sub = console.subsystems[j].system;
+    return { title: sub.type, lines: this.buildSystemLines(sub) };
   }
 
   private crewCard(world: IWorld, mouse: Point): Card | null {
