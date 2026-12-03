@@ -39,10 +39,8 @@ export class AugmentSystem {
       for (const wEntity of ownedBy(world, shipEntity, [Weapon])) {
         const weapon = world.get(wEntity, Weapon);
         if (weapon !== undefined) {
-          // Only apply if no other system has further modified the multiplier downward.
-          // We set the base so that chargeRateMultiplier reflects the augment stack.
-          // Manning / cloaking systems further multiply on top.
-          weapon.chargeRateMultiplier = Math.max(weapon.chargeRateMultiplier, multiplier);
+          // Stacks with the gunner bonus ManningSystem applied earlier this frame.
+          weapon.chargeRateMultiplier *= multiplier;
         }
       }
     }

@@ -1,46 +1,60 @@
-import { Owner } from '../components/OwnerComponent';
 import { Ship } from '../components/ShipComponent';
-import { System } from '../components/SystemComponent';
+import { stationSkill } from '../logic/StationManning';
+import { systemLevel, systemPower } from '../logic/SystemPower';
+import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 
-/** Evasion added per ENGINES power unit. */
-const ENGINES_EVASION_PER_POWER = 0.05;
+/** Evasion by effective ENGINES power, as in the original (index = power, 0–8). */
+const ENGINE_EVASION: readonly number[] = [0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.28, 0.31, 0.35];
 
-/** Hard cap on evasion from all sources combined. */
+/** Evasion added by a manned PILOTING or ENGINES station, by the crew member's skill (0–2). */
+const MANNED_EVASION: readonly number[] = [0.05, 0.07, 0.10];
+
+/**
+ * Share of the evasion kept when PILOTING is powered but nobody flies the ship, by PILOTING
+ * level: level 1 needs a pilot, level 2 (autopilot) keeps 50 %, level 3 keeps 80 %.
+ */
+const AUTOPILOT_FACTOR: readonly number[] = [0, 0, 0.5, 0.8];
+
+/** Hard cap on evasion from engines and crew (cloaking adds on top with its own cap). */
 const MAX_EVASION = 0.95;
 
 /**
- * Resets ship evasion to 0 each frame, then adds ENGINES power-based evasion
- * for every ship (player and enemy).
+ * Recomputes every ship's evasion each frame, as in the original:
+ *   - ENGINES power sets the base (ENGINE_EVASION); no engine power → no evasion;
+ *   - PILOTING must be powered and manned, otherwise the ship does not dodge at all,
+ *     unless its autopilot level keeps part of the evasion (AUTOPILOT_FACTOR);
+ *   - a manned PILOTING and a manned ENGINES station each add a skill bonus.
+ * Ships without a PILOTING room (today's enemy templates, see P1-16) fly themselves.
  *
- * Must run BEFORE ManningSystem so crew bonuses are layered on top of the
- * power baseline without double-resetting.
+ * Must run before CloakingSystem, which adds its bonus on top.
  */
 export class EvasionSystem {
   update(world: IWorld): void {
-    // ── 1. Reset evasion for all ships ────────────────────────────────────────
     for (const shipEntity of world.query([Ship])) {
       const ship = world.get(shipEntity, Ship);
-      if (ship !== undefined) ship.evasion = 0;
-    }
-
-    // ── 2. Add ENGINES power-based bonus for each ship ────────────────────────
-    for (const roomEntity of world.query([System, Owner])) {
-      const sys = world.get(roomEntity, System);
-      if (sys?.type !== 'ENGINES') continue;
-
-      const owner = world.get(roomEntity, Owner);
-      if (owner === undefined) continue;
-
-      const ship = world.get(owner.shipEntity, Ship);
-      if (ship !== undefined) {
-        // Include Zoltan bonus power in effective ENGINES power.
-        const effectivePower = sys.currentPower + sys.zoltanBonus;
-        ship.evasion = Math.min(
-          MAX_EVASION,
-          ship.evasion + effectivePower * ENGINES_EVASION_PER_POWER,
-        );
-      }
+      if (ship !== undefined) ship.evasion = calculateEvasion(world, shipEntity);
     }
   }
+}
+
+/** The evasion (0–MAX_EVASION) a ship has from engines, pilot and crew right now. */
+export function calculateEvasion(world: IWorld, shipEntity: Entity): number {
+  const enginePower = Math.min(ENGINE_EVASION.length - 1, systemPower(world, shipEntity, 'ENGINES'));
+  if (enginePower <= 0) return 0;
+
+  let evasion = ENGINE_EVASION[enginePower] ?? 0;
+  const engineCrew = stationSkill(world, shipEntity, 'ENGINES');
+  if (engineCrew !== null) evasion += MANNED_EVASION[engineCrew] ?? 0;
+
+  let factor = 1;
+  const pilotingLevel = systemLevel(world, shipEntity, 'PILOTING');
+  if (pilotingLevel !== null) {
+    if (systemPower(world, shipEntity, 'PILOTING') <= 0) return 0;
+    const pilot = stationSkill(world, shipEntity, 'PILOTING');
+    if (pilot !== null) evasion += MANNED_EVASION[pilot] ?? 0;
+    else factor = AUTOPILOT_FACTOR[Math.min(pilotingLevel, AUTOPILOT_FACTOR.length - 1)] ?? 0;
+  }
+
+  return Math.min(MAX_EVASION, evasion * factor);
 }

@@ -11,6 +11,10 @@ import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import type { IWorld } from '../../engine/IWorld';
 import type { GridCoord } from '../data/GridCoord';
+import type { MannedStation } from '../logic/StationManning';
+
+/** Stations enemy crew fill, in this order (the systems crew can man, logic/StationManning). */
+const MANNING_ORDER: readonly MannedStation[] = ['PILOTING', 'ENGINES', 'WEAPONS'];
 
 /** Weight assigned to high-priority rooms (SHIELDS, WEAPONS, critical OXYGEN). */
 const HIGH_PRIORITY_WEIGHT = 3;
@@ -182,16 +186,16 @@ export class EnemyAISystem {
   /**
    * Runs three-priority AI for each enemy crew member:
    *   P1 (Self-Preservation) — HP < 25% → walk to MEDBAY (if powered).
-   *   P2 (Manning)           — walk to PILOTING if unmanned, then ENGINES if unmanned.
-   *   P3 (Repair)            — idle crew walk to the most-damaged SHIELDS or WEAPONS room.
-   *
-   * Note: enemy ships currently have no starting crew (startingCrew: []).
-   * This logic is future-proof for when crew are added to enemy templates.
+   *   P2 (Repair)            — one crew member walks to the most damaged room nobody is in.
+   *   P3 (Manning)           — stay at a station, else walk to the first unmanned one
+   *                            (MANNING_ORDER: PILOTING, ENGINES, WEAPONS).
    */
   private runCrewAI(world: IWorld, enemyShipEntity: number): void {
     const medbayRoom   = this.findSystemRoom(world, enemyShipEntity, 'MEDBAY');
-    const pilotingRoom = this.findSystemRoom(world, enemyShipEntity, 'PILOTING');
-    const enginesRoom  = this.findSystemRoom(world, enemyShipEntity, 'ENGINES');
+    // Stations in the order the crew fills them.
+    const stationRooms = MANNING_ORDER
+      .map((type) => this.findSystemRoom(world, enemyShipEntity, type))
+      .filter((room): room is number => room !== null);
     const repairTarget = this.findMostDamagedRoom(world, enemyShipEntity);
 
     // Determine which rooms are currently manned.
@@ -218,21 +222,23 @@ export class EnemyAISystem {
         }
       }
 
-      // ── Priority 2: Manning ───────────────────────────────────────────────
-      if (pilotingRoom !== null && !mannedRooms.has(pilotingRoom)) {
-        this.sendCrewTo(world, pathfinding, pos, pilotingRoom);
-        mannedRooms.add(pilotingRoom); // claim this slot so other crew don't also rush there
-        continue;
-      }
-      if (enginesRoom !== null && !mannedRooms.has(enginesRoom)) {
-        this.sendCrewTo(world, pathfinding, pos, enginesRoom);
-        mannedRooms.add(enginesRoom);
-        continue;
-      }
-
-      // ── Priority 3: Repair ────────────────────────────────────────────────
-      if (repairTarget !== null) {
+      // ── Priority 2: Repair ────────────────────────────────────────────────
+      // One crew member goes to the most damaged room if nobody is in it yet.
+      const here = this.roomAt(world, enemyShipEntity, pos);
+      if (repairTarget !== null && !mannedRooms.has(repairTarget)) {
         this.sendCrewTo(world, pathfinding, pos, repairTarget);
+        mannedRooms.add(repairTarget);
+        continue;
+      }
+      if (here !== null && here === repairTarget) continue; // keep repairing
+
+      // ── Priority 3: Manning ───────────────────────────────────────────────
+      // Crew already at a station keep manning it; the others fill the first free one.
+      if (here !== null && stationRooms.includes(here)) continue;
+      const freeStation = stationRooms.find((room) => !mannedRooms.has(room));
+      if (freeStation !== undefined) {
+        this.sendCrewTo(world, pathfinding, pos, freeStation);
+        mannedRooms.add(freeStation); // claim this slot so other crew don't also rush there
       }
     }
   }
@@ -326,31 +332,28 @@ export class EnemyAISystem {
    */
   private getMannedRooms(world: IWorld, shipEntity: number): Set<number> {
     const manned = new Set<number>();
-
     for (const crewEntity of ownedBy(world, shipEntity, [Crew, Position])) {
       if (world.get(crewEntity, Boarder) !== undefined) continue; // boarders do not man
-
       const crewPos = world.get(crewEntity, Position);
       if (crewPos === undefined) continue;
-
-      for (const roomEntity of ownedBy(world, shipEntity, [Room, Position])) {
-        const rPos  = world.get(roomEntity, Position);
-        const rRoom = world.get(roomEntity, Room);
-        if (rPos === undefined || rRoom === undefined) continue;
-
-        if (
-          crewPos.x >= rPos.x &&
-          crewPos.x <  rPos.x + rRoom.width  * TILE_SIZE &&
-          crewPos.y >= rPos.y &&
-          crewPos.y <  rPos.y + rRoom.height * TILE_SIZE
-        ) {
-          manned.add(roomEntity);
-          break;
-        }
-      }
+      const room = this.roomAt(world, shipEntity, crewPos);
+      if (room !== null) manned.add(room);
     }
-
     return manned;
+  }
+
+  /** The ship's room entity containing the pixel position, or null. */
+  private roomAt(world: IWorld, shipEntity: number, pos: PositionComponent): number | null {
+    for (const roomEntity of ownedBy(world, shipEntity, [Room, Position])) {
+      const rPos  = world.get(roomEntity, Position);
+      const rRoom = world.get(roomEntity, Room);
+      if (rPos === undefined || rRoom === undefined) continue;
+      if (
+        pos.x >= rPos.x && pos.x < rPos.x + rRoom.width  * TILE_SIZE &&
+        pos.y >= rPos.y && pos.y < rPos.y + rRoom.height * TILE_SIZE
+      ) return roomEntity;
+    }
+    return null;
   }
 
   // ── Ship / weapon helpers ─────────────────────────────────────────────────

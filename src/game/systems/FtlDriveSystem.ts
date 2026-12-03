@@ -1,10 +1,7 @@
 import { Time } from '../../engine/Time';
-import { TILE_SIZE } from '../constants';
-import { Crew } from '../components/CrewComponent';
-import { Position } from '../components/PositionComponent';
-import { Room } from '../components/RoomComponent';
-import { System } from '../components/SystemComponent';
-import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import { findPlayerShip } from '../logic/ShipQueries';
+import { stationSkill } from '../logic/StationManning';
+import { systemLevel, systemPower } from '../logic/SystemPower';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
@@ -18,9 +15,9 @@ const FTL_ENGINES_MANNING_BONUS = 1.1;
 
 /**
  * Charges the player's FTL drive during combat (`ShipComponent.ftlCharge`, 0–1):
- *   1. Only charges if a crew member is in the PILOTING room, or PILOTING level ≥ 2 (autopilot).
+ *   1. Only charges while PILOTING is powered and manned, or at PILOTING level ≥ 2 (autopilot).
  *   2. Charge time depends on ENGINES power (FTL_CHARGE_TIMES).
- *   3. +10% charge rate if the ENGINES room is manned.
+ *   3. +10% charge rate if the ENGINES station is manned (logic/StationManning).
  * The escape button is FtlButton (ui/); CombatScene executes the jump.
  */
 export class FtlDriveSystem {
@@ -29,78 +26,28 @@ export class FtlDriveSystem {
   }
 
   /**
-   * Advances the player ship's ftlCharge using the authentic FTL charge table.
+   * Advances the player ship's ftlCharge using the original charge table.
    * Returns the updated charge (0.0–1.0).
    */
   private charge(world: IWorld, dt: number): number {
     const player = findPlayerShip(world);
     if (player === null) return 0;
-    const { entity: playerShipEntity, ship: playerShip } = player;
+    const { entity: shipEntity, ship } = player;
 
-    // Gather system data and room bounds for ENGINES and PILOTING.
-    let enginePower   = 0;
-    let pilotingLevel = 0;
-    let engineBounds:  { x: number; y: number; w: number; h: number } | null = null;
-    let pilotingBounds: { x: number; y: number; w: number; h: number } | null = null;
+    // PILOTING must be powered and manned, or flown by the autopilot (level 2+).
+    if (systemPower(world, shipEntity, 'PILOTING') <= 0) return ship.ftlCharge;
+    const piloted = stationSkill(world, shipEntity, 'PILOTING') !== null;
+    if (!piloted && (systemLevel(world, shipEntity, 'PILOTING') ?? 0) < 2) return ship.ftlCharge;
 
-    for (const entity of ownedBy(world, playerShipEntity, [System, Position, Room])) {
-      const sys  = world.get(entity, System);
-      const pos  = world.get(entity, Position);
-      const room = world.get(entity, Room);
-      if (sys === undefined || pos === undefined || room === undefined) continue;
+    const power = Math.min(FTL_CHARGE_TIMES.length - 1, systemPower(world, shipEntity, 'ENGINES'));
+    if (power <= 0) return ship.ftlCharge;
 
-      if (sys.type === 'ENGINES') {
-        enginePower  = sys.currentPower;
-        engineBounds = { x: pos.x, y: pos.y, w: room.width * TILE_SIZE, h: room.height * TILE_SIZE };
-      }
-      if (sys.type === 'PILOTING') {
-        pilotingLevel  = sys.level;
-        pilotingBounds = { x: pos.x, y: pos.y, w: room.width * TILE_SIZE, h: room.height * TILE_SIZE };
-      }
-    }
+    let chargeRate = 1.0 / (FTL_CHARGE_TIMES[power] ?? 1);
+    if (stationSkill(world, shipEntity, 'ENGINES') !== null) chargeRate *= FTL_ENGINES_MANNING_BONUS;
 
-    // Piloting check: crew in PILOTING room OR autopilot (system level >= 2).
-    const pilotManned = pilotingBounds !== null &&
-      this.isRoomManned(world, playerShipEntity, pilotingBounds);
-    if (!pilotManned && pilotingLevel < 2) {
-      return playerShip.ftlCharge; // Can't charge without pilot or autopilot.
-    }
-
-    // Engine power check: 0 power → no charging.
-    const power = Math.max(0, Math.min(8, enginePower));
-    if (power === 0) return playerShip.ftlCharge;
-
-    const chargeTime = FTL_CHARGE_TIMES[power];
-    let chargeRate = 1.0 / chargeTime;
-
-    // +10% charge rate bonus if ENGINES room is manned.
-    if (engineBounds !== null && this.isRoomManned(world, playerShipEntity, engineBounds)) {
-      chargeRate *= FTL_ENGINES_MANNING_BONUS;
-    }
-
-    playerShip.ftlCharge = Math.min(1.0, playerShip.ftlCharge + chargeRate * dt);
-    return playerShip.ftlCharge;
+    ship.ftlCharge = Math.min(1.0, ship.ftlCharge + chargeRate * dt);
+    return ship.ftlCharge;
   }
-
-  /** Returns true if at least one crew member of the given ship is inside `bounds`. */
-  private isRoomManned(
-    world: IWorld,
-    shipEntity: number,
-    bounds: { x: number; y: number; w: number; h: number },
-  ): boolean {
-    for (const entity of ownedBy(world, shipEntity, [Crew, Position])) {
-      const pos = world.get(entity, Position);
-      if (pos === undefined) continue;
-      if (
-        pos.x >= bounds.x && pos.x < bounds.x + bounds.w &&
-        pos.y >= bounds.y && pos.y < bounds.y + bounds.h
-      ) {
-        return true;
-      }
-    }
-    return false;
-  }
-
 }
 
 /** True when the player's FTL drive is fully charged and an escape jump is possible. */

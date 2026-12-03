@@ -9,7 +9,7 @@ import type { OwnerComponent } from '../../src/game/components/OwnerComponent.ts
 import type { PositionComponent } from '../../src/game/components/PositionComponent.ts';
 import type { RoomComponent } from '../../src/game/components/RoomComponent.ts';
 import type { ShipComponent } from '../../src/game/components/ShipComponent.ts';
-import type { SystemComponent } from '../../src/game/components/SystemComponent.ts';
+import { System, type SystemComponent } from '../../src/game/components/SystemComponent.ts';
 import type { SystemType } from '../../src/game/data/SystemType.ts';
 
 function setup(enginePower: number, pilotingLevel: number): { world: World; ship: ShipComponent } {
@@ -23,7 +23,7 @@ function setup(enginePower: number, pilotingLevel: number): { world: World; ship
   world.addComponent(e, ship);
   world.addComponent(e, faction);
   addRoom(world, e, 'ENGINES', enginePower, 1, 0);
-  addRoom(world, e, 'PILOTING', 0, pilotingLevel, 200);
+  addRoom(world, e, 'PILOTING', 1, pilotingLevel, 200);
   return { world, ship };
 }
 
@@ -51,7 +51,7 @@ describe('FtlDriveSystem', () => {
     expect(canFtlEscape(world)).toBe(false);
   });
 
-  it('does not charge without a pilot (no autopilot) or without engine power', () => {
+  it('does not charge without a pilot (no autopilot), without engine power or with PILOTING unpowered', () => {
     Time.tick(1100, 1000);
     const noPilot = setup(2, 1);
     new FtlDriveSystem().update(noPilot.world);
@@ -59,6 +59,14 @@ describe('FtlDriveSystem', () => {
     const noEngines = setup(0, 2);
     new FtlDriveSystem().update(noEngines.world);
     expect(noEngines.ship.ftlCharge).toBe(0);
+    // An unpowered PILOTING system stops the drive, autopilot or not.
+    const noPiloting = setup(2, 2);
+    for (const e of noPiloting.world.query([System])) {
+      const sys = noPiloting.world.get(e, System);
+      if (sys?.type === 'PILOTING') sys.currentPower = 0;
+    }
+    new FtlDriveSystem().update(noPiloting.world);
+    expect(noPiloting.ship.ftlCharge).toBe(0);
   });
 
   it('caps the charge at 1, which allows the escape', () => {

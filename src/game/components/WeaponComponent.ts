@@ -38,10 +38,9 @@ export interface WeaponComponent extends Component {
   targetRoomEntity: Entity | undefined;
 
   /**
-   * Charge rate multiplier applied this frame by ManningSystem.
-   * 1.0 = no buff; >1.0 = faster charging due to a gunner manning the WEAPONS room.
-   * ManningSystem resets this to 1.0 at the start of each frame, then sets it higher
-   * if a crew member with gunnery skill is in the WEAPONS room.
+   * Charge rate multiplier for this frame. 1.0 = no buff.
+   * ManningSystem resets it to 1.0 each frame and raises it while WEAPONS is manned;
+   * AugmentSystem multiplies it, HazardSystem caps it and CloakingSystem may set it to 0.
    */
   chargeRateMultiplier: number;
 }

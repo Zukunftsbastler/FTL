@@ -50,8 +50,8 @@ export class CombatScene implements Scene {
 
     // ── Simulation ──
     s.zoltan.update(world);       // Zoltan +1 free power to the occupied room's system
-    s.evasion.update(world);      // reset evasion + ENGINES baseline
-    s.manning.update(world);      // manning buffs (charge rate, evasion)
+    s.evasion.update(world);      // evasion from engines, pilot and engine crew
+    s.manning.update(world);      // gunner bonus to weapon charge rate (all ships)
     s.augments.update(world);     // passive augment effects
     s.cloaking.update(world);     // cloak ('C') + evasion bonus + freeze enemy charge
     s.hazards.update(world);      // asteroids, flares, ion storm, nebula

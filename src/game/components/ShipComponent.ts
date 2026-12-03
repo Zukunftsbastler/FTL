@@ -23,8 +23,8 @@ export interface ShipComponent extends Component {
   /** Weapon IDs collected as loot but not yet equipped (cargo hold). */
   cargoWeapons: string[];
   /**
-   * Current evasion stat (0.0 – 0.5).
-   * Reset to 0 each frame by ManningSystem, then rebuilt from crewed stations.
+   * Current evasion stat (0.0 – 1.0).
+   * Recomputed each frame by EvasionSystem (engines, pilot, crew); CloakingSystem adds on top.
    * Reduces incoming hit chance: actualHit = clamp(accuracy - evasion, 0.05, 1.0).
    */
   evasion: number;

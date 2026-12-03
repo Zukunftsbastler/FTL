@@ -14,3 +14,12 @@ export function systemPower(world: IWorld, shipEntity: Entity, type: SystemCompo
   }
   return 0;
 }
+
+/** Level of a ship's system (upgrades bought), or null if the ship has no such system. */
+export function systemLevel(world: IWorld, shipEntity: Entity, type: SystemComponent['type']): number | null {
+  for (const entity of ownedBy(world, shipEntity, [System])) {
+    const sys = world.get(entity, System);
+    if (sys?.type === type) return sys.level;
+  }
+  return null;
+}

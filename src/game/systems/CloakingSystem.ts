@@ -21,8 +21,8 @@ const EVASION_CAP = 1.0;
  * Manages the player ship's cloaking device.
  *
  * Frame order requirements:
- *   EvasionSystem  → resets evasion + adds ENGINES baseline
- *   ManningSystem  → adds crew bonuses on top
+ *   EvasionSystem  → recomputes evasion from engines, pilot and crew
+ *   ManningSystem  → resets weapon charge multipliers + gunner bonus
  *   CloakingSystem → adds cloak bonus and freezes enemy weapon charges  ← this system
  *
  * Key binding: 'C' to activate / deactivate.

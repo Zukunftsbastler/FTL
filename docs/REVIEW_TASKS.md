@@ -172,7 +172,7 @@ out of it. Each task is written so that one agent can take it on its own.
   top) and the scrap balance; header and `tut_upgrades` text updated. Open: the original also
   allows upgrading during a fight; here the Ship Overview is only reachable from the star map.
 
-### [x] P1-14 System levels beyond 1 do nothing for most systems (found during P2-6)
+### [x] P1-14 System levels beyond 1 do nothing for most systems (found during P2-6) — 4694082
 - Only SHIELDS, ENGINES and WEAPONS use their power; OXYGEN, MEDBAY, CLOAKING, TELEPORTER and
   DRONE_CONTROL only check "powered at all", so the upgrades from P1-13 are wasted scrap there.
 - Like the original, power should scale the effect: O2 refill rate, medbay heal rate, cloak
@@ -184,12 +184,28 @@ out of it. Each task is written so that one agent can take it on its own.
   their schematic's `powerCost` (1 bar runs the repair drone, 3 bars combat + repair). Tests:
   `SystemLevels.test.ts` (with the P2-6 fixture), `tests/game/InputStub.ts` for key input.
 
-### [ ] P1-15 Manning and evasion deviate from the original (found during P2-6)
+### [x] P1-15 Manning and evasion deviate from the original (found during P2-6)
 - `ManningSystem`: crew with skill 0 give no bonus (the original gives every manning crew a base
   bonus that grows with skill); manning ignores whether the system is powered; only the player
   ship is manned, enemy crews never get manning bonuses.
 - Evasion needs no pilot: with PILOTING unmanned the ship still dodges (the original: no pilot →
   no evasion, unless the autopilot level of PILOTING allows a reduced value).
+- **Done:** `logic/StationManning.stationSkill(world, ship, station)` decides who mans PILOTING,
+  ENGINES or WEAPONS: idle crew of that ship in the powered room (not walking, not boarders), best
+  skill counts. `EvasionSystem` now computes all evasion: engine table 5/10/15/20/25/28/31/35 %,
+  +5/7/10 % per manned PILOTING / ENGINES by skill, PILOTING or ENGINES unpowered → 0, no pilot → 0
+  (autopilot keeps 50 % at level 2, 80 % at level 3). `ManningSystem` gives every ship's weapons
+  ×1.10/1.15/1.20 when WEAPONS is manned; the automated reloader now multiplies on top instead of
+  `max()`. `FtlDriveSystem` uses the same rule and needs PILOTING powered. Enemy crew AI: repair an
+  empty damaged room first, crew at a station stay, the rest fill PILOTING → ENGINES → WEAPONS
+  (it used to pull the gunner away to ENGINES). Shields manning is missing: crew have no shields
+  skill. Tests: `Manning.test.ts`, `FtlDriveSystem.test.ts`.
+
+### [ ] P1-16 Enemy ships have no PILOTING room (found during P1-15)
+- None of the seven enemy templates in `data/ships.json` has a PILOTING system; in the original
+  every ship has one. Until they do, `EvasionSystem` lets ships without a PILOTING room fly
+  themselves (full evasion, no pilot bonus). Add PILOTING rooms (and a crew member for crewed
+  ships) to the templates, then drop that exception; `ShipTemplates.test.ts` should require it.
 
 ---
 
