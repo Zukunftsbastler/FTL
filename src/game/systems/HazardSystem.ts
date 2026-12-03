@@ -4,7 +4,9 @@ import { Faction } from '../components/FactionComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
-import { System, type SystemComponent } from '../components/SystemComponent';
+import { System } from '../components/SystemComponent';
+import { damageSystem } from '../logic/SystemDamage';
+import type { Entity } from '../../engine/Entity';
 import { Weapon } from '../components/WeaponComponent';
 import { currentNodeHazard } from '../logic/StarMapNavigation';
 import { Run } from '../resources/RunState';
@@ -120,8 +122,7 @@ export class HazardSystem {
     if (systems.length === 0) return;
 
     const target = systems[Math.floor(Math.random() * systems.length)];
-    target.damageAmount += SOLAR_FLARE_DAMAGE;
-    if (target.damageAmount > target.maxCapacity) target.damageAmount = target.maxCapacity;
+    damageSystem(world, target, SOLAR_FLARE_DAMAGE);
   }
 
   private tickIonStorm(world: IWorld): void {
@@ -165,15 +166,12 @@ export class HazardSystem {
     return result;
   }
 
-  private collectPlayerSystems(world: IWorld): SystemComponent[] {
-    const result: SystemComponent[] = [];
-    for (const entity of world.query([System, Owner])) {
+  /** Room entities of the player's systems. */
+  private collectPlayerSystems(world: IWorld): Entity[] {
+    return world.query([System, Owner]).filter((entity) => {
       const ownerComp = world.get(entity, Owner);
-      if (ownerComp === undefined || !this.isPlayerShip(world, ownerComp.shipEntity)) continue;
-      const sys = world.get(entity, System);
-      if (sys !== undefined) result.push(sys);
-    }
-    return result;
+      return ownerComp !== undefined && this.isPlayerShip(world, ownerComp.shipEntity);
+    });
   }
 
   private isPlayerShip(world: IWorld, shipEntity: number): boolean {

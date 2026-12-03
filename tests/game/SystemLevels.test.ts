@@ -103,7 +103,7 @@ describe('teleporter recharge and drone power (P1-14)', () => {
       world.addComponent(room, roomOwner);
       if (faction === 'PLAYER') {
         const sysComp: SystemComponent = { _type: 'System', type, level: power, maxCapacity: power, currentPower: power,
-          roomId: 0, damageAmount: 0, zoltanBonus: 0 };
+          roomId: 0, damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0 };
         world.addComponent(room, sysComp);
       }
       return e;

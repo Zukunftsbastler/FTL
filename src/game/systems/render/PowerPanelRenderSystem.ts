@@ -97,16 +97,18 @@ export class PowerPanelRenderSystem {
         this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, 3, `rgba(255,50,50,${(dmgFrac * 0.8).toFixed(2)})`, true);
       }
 
-      // Power pips: green = powered, yellow = Zoltan bonus, red = damaged, dark = free.
+      // Power pips: green = powered, yellow = Zoltan bonus, blue = ion-locked, red = damaged,
+      // dark = free.
       const pipOffX = Math.round((SYSTEM_COL_W - SYSPANEL_PIP_W) / 2);
       for (let p = 0; p < sys.level; p++) {
         const px      = colX + pipOffX;
         const py      = pipStartY + p * (SYSPANEL_PIP_H + SYSPANEL_PIP_GAP);
         const filled  = p < sys.currentPower;
         const zoltan  = !filled && p < sys.currentPower + sys.zoltanBonus;
-        const damaged = !filled && !zoltan && p >= sys.maxCapacity;
-        const bg  = filled ? '#39ff14' : zoltan ? '#eecc00' : damaged ? '#ff3333' : '#1a1d24';
-        const brd = filled ? '#88ffaa' : zoltan ? '#ffee66' : damaged ? '#ff5555' : '#4c5866';
+        const ion     = !filled && !zoltan && p >= sys.maxCapacity && p < sys.maxCapacity + sys.ionDamage;
+        const damaged = !filled && !zoltan && !ion && p >= sys.maxCapacity;
+        const bg  = filled ? '#39ff14' : zoltan ? '#eecc00' : ion ? '#3399ff' : damaged ? '#ff3333' : '#1a1d24';
+        const brd = filled ? '#88ffaa' : zoltan ? '#ffee66' : ion ? '#88ccff' : damaged ? '#ff5555' : '#4c5866';
         this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, bg, true);
         this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, brd, false);
       }

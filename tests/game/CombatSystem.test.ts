@@ -60,7 +60,7 @@ function setup(templateId: string): World {
   const enemy  = spawnShip(world, 'ENEMY');
   spawnRoom(world, player, 100, {
     _type: 'System', type: 'WEAPONS', level: 3, maxCapacity: 3, currentPower: 3, roomId: 0,
-    damageAmount: 0, zoltanBonus: 0,
+    damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   });
   const target = spawnRoom(world, enemy, 800);
   const weaponEntity = world.createEntity();

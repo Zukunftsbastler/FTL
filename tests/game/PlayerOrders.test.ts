@@ -38,7 +38,7 @@ function addSystem(f: Fixture, type: SystemType, power: number, capacity = 3): S
   const e = f.world.createEntity();
   const sys: SystemComponent = {
     _type: 'System', type, level: capacity, maxCapacity: capacity, currentPower: power, roomId: e,
-    damageAmount: 0, zoltanBonus: 0,
+    damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   const owner: OwnerComponent = { _type: 'Owner', shipEntity: f.ship };
   f.world.addComponent(e, sys);

@@ -25,8 +25,8 @@ function spawnPlayerShip(world: World, augments: string[] = []): { entity: Entit
 function spawnSystem(world: World, shipEntity: Entity, type: SystemComponent['type']): SystemComponent {
   const e = world.createEntity();
   const sys: SystemComponent = {
-    _type: 'System', type, level: 1, maxCapacity: 2, currentPower: 0, roomId: 0,
-    damageAmount: 0, zoltanBonus: 0,
+    _type: 'System', type, level: 2, maxCapacity: 2, currentPower: 0, roomId: 0,
+    damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   const owner: OwnerComponent = { _type: 'Owner', shipEntity };
   world.addComponent(e, sys);
@@ -70,6 +70,7 @@ describe('applyEventReward', () => {
     const engines = spawnSystem(world, entity, 'ENGINES');
     applyEventReward(world, { systemDamage: { SHIELDS: 2 } });
     expect(shields.damageAmount).toBe(2);
+    expect(shields.maxCapacity).toBe(0);
     expect(engines.damageAmount).toBe(0);
   });
 

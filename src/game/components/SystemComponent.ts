@@ -8,22 +8,25 @@ export interface SystemComponent extends Component {
   /** Which ship system this room contains. */
   readonly type: SystemType;
   /**
-   * Pristine maximum capacity set at spawn. Increases when the player upgrades the system.
-   * Used for UI bar rendering: total bar count = level.
-   * Damaged bars = level − maxCapacity.
+   * Number of bars (set at spawn, +1 per upgrade). Unusable bars = level − maxCapacity.
    */
   level: number;
-  /** Maximum power this system can accept. Reduced by weapon hits; restored by repair. */
+  /** Power this system can accept now: level − broken bars − ion-locked bars (logic/SystemDamage). */
   maxCapacity: number;
   /** Currently allocated power (0 … maxCapacity). */
   currentPower: number;
   /** Grid room ID — used to correlate with PathFinding / door logic. */
   readonly roomId: number;
   /**
-   * Physical damage accumulated from weapon impacts (0 = pristine).
-   * Crew standing in this room will reduce this over time via RepairSystem.
+   * Physical damage (0 = pristine, at most `level`). Every started point breaks one bar.
+   * Change it only through logic/SystemDamage (damageSystem / repairSystem), which keeps
+   * `maxCapacity` and the allocated power in step.
    */
   damageAmount: number;
+  /** Bars locked by ion damage. They come back by themselves (IonSystem), not by repair. */
+  ionDamage: number;
+  /** Seconds until the next locked ion bar comes back (0 when not ionized). */
+  ionTimer: number;
   /**
    * Free power contributed by Zoltan crew occupying this room.
    * Reset to 0 each frame by ZoltanPowerSystem, then rebuilt from crew positions.

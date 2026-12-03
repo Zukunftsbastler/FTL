@@ -54,7 +54,7 @@ function installSystem(world: IWorld, player: ShipRef, type: SystemComponent['ty
   if (roomEntity === null || room === undefined) return;
   const sys: SystemComponent = {
     _type: 'System', type, level: 1, maxCapacity: 1, currentPower: 0,
-    roomId: room.roomId, damageAmount: 0, zoltanBonus: 0,
+    roomId: room.roomId, damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   world.addComponent(roomEntity, sys);
   if (type === 'CLOAKING') world.addComponent(player.entity, createCloak());

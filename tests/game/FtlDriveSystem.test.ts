@@ -36,7 +36,7 @@ function addRoom(world: World, ship: Entity, type: SystemType, power: number, le
   const pos: PositionComponent = { _type: 'Position', x, y: 0 };
   const sys: SystemComponent = {
     _type: 'System', type, level, maxCapacity: Math.max(level, power), currentPower: power, roomId: e,
-    damageAmount: 0, zoltanBonus: 0,
+    damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   const owner: OwnerComponent = { _type: 'Owner', shipEntity: ship };
   for (const c of [room, pos, sys, owner]) world.addComponent(e, c);

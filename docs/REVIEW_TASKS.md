@@ -213,16 +213,23 @@ out of it. Each task is written so that one agent can take it on its own.
   without PILOTING no longer dodges. `ShipTemplates.test.ts` requires PILOTING on every ship and
   crew or the automated flag; `Manning.test.ts` covers both cases.
 
-### [ ] P1-17 System damage is booked in two different ways (found during P2-6)
-- Only `ProjectileSystem.applyImpact` lowers `maxCapacity` (and refunds power above it) when it
-  adds `damageAmount`. Beams (`CombatSystem`), fire (`OxygenSystem`), solar flares
-  (`HazardSystem`) and event damage (`RewardApplier`) only raise `damageAmount`: the system keeps
-  full power, yet `RepairSystem` later raises `maxCapacity` again when that "damage" is repaired.
+### [x] P1-17 System damage is booked in two different ways (found during P2-6)
+- Only projectiles and beams lower `maxCapacity` (and refund power above it) when they add
+  `damageAmount`. Fire (`OxygenSystem`), solar flares (`HazardSystem`) and event damage
+  (`RewardApplier`) only raise `damageAmount`: the system keeps full power, yet `RepairSystem`
+  later raises `maxCapacity` again when that "damage" is repaired. Repair also gave a bar back as
+  soon as the damage dropped below a whole number (2.0 → 1.99), not when the bar was repaired.
 - Ion damage is added to `damageAmount` too, so crew repair it and the repair restores capacity
   that was never lost. In the original ion damage locks power bars for a time, decays by itself
   and cannot be repaired.
 - Fix: one helper (e.g. `logic/SystemDamage.damageSystem`) for physical damage that every
   source uses; ion as its own timed lock.
+- **Done:** `logic/SystemDamage`: `damageSystem`, `repairSystem`, `ionizeSystem`, `decayIon`,
+  `syncCapacity` (maxCapacity = level − started damage points − ion bars; power above it returns
+  to the reactor). Every source uses it: projectiles, beams, fire (whole bars, one per 2 s),
+  solar flares, events, crew repair, repair drones. Ion: `SystemComponent.ionDamage/ionTimer`,
+  one bar comes back every 5 s (a new hit restarts the timer) in the new `IonSystem`; crew do
+  not repair it; the power panel shows ion bars in blue. Test: `SystemDamage.test.ts`.
 
 ---
 

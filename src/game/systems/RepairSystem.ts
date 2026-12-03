@@ -1,6 +1,7 @@
 import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { awardXP } from '../logic/CrewXP';
+import { repairSystem } from '../logic/SystemDamage';
 import { getRaceStats } from '../logic/CrewStats';
 import { Boarder } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
@@ -8,6 +9,7 @@ import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
+import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 
 /** Physical damage repaired per second at skill level 0 (also used for fire/breach). */
@@ -72,18 +74,7 @@ export class RepairSystem {
       }
       // ── Priority 3: Repair system damage ──────────────────────────────────
       else if (room.system !== undefined && room.system.damageAmount > 0) {
-        const oldDamage = room.system.damageAmount;
-        const repaired  = Math.min(room.system.damageAmount, repairRate * dt);
-        room.system.damageAmount = Math.max(0, room.system.damageAmount - repaired);
-
-        // Restore maxCapacity for each full damage point repaired.
-        const pointsRestored = Math.floor(oldDamage) - Math.floor(room.system.damageAmount);
-        if (pointsRestored > 0 && room.system.maxCapacity < room.system.level) {
-          room.system.maxCapacity = Math.min(
-            room.system.level,
-            room.system.maxCapacity + pointsRestored,
-          );
-        }
+        const repaired = repairSystem(world, room.entity, repairRate * dt);
 
         // Accumulate repair progress; award +1 XP per full point of damage repaired.
         const prev    = this.repairProgress.get(entity) ?? 0;
@@ -117,11 +108,13 @@ export class RepairSystem {
     world: IWorld,
   ): Array<{
     left: number; top: number; right: number; bottom: number;
+    entity: Entity;
     roomComp: RoomComponent;
     system: SystemComponent | undefined;
   }> {
     const result: Array<{
       left: number; top: number; right: number; bottom: number;
+      entity: Entity;
       roomComp: RoomComponent;
       system: SystemComponent | undefined;
     }> = [];
@@ -137,6 +130,7 @@ export class RepairSystem {
         top:      pos.y,
         right:    pos.x + room.width  * TILE_SIZE,
         bottom:   pos.y + room.height * TILE_SIZE,
+        entity,
         roomComp: room,
         system:   world.get(entity, System),
       });
@@ -149,10 +143,11 @@ export class RepairSystem {
     y: number,
     rooms: Array<{
       left: number; top: number; right: number; bottom: number;
+      entity: Entity;
       roomComp: RoomComponent;
       system: SystemComponent | undefined;
     }>,
-  ): { roomComp: RoomComponent; system: SystemComponent | undefined } | null {
+  ): { entity: Entity; roomComp: RoomComponent; system: SystemComponent | undefined } | null {
     for (const room of rooms) {
       if (x >= room.left && x < room.right && y >= room.top && y < room.bottom) {
         return room;

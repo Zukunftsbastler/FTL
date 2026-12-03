@@ -6,7 +6,6 @@ import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
 import { Projectile, type ProjectileComponent } from '../components/ProjectileComponent';
-import { Reactor } from '../components/ReactorComponent';
 import { Room } from '../components/RoomComponent';
 import { Shield } from '../components/ShieldComponent';
 import { Ship } from '../components/ShipComponent';
@@ -14,6 +13,7 @@ import { System } from '../components/SystemComponent';
 import { RoomHit } from '../events/RoomHitEvent';
 import { ShieldHit } from '../events/ShieldHitEvent';
 import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import { damageSystem, ionizeSystem } from '../logic/SystemDamage';
 import type { IWorld } from '../../engine/IWorld';
 
 /** Direct HP dealt to every crew member standing in a room hit by a projectile. */
@@ -52,7 +52,7 @@ const NEAR_MISS_CHANCE = 0.08;
  * On HIT — shield check first:
  *   • If target ship has ≥ 1 shield layer: deplete 1 layer, destroy projectile (no hull damage),
  *     emit ShieldHit.
- *   • Else: damage system damageAmount, reduce hull, emit RoomHit.
+ *   • Else: damage / ionize the room's system (logic/SystemDamage), reduce hull, emit RoomHit.
  *
  * Effects (sparks, explosions, flashes, tutorial hints) listen to those events; this system
  * knows none of them.
@@ -194,7 +194,7 @@ export class ProjectileSystem {
       fromPlayer: !proj.isEnemyOrigin,
     });
 
-    // ION: additionally damage the SHIELDS system (power disruption).
+    // ION: additionally ionizes the SHIELDS system (bars locked for a while).
     if (proj.ionDamage > 0) {
       this.applyIonToShieldsSystem(world, ownerComp.shipEntity, proj.ionDamage);
     }
@@ -202,16 +202,11 @@ export class ProjectileSystem {
     return true;
   }
 
-  /**
-   * Adds ion damage to the SHIELDS system of the given ship.
-   * Ion damage increments `damageAmount` without reducing `maxCapacity`,
-   * temporarily disrupting shield recharge until repaired.
-   */
+  /** Ion damage that hits the shields ionizes the SHIELDS system (locks bars for a while). */
   private applyIonToShieldsSystem(world: IWorld, shipEntity: number, ionDamage: number): void {
     for (const roomEntity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(roomEntity, System);
-      if (sys?.type === 'SHIELDS') {
-        sys.damageAmount += ionDamage;
+      if (world.get(roomEntity, System)?.type === 'SHIELDS') {
+        ionizeSystem(world, roomEntity, ionDamage);
         return;
       }
     }
@@ -257,25 +252,10 @@ export class ProjectileSystem {
     const system    = world.get(proj.targetRoomEntity, System);
     const ownerComp = world.get(proj.targetRoomEntity, Owner);
 
-    // Physical damage: reduce system capacity by actual weapon damage (clamped to remaining capacity).
-    if (proj.damage > 0 && system !== undefined && system.maxCapacity > 0) {
-      const sysDmg = Math.min(system.maxCapacity, proj.damage);
-      system.maxCapacity  -= sysDmg;
-      system.damageAmount += proj.damage;
-      if (system.currentPower > system.maxCapacity) {
-        const lostPower = system.currentPower - system.maxCapacity;
-        system.currentPower = system.maxCapacity;
-        // Refund the lost power to the ship's reactor so it isn't permanently leaked.
-        if (ownerComp !== undefined) {
-          const reactor = world.get(ownerComp.shipEntity, Reactor);
-          if (reactor !== undefined) reactor.currentPower += lostPower;
-        }
-      }
-    }
-
-    // Ion damage: disrupts the targeted system without reducing maxCapacity.
-    if (proj.ionDamage > 0 && system !== undefined) {
-      system.damageAmount += proj.ionDamage;
+    // Physical damage breaks bars; ion damage locks them for a while (logic/SystemDamage).
+    if (system !== undefined) {
+      damageSystem(world, proj.targetRoomEntity, proj.damage);
+      ionizeSystem(world, proj.targetRoomEntity, proj.ionDamage);
     }
 
     if (proj.damage > 0) {

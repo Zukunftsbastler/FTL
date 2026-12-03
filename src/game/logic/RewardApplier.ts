@@ -1,5 +1,6 @@
 import { ShipFactory } from '../world/ShipFactory';
 import { findPlayerShip, ownedBy } from './ShipQueries';
+import { damageSystem } from './SystemDamage';
 import { advanceRebels, delayRebels, revealAllNodes } from './StarMapNavigation';
 import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
@@ -90,7 +91,7 @@ export function applyEventReward(world: IWorld, reward: EventReward): void {
     for (const [sysType, amount] of Object.entries(reward.systemDamage)) {
       for (const e of ownedBy(world, shipEntity, [System])) {
         const sys = world.get(e, System);
-        if (sys?.type === sysType) { sys.damageAmount += amount; break; }
+        if (sys?.type === sysType) { damageSystem(world, e, amount); break; }
       }
     }
   }

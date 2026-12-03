@@ -27,7 +27,7 @@ function spawnShip(world: World, faction: FactionComponent['id'], scrap: number)
 function spawnSystem(world: World, shipEntity: Entity, type: SystemComponent['type'], level: number): { entity: Entity; sys: SystemComponent } {
   const entity = world.createEntity();
   const sys: SystemComponent = {
-    _type: 'System', type, level, maxCapacity: level, currentPower: 0, roomId: 0, damageAmount: 0, zoltanBonus: 0,
+    _type: 'System', type, level, maxCapacity: level, currentPower: 0, roomId: 0, damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   const owner: OwnerComponent = { _type: 'Owner', shipEntity };
   world.addComponent(entity, sys);

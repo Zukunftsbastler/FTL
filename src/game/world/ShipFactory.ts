@@ -165,7 +165,7 @@ export class ShipFactory {
             currentPower: 0,
             roomId: roomData.roomId,
             damageAmount: 0,
-            zoltanBonus: 0,
+            zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
           };
           world.addComponent(roomEntity, systemComp);
           spawnedSystems.push(systemComp);

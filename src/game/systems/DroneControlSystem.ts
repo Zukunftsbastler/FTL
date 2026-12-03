@@ -6,9 +6,11 @@ import { Faction } from '../components/FactionComponent';
 import { Owner, type OwnerComponent } from '../components/OwnerComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
-import { System, type SystemComponent } from '../components/SystemComponent';
+import { System } from '../components/SystemComponent';
 import { systemPower } from '../logic/SystemPower';
 import { findPlayerShip } from '../logic/ShipQueries';
+import { repairSystem } from '../logic/SystemDamage';
+import type { Entity } from '../../engine/Entity';
 import type { ShipComponent } from '../components/ShipComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
@@ -261,9 +263,7 @@ export class DroneControlSystem {
         drone.actionTimer -= dt;
         if (drone.actionTimer <= 0) {
           drone.actionTimer = DRONE_REPAIR_INTERVAL;
-          if (target.system !== undefined && target.system.damageAmount > 0) {
-            target.system.damageAmount = Math.max(0, target.system.damageAmount - DRONE_REPAIR_AMOUNT);
-          }
+          repairSystem(world, target.entity, DRONE_REPAIR_AMOUNT);
         }
       }
     }
@@ -364,8 +364,8 @@ export class DroneControlSystem {
 
   private findMostDamagedPlayerRoom(
     world: IWorld,
-  ): { cx: number; cy: number; system: SystemComponent | undefined } | null {
-    let best: { cx: number; cy: number; system: SystemComponent; damage: number } | null = null;
+  ): { cx: number; cy: number; entity: Entity } | null {
+    let best: { cx: number; cy: number; entity: Entity; damage: number } | null = null;
 
     for (const entity of world.query([Room, Position, Owner, System])) {
       const ownerComp = world.get(entity, Owner);
@@ -383,7 +383,7 @@ export class DroneControlSystem {
         best = {
           cx:     pos.x + (room.width  * TILE_SIZE) / 2,
           cy:     pos.y + (room.height * TILE_SIZE) / 2,
-          system: sys,
+          entity,
           damage: sys.damageAmount,
         };
       }

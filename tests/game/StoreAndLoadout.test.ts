@@ -90,7 +90,7 @@ describe('buyStoreItem', () => {
 
   it('installs a bought system into the first empty room, with its cloak state', () => {
     const occupied = spawnRoom(world, player.entity, 0);
-    const shields: SystemComponent = { _type: 'System', type: 'SHIELDS', level: 2, maxCapacity: 2, currentPower: 0, roomId: 0, damageAmount: 0, zoltanBonus: 0 };
+    const shields: SystemComponent = { _type: 'System', type: 'SHIELDS', level: 2, maxCapacity: 2, currentPower: 0, roomId: 0, damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0 };
     world.addComponent(occupied, shields);
     const empty = spawnRoom(world, player.entity, 7);
     stock(world, { id: 'c', label: '', price: 50, sold: false, category: 'SYSTEM', systemType: 'CLOAKING' });

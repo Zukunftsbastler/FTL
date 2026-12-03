@@ -40,7 +40,7 @@ function spawnSystem(world: World, shipEntity: Entity, type: SystemComponent['ty
   const e = world.createEntity();
   const sys: SystemComponent = {
     _type: 'System', type, level: maxCapacity, maxCapacity, currentPower: 0, roomId: 0,
-    damageAmount: 0, zoltanBonus: 0,
+    damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   world.addComponent(e, sys);
   const owner: OwnerComponent = { _type: 'Owner', shipEntity };

@@ -32,6 +32,7 @@ import { TutorialTriggerSystem } from '../systems/TutorialTriggerSystem';
 import { VictorySystem } from '../systems/VictorySystem';
 import { WeaponCommandSystem } from '../systems/WeaponCommandSystem';
 import { ZoltanPowerSystem } from '../systems/ZoltanPowerSystem';
+import { IonSystem } from '../systems/IonSystem';
 import { FtlButton } from '../ui/FtlButton';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -55,6 +56,7 @@ export interface GameSystems {
   readonly weaponCommands:  WeaponCommandSystem;
   // ── Simulation ──
   readonly shipLayout: ShipLayoutSystem;
+  readonly ion:        IonSystem;
   readonly zoltan:     ZoltanPowerSystem;
   readonly evasion:    EvasionSystem;
   readonly manning:    ManningSystem;
@@ -109,6 +111,7 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     powerAllocation: new PowerAllocationSystem(),
     weaponCommands:  new WeaponCommandSystem(),
     shipLayout: new ShipLayoutSystem(),
+    ion:        new IonSystem(),
     zoltan:     new ZoltanPowerSystem(),
     evasion:    new EvasionSystem(),
     manning:    new ManningSystem(),

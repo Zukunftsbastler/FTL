@@ -10,10 +10,10 @@ import { Shield } from '../components/ShieldComponent';
 import { Ship } from '../components/ShipComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
-import { Reactor } from '../components/ReactorComponent';
 import { BeamFired } from '../events/BeamFiredEvent';
 import { systemPower } from '../logic/SystemPower';
 import { ownedBy, findShip } from '../logic/ShipQueries';
+import { damageSystem } from '../logic/SystemDamage';
 import { volleyStartPoints, type Point } from '../logic/VolleyMath';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
@@ -268,17 +268,7 @@ export class CombatSystem {
         if (beamY < roomTop || beamY > roomBottom) continue;
 
         // Apply system damage.
-        const sys = world.get(roomEntity, System);
-        if (sys !== undefined && sys.maxCapacity > 0) {
-          sys.maxCapacity  = Math.max(0, sys.maxCapacity  - effectiveDamage);
-          sys.damageAmount = sys.damageAmount + effectiveDamage;
-          if (sys.currentPower > sys.maxCapacity) {
-            const lostPower = sys.currentPower - sys.maxCapacity;
-            sys.currentPower = sys.maxCapacity;
-            const reactor = world.get(targetShipEntity, Reactor);
-            if (reactor !== undefined) reactor.currentPower += lostPower;
-          }
-        }
+        damageSystem(world, roomEntity, effectiveDamage);
 
         // Apply hull damage (once per room hit, not per shield).
         if (targetShip !== undefined && targetShip.currentHull > 0) {

@@ -49,6 +49,7 @@ export class CombatScene implements Scene {
     s.weaponCommands.update(world);
 
     // ── Simulation ──
+    s.ion.update(world);          // ion-locked bars come back over time
     s.zoltan.update(world);       // Zoltan +1 free power to the occupied room's system
     s.evasion.update(world);      // evasion from engines, pilot and engine crew
     s.manning.update(world);      // gunner bonus to weapon charge rate (all ships)

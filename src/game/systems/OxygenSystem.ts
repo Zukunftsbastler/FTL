@@ -11,6 +11,7 @@ import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Ship } from '../components/ShipComponent';
 import { System } from '../components/SystemComponent';
 import { ownedBy } from '../logic/ShipQueries';
+import { damageSystem } from '../logic/SystemDamage';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 
@@ -52,6 +53,9 @@ export const BREACH_HEALTH_INITIAL = 20;
  *   3. Per ship: equalize O2 through each open door.
  */
 export class OxygenSystem {
+  /** Fire damage per burning system room that has not yet added up to a whole bar. */
+  private readonly fireDamageProgress = new Map<Entity, number>();
+
   update(world: IWorld): void {
     const dt = Math.min(Time.deltaTime, MAX_DT);
 
@@ -121,9 +125,12 @@ export class OxygenSystem {
           oxygen.level = Math.max(0, oxygen.level - FIRE_O2_DRAIN_RATE * dt);
 
           // Fire deals damage to the room's system and the ship's hull.
-          const sys = world.get(entity, System);
-          if (sys !== undefined) {
-            sys.damageAmount = Math.min(sys.level, sys.damageAmount + FIRE_SYSTEM_DAMAGE_RATE * dt);
+          // Whole bars only: a bar breaks each time the fire's damage adds up to one point.
+          if (world.has(entity, System)) {
+            const progress = (this.fireDamageProgress.get(entity) ?? 0) + FIRE_SYSTEM_DAMAGE_RATE * dt;
+            const bars     = Math.floor(progress);
+            this.fireDamageProgress.set(entity, progress - bars);
+            damageSystem(world, entity, bars);
           }
           const shipComp = world.get(ownerComp.shipEntity, Ship);
           if (shipComp !== undefined) {
