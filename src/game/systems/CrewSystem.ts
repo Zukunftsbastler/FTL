@@ -47,8 +47,9 @@ export class CrewSystem {
       }
 
       // ── Fire damage ───────────────────────────────────────────────────────
+      // Racial fireDamageMultiplier: 0.0 = immune (Rockman).
       if (room.hasFire) {
-        crew.health -= FIRE_DAMAGE_RATE * dt;
+        crew.health -= FIRE_DAMAGE_RATE * getRaceStats(crew.race).fireDamageMultiplier * dt;
       }
 
       if (crew.health <= 0) {

@@ -357,6 +357,11 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   as in the original: Zoltan boarders no longer power the enemy ship; a Zoltan in a fully powered
   system frees a reactor bar instead of adding nothing; `allocatePower` counts Zoltan bars against
   capacity. Found P1-17.
+- Done (step 3): `OxygenSystem.test.ts`, `CrewSystem.test.ts`. Fixed on the way, as in the
+  original: fire no longer damages the hull (it took 0.5 hull/s); fire spreads only to rooms
+  sharing a wall (`roomsTouch`), not to any room; crew get their race's maximum health (all had
+  100: Rockman 150, Crystal 125, Zoltan 70) via `ShipParts.createCrew`, which replaces two
+  copies in ShipFactory; the race's `fireDamageMultiplier` is applied (Rockmen are fireproof).
 
 ---
 

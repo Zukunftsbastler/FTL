@@ -3,7 +3,7 @@ import { TILE_SIZE } from '../constants';
 import { allocatePower } from '../logic/PowerMath';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
-import { createCloak, createWeapon } from './ShipParts';
+import { createCloak, createCrew, createWeapon } from './ShipParts';
 import { ownedBy } from '../logic/ShipQueries';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IWorld } from '../../engine/IWorld';
@@ -16,7 +16,6 @@ import type { ReactorComponent } from '../components/ReactorComponent';
 import type { SystemComponent } from '../components/SystemComponent';
 import type { OxygenComponent } from '../components/OxygenComponent';
 import type { DoorComponent } from '../components/DoorComponent';
-import type { CrewComponent } from '../components/CrewComponent';
 import type { SelectableComponent } from '../components/SelectableComponent';
 import type { PathfindingComponent } from '../components/PathfindingComponent';
 import type { ShieldComponent } from '../components/ShieldComponent';
@@ -239,16 +238,7 @@ export class ShipFactory {
 
       const crewEntity = world.createEntity();
 
-      const crewComp: CrewComponent = {
-        _type: 'Crew',
-        name: crewData.name,
-        race: crewData.race,
-        crewClass: crewData.crewClass,
-        health: 100,
-        maxHealth: 100,
-        skills: { ...crewData.skills },
-        xp: { piloting: 0, engineering: 0, gunnery: 0, repair: 0, combat: 0 },
-      };
+      const crewComp = createCrew(crewData);
       const selectableComp: SelectableComponent = {
         _type: 'Selectable',
         isSelected: false,
@@ -318,16 +308,7 @@ export class ShipFactory {
 
     const crewEntity = world.createEntity();
 
-    const crewComp: CrewComponent = {
-      _type: 'Crew',
-      name: crewData.name,
-      race: crewData.race,
-      crewClass: crewData.crewClass,
-      health: 100,
-      maxHealth: 100,
-      skills: { ...crewData.skills },
-      xp: { piloting: 0, engineering: 0, gunnery: 0, repair: 0, combat: 0 },
-    };
+    const crewComp = createCrew(crewData);
     const selectableComp: SelectableComponent = {
       _type: 'Selectable',
       isSelected: false,

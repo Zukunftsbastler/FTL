@@ -8,7 +8,6 @@ import { Oxygen, type OxygenComponent } from '../components/OxygenComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
 import { Room, type RoomComponent } from '../components/RoomComponent';
-import { Ship } from '../components/ShipComponent';
 import { System } from '../components/SystemComponent';
 import { ownedBy } from '../logic/ShipQueries';
 import { damageSystem } from '../logic/SystemDamage';
@@ -25,13 +24,11 @@ const LANIUS_DRAIN_RATE = 15;
 const FIRE_O2_DRAIN_RATE = 10;
 
 /**
- * Probability per second that a burning room spreads fire to a random room on the
- * same ship that does not already have fire.
+ * Probability per second that a burning room spreads fire to an adjacent room (sharing a
+ * wall) that does not already burn, as in the original.
  */
 const FIRE_SPREAD_CHANCE_PER_SEC = 0.04;
 
-/** Hull damage per second dealt by active fire. */
-const FIRE_HULL_DAMAGE_RATE = 0.5;
 /** System damage per second dealt by active fire. */
 const FIRE_SYSTEM_DAMAGE_RATE = 0.5;
 
@@ -124,17 +121,13 @@ export class OxygenSystem {
         if (room.hasFire) {
           oxygen.level = Math.max(0, oxygen.level - FIRE_O2_DRAIN_RATE * dt);
 
-          // Fire deals damage to the room's system and the ship's hull.
+          // Fire damages the room's system (and crew, CrewSystem), never the hull.
           // Whole bars only: a bar breaks each time the fire's damage adds up to one point.
           if (world.has(entity, System)) {
             const progress = (this.fireDamageProgress.get(entity) ?? 0) + FIRE_SYSTEM_DAMAGE_RATE * dt;
             const bars     = Math.floor(progress);
             this.fireDamageProgress.set(entity, progress - bars);
             damageSystem(world, entity, bars);
-          }
-          const shipComp = world.get(ownerComp.shipEntity, Ship);
-          if (shipComp !== undefined) {
-            shipComp.currentHull = Math.max(0, shipComp.currentHull - FIRE_HULL_DAMAGE_RATE * dt);
           }
 
           // Fire extinguishes itself when the room runs out of oxygen.
@@ -144,8 +137,8 @@ export class OxygenSystem {
         }
       }
 
-      // Fire spread: each burning room has a small per-second chance to ignite a
-      // random non-burning room on the same ship.
+      // Fire spread: each burning room has a small per-second chance to ignite an
+      // adjacent room.
       this.applyFireSpread(world, shipEntity, dt);
 
       // ── Lanius O2 drain: each Lanius in a room reduces that room's O2 ────────
@@ -226,7 +219,7 @@ export class OxygenSystem {
 
   /**
    * For each ship, checks every burning room and gives it a small per-second
-   * chance to spread fire to a random non-burning room on the same ship.
+   * chance to spread fire to an adjacent (wall-sharing) room that does not burn yet.
    */
   private applyFireSpread(world: IWorld, shipEntity: Entity, dt: number): void {
     // Collect all rooms for this ship.
@@ -240,8 +233,8 @@ export class OxygenSystem {
       if (!src.hasFire) continue;
       if (Math.random() >= FIRE_SPREAD_CHANCE_PER_SEC * dt) continue;
 
-      // Pick a random room that is not already on fire.
-      const targets = rooms.filter((r) => !r.room.hasFire);
+      // Pick a random neighbouring room that is not already on fire.
+      const targets = rooms.filter((r) => !r.room.hasFire && roomsTouch(src, r.room));
       if (targets.length === 0) continue;
 
       const target = targets[Math.floor(Math.random() * targets.length)];
@@ -298,4 +291,13 @@ export class OxygenSystem {
       }
     }
   }
+}
+
+/** True if two rooms of one ship share a wall (grid edge), so fire can spread between them. */
+export function roomsTouch(a: RoomComponent, b: RoomComponent): boolean {
+  const overlapX = a.x < b.x + b.width  && b.x < a.x + a.width;
+  const overlapY = a.y < b.y + b.height && b.y < a.y + a.height;
+  const sideBySide = (a.x + a.width === b.x || b.x + b.width === a.x) && overlapY;
+  const stacked    = (a.y + a.height === b.y || b.y + b.height === a.y) && overlapX;
+  return sideBySide || stacked;
 }
