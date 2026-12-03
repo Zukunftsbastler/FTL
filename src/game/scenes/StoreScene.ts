@@ -1,4 +1,4 @@
-import { GameStateData } from '../../engine/GameState';
+import { Run } from '../resources/RunState';
 import { StoreGenerator } from '../world/StoreGenerator';
 import { drawMapBackdrop } from './MapBackdrop';
 import type { Scene } from './Scene';
@@ -13,7 +13,8 @@ export class StoreScene implements Scene {
   }
 
   enter(): void {
-    GameStateData.currentStore = StoreGenerator.generateStore(this.ctx.world, GameStateData.sectorNumber);
+    const run = this.ctx.world.resource(Run);
+    run.currentStore = StoreGenerator.generateStore(this.ctx.world, run.sectorNumber);
   }
 
   update(): void {
@@ -21,7 +22,7 @@ export class StoreScene implements Scene {
     drawMapBackdrop(this.ctx);
     systems.upgrades.drawStoreScreen(
       world, renderer, input,
-      () => { GameStateData.currentStore = null; router.goTo('STAR_MAP'); },
+      () => { world.resource(Run).currentStore = null; router.goTo('STAR_MAP'); },
       () => { router.goTo('UPGRADE'); },
     );
   }

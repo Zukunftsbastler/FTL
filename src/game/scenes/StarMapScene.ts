@@ -22,7 +22,7 @@ export class StarMapScene implements Scene {
     renderer.drawText('STAR MAP', width / 2, 55, '28px monospace', '#aaccff', 'center');
     renderer.drawText('Click a connected node to jump (costs 1 Fuel)', width / 2, 80, '12px monospace', '#445566', 'center');
 
-    systems.tutorialTriggers.updateStarMap();
+    systems.tutorialTriggers.updateStarMap(world);
 
     systems.map.drawStarMap(renderer, input, world, {
       onCombat: (shipId) => {

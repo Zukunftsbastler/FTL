@@ -1,9 +1,9 @@
-import { GameStateData } from '../../engine/GameState';
 import { ShipFactory } from '../world/ShipFactory';
 import { findPlayerShip, ownedBy } from './ShipQueries';
 import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
 import { System } from '../components/SystemComponent';
+import { Run, type RunState } from '../resources/RunState';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { ShipComponent } from '../components/ShipComponent';
@@ -25,10 +25,10 @@ function pick<T>(list: readonly T[]): T {
 }
 
 /** Adds a looted weapon to cargo and remembers the first one for the equip tutorial. */
-function addCargoWeapon(ship: ShipComponent, weaponId: string): void {
+function addCargoWeapon(run: RunState, ship: ShipComponent, weaponId: string): void {
   ship.cargoWeapons.push(weaponId);
-  if (GameStateData.tutorialFirstLootWeaponId === null) {
-    GameStateData.tutorialFirstLootWeaponId = weaponId;
+  if (run.tutorialFirstLootWeaponId === null) {
+    run.tutorialFirstLootWeaponId = weaponId;
   }
 }
 
@@ -60,7 +60,7 @@ export function applyEventReward(world: IWorld, reward: EventReward, map: MapEff
   if (reward.hullRepair !== undefined) {
     ship.currentHull = Math.min(ship.maxHull, Math.max(0, ship.currentHull + reward.hullRepair));
   }
-  if (reward.weaponId !== undefined) addCargoWeapon(ship, reward.weaponId);
+  if (reward.weaponId !== undefined) addCargoWeapon(world.resource(Run), ship, reward.weaponId);
 
   // ── Crew ─────────────────────────────────────────────────────────────────
   if (reward.crewMember === true) {
@@ -114,6 +114,6 @@ export function applyCombatReward(world: IWorld, reward: Reward): void {
   ship.fuel       += reward.fuel;
   ship.missiles   += reward.missiles;
   ship.droneParts += reward.droneParts;
-  if (reward.weaponId !== undefined) addCargoWeapon(ship, reward.weaponId);
+  if (reward.weaponId !== undefined) addCargoWeapon(world.resource(Run), ship, reward.weaponId);
   if (reward.newCrew  !== undefined) ShipFactory.spawnCrewMember(world, reward.newCrew, shipEntity);
 }

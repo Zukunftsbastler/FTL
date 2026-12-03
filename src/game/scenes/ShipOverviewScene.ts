@@ -13,7 +13,7 @@ export class ShipOverviewScene implements Scene {
   update(): void {
     const { world, renderer, input, router, systems } = this.ctx;
     drawMapBackdrop(this.ctx);
-    systems.tutorialTriggers.updateShipOverview();
+    systems.tutorialTriggers.updateShipOverview(world);
     systems.upgrades.drawUpgradeScreen(world, renderer, input, () => { router.goTo('STAR_MAP'); });
   }
 }

@@ -1,5 +1,4 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { GameStateData } from '../../engine/GameState';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { TutorialSystem } from './TutorialSystem';
 import { Faction } from '../components/FactionComponent';
@@ -9,6 +8,7 @@ import { System } from '../components/SystemComponent';
 import { Weapon } from '../components/WeaponComponent';
 import { RoomHit } from '../events/RoomHitEvent';
 import { ShieldHit } from '../events/ShieldHitEvent';
+import { Run } from '../resources/RunState';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
@@ -24,7 +24,8 @@ export class TutorialTriggerSystem {
   private readonly damagedLastFrame = new Set<Entity>();
 
   /** Called once when a fight begins. Steps are queued and shown one after another. */
-  onCombatStart(): void {
+  onCombatStart(world: IWorld): void {
+    const run = world.resource(Run);
     this.damagedLastFrame.clear();
     TutorialSystem.enqueueTutorial('tut_combat_start',
       'Hostile ship detected! Combat has begun. Press SPACE at any time to pause — use it freely to issue orders without time pressure.',
@@ -37,9 +38,9 @@ export class TutorialTriggerSystem {
       'INFO', 'weapons');
 
     // If the player just equipped a new weapon, spotlight it in this fight.
-    const newWeaponId = GameStateData.tutorialNewlyEquippedWeaponId;
+    const newWeaponId = run.tutorialNewlyEquippedWeaponId;
     if (newWeaponId !== null) {
-      GameStateData.tutorialNewlyEquippedWeaponId = null;
+      run.tutorialNewlyEquippedWeaponId = null;
       TutorialSystem.enqueueTutorial('tut_equipped_combat',
         'Your newly equipped weapon is now available in the weapons panel. Power it up (LMB) to use it in this fight!',
         'INFO', `weapon_${newWeaponId}`);
@@ -61,7 +62,7 @@ export class TutorialTriggerSystem {
   }
 
   /** Star map triggers (shown once per session, Rebel Fleet first). */
-  updateStarMap(): void {
+  updateStarMap(world: IWorld): void {
     TutorialSystem.showTutorial('tut_fleet',
       'The Rebel Fleet is pursuing you. The red zone on the map shows their advance. If they catch you, combat is unavoidable — keep moving!',
       'WARNING', 'fleet');
@@ -69,7 +70,7 @@ export class TutorialTriggerSystem {
     TutorialSystem.showTutorial('tut_here_2',
       'Click on a nearby location to travel there. This will cost 1 fuel.',
       'INFO', 'current_node');
-    if (GameStateData.tutorialFirstLootWeaponId !== null) {
+    if (world.resource(Run).tutorialFirstLootWeaponId !== null) {
       TutorialSystem.showTutorial('tut_loot_ship_menu',
         'You picked up a new weapon! Open the Ship Menu (⚙ SHIP button) to equip it.',
         'INFO', 'ship_menu');
@@ -77,11 +78,11 @@ export class TutorialTriggerSystem {
   }
 
   /** Ship Overview triggers. */
-  updateShipOverview(): void {
+  updateShipOverview(world: IWorld): void {
     TutorialSystem.showTutorial('tut_upgrades',
       'This is your Ship Overview: check your systems and equip or unequip weapons. System upgrades are bought with Scrap at Stores. NOTE: Upgrading a system does NOT provide the reactor power needed to run it — upgrade your reactor as well to avoid unpowered systems.',
       'INFO');
-    if (GameStateData.tutorialFirstLootWeaponId !== null) {
+    if (world.resource(Run).tutorialFirstLootWeaponId !== null) {
       TutorialSystem.showTutorial('tut_loot_cargo_equip',
         'This is your newly acquired weapon. Click EQUIP to install it in a weapon slot.',
         'INFO', 'cargo_weapon_first');

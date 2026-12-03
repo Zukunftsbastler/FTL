@@ -1,0 +1,69 @@
+import { resourceKey } from '../../engine/ResourceKey';
+import type { SectorNode } from '../data/SectorNode';
+import type { StoreInventory } from '../data/StoreInventory';
+import type { PlanetTheme } from '../world/PlanetGenerator';
+
+/** A map marker placed by an event choice (`addQuest`). */
+export interface ActiveQuest {
+  /** Null until MapSystem assigns a node (resolved lazily). */
+  nodeId:     number | null;
+  eventId:    string;
+  markerType: 'QUEST' | 'DISTRESS';
+  jumpsAway:  number;
+}
+
+/**
+ * Everything that belongs to the current run. `startNewRun` replaces the whole resource,
+ * so nothing from a previous run can leak into the next one.
+ */
+export interface RunState {
+  /** Template ID of the ship the player is flying (e.g. 'kestrel_a'). */
+  playerShipTemplateId: string;
+  /** 1-based number of the current sector. */
+  sectorNumber:         number;
+  /** Sector tree chosen from at each sector exit. */
+  sectorTree:           SectorNode[];
+  currentSectorNodeId:  number;
+  /** Number of jumps completed in the current sector. Reset at each sector start. */
+  jumpsInCurrentSector: number;
+  /** BFS hop count from the current map node to the EXIT node; 99 = unknown. */
+  distanceToExit:       number;
+  /** Background planet of the current beacon. */
+  cachedPlanet:         HTMLCanvasElement | null;
+  planetTheme:          PlanetTheme | null;
+  /** Inventory of the store at the current node. Null outside a store. */
+  currentStore:         StoreInventory | null;
+  /** Active story arc (`StoryTemplate.id`); null disables story injection. */
+  currentStoryId:       string | null;
+  /** Story-beat markers and player choices; read by blue options and the narrative director. */
+  narrativeFlags:       string[];
+  /** Map markers placed by event choices. */
+  activeQuests:         ActiveQuest[];
+  /** Tutorial: first weapon received as loot this run (null until then). */
+  tutorialFirstLootWeaponId:     string | null;
+  /** Tutorial: weapon most recently equipped from cargo; consumed at the next fight. */
+  tutorialNewlyEquippedWeaponId: string | null;
+}
+
+/** State before the first run starts (also the base for every new run). */
+export function createRunState(): RunState {
+  return {
+    playerShipTemplateId: '',
+    sectorNumber:         1,
+    sectorTree:           [],
+    currentSectorNodeId:  0,
+    jumpsInCurrentSector: 0,
+    distanceToExit:       99,
+    cachedPlanet:         null,
+    planetTheme:          null,
+    currentStore:         null,
+    currentStoryId:       null,
+    narrativeFlags:       [],
+    activeQuests:         [],
+    tutorialFirstLootWeaponId:     null,
+    tutorialNewlyEquippedWeaponId: null,
+  };
+}
+
+/** Typed key: `world.resource(Run)`. */
+export const Run = resourceKey<RunState>('Run');

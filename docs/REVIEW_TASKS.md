@@ -224,7 +224,12 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   Events in `src/game/events/`: `ShieldHit`, `RoomHit`, `BeamFired`. ProjectileSystem no longer
   knows ParticleSystem, ExplosionSystem, render layers or tutorials; CombatSystem no longer feeds
   CombatFxRenderSystem. Shot state (`accuracyRolled`, `missMarker`) lives on ProjectileComponent.
-  Documented in ENGINE_API.md §3. Open: `GameStateData` and static `TutorialSystem` as resources.
+  Documented in ENGINE_API.md §3.
+- Done (step 2): `world.setResource(key, v)` / `world.resource(key)` with typed `ResourceKey`s.
+  Run-scoped state moved from `GameStateData` into the `Run` resource (`src/game/resources/RunState.ts`);
+  `startNewRun` replaces it with `createRunState()`, so a new run cannot inherit flags, quests or the store.
+  Helpers get `RunState` as a parameter (NarrativeSystem, RandomPlanet, MapSystem.nextSector).
+  Open: the session part of `GameStateData` (difficulty, tutorial flags, UI anchors) and static `TutorialSystem`.
 
 ### [ ] P2-6 System tests
 - A small World fixture (spawn ship from template without DOM) plus tests per system. This is what lets agents verify their own changes.

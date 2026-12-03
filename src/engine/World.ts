@@ -2,6 +2,7 @@ import type { Component } from './Component';
 import type { ComponentKey } from './ComponentKey';
 import type { Entity } from './Entity';
 import type { EventKey } from './EventKey';
+import type { ResourceKey } from './ResourceKey';
 import type { AnyComponentKey, IWorld } from './IWorld';
 
 const NO_ENTITIES: ReadonlySet<Entity> = new Set();
@@ -18,6 +19,8 @@ export class World implements IWorld {
   private pendingEvents: Map<string, unknown[]> = new Map();
   /** Events readable this frame (emitted during the previous one). */
   private currentEvents: Map<string, unknown[]> = new Map();
+  /** World-wide resources, by resource name. */
+  private readonly resources: Map<string, unknown> = new Map();
 
   createEntity(): Entity {
     const id = this.nextEntityId++;
@@ -104,5 +107,17 @@ export class World implements IWorld {
   flushEvents(): void {
     this.currentEvents = this.pendingEvents;
     this.pendingEvents = new Map();
+  }
+
+  setResource<T>(key: ResourceKey<T>, value: T): void {
+    this.resources.set(key.name, value);
+  }
+
+  resource<T>(key: ResourceKey<T>): T {
+    if (!this.resources.has(key.name)) {
+      throw new Error(`World.resource: resource '${key.name}' was never set.`);
+    }
+    // Keyed by resource name and only setResource<T>() with a key of that name stores here.
+    return this.resources.get(key.name) as T;
   }
 }

@@ -74,7 +74,7 @@ export class RenderSystem {
     const hud = this.hudLayout.solve(width, height);
 
     // ── World, back to front ──
-    this.background.update();
+    this.background.update(world);
     this.hulls.update(world);
     this.rooms.update(world);
     this.doors.update(world);

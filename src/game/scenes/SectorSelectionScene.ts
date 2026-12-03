@@ -1,4 +1,4 @@
-import { GameStateData } from '../../engine/GameState';
+import { Run } from '../resources/RunState';
 import { rollRandomPlanet } from '../world/RandomPlanet';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';
@@ -12,13 +12,14 @@ export class SectorSelectionScene implements Scene {
   }
 
   update(): void {
-    const { renderer, input, router, systems } = this.ctx;
-    systems.sectorMap.draw(renderer, input, (node, template) => {
-      GameStateData.currentSectorNodeId = node.id;
-      GameStateData.sectorNumber        = node.level;
+    const { world, renderer, input, router, systems } = this.ctx;
+    systems.sectorMap.draw(world, renderer, input, (node, template) => {
+      const run = world.resource(Run);
+      run.currentSectorNodeId = node.id;
+      run.sectorNumber        = node.level;
       const { width, height } = renderer.getCanvasSize();
-      systems.map.nextSectorWithTemplate(template, width, height);
-      rollRandomPlanet();
+      systems.map.nextSectorWithTemplate(run, template, width, height);
+      rollRandomPlanet(run);
       router.goTo('STAR_MAP');
     });
   }

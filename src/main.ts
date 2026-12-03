@@ -18,6 +18,7 @@ import { GameOverScene } from './game/scenes/GameOverScene';
 import { EventScene } from './game/scenes/EventScene';
 import { ShipOverviewScene } from './game/scenes/ShipOverviewScene';
 import { StoreScene } from './game/scenes/StoreScene';
+import { Run, createRunState } from './game/resources/RunState';
 import type { SceneContext } from './game/scenes/SceneContext';
 import type { AugmentTemplate } from './game/data/AugmentTemplate';
 import type { CrewRaceStats } from './game/data/CrewRaceStats';
@@ -46,6 +47,8 @@ if (ctx2d === null) {
 
 const renderer = new Renderer(ctx2d);
 const world    = new World();
+// Empty until the Hangar starts a run (startNewRun replaces it).
+world.setResource(Run, createRunState());
 const input    = new Input(canvas);
 
 /** Fits the canvas to the window at the screen's pixel density (sharp on Retina). */

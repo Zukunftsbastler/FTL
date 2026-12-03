@@ -9,6 +9,7 @@ import { Ship } from '../../src/game/components/ShipComponent';
 import { Crew } from '../../src/game/components/CrewComponent';
 import { Projectile } from '../../src/game/components/ProjectileComponent';
 import { Explosion } from '../../src/game/components/ExplosionComponent';
+import { Run, createRunState } from '../../src/game/resources/RunState';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { BoarderComponent } from '../../src/game/components/BoarderComponent.ts';
 import type { CrewComponent } from '../../src/game/components/CrewComponent.ts';
@@ -99,6 +100,7 @@ describe('VictorySystem — crew conditions', () => {
 
   beforeEach(() => {
     world   = new World();
+    world.setResource(Run, createRunState());
     victory = new VictorySystem();
     player  = spawnShip(world, 'PLAYER');
     enemy   = spawnShip(world, 'ENEMY');
@@ -148,6 +150,7 @@ describe('VictorySystem.destroyEnemyShip', () => {
 
   beforeEach(() => {
     world   = new World();
+    world.setResource(Run, createRunState());
     victory = new VictorySystem();
     player  = spawnShip(world, 'PLAYER');
     enemy   = spawnShip(world, 'ENEMY');

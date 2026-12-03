@@ -1,6 +1,7 @@
 import { Time } from '../../../engine/Time';
-import { GameStateData } from '../../../engine/GameState';
+import { Run } from '../../resources/RunState';
 import type { IRenderer } from '../../../engine/IRenderer';
+import type { IWorld } from '../../../engine/IWorld';
 
 /** Star scroll speed, pixels per second (leftward). */
 const STAR_SPEED = 10;
@@ -29,13 +30,12 @@ export class BackgroundRenderSystem {
     };
   }
 
-  update(): void {
-    this.drawPlanet();
+  update(world: IWorld): void {
+    this.drawPlanet(world.resource(Run).cachedPlanet);
     this.drawStarfield();
   }
 
-  private drawPlanet(): void {
-    const pc = GameStateData.cachedPlanet;
+  private drawPlanet(pc: HTMLCanvasElement | null): void {
     if (pc === null) return;
 
     const dt = Time.deltaTime;

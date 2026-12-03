@@ -9,6 +9,7 @@ import { Ship, type ShipComponent } from '../components/ShipComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { ownedBy } from '../logic/ShipQueries';
+import { Run } from '../resources/RunState';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -193,7 +194,7 @@ export class UpgradeSystem {
             const idx = ship.cargoWeapons.indexOf(capturedId);
             if (idx !== -1) ship.cargoWeapons.splice(idx, 1);
             // Tutorial: record the equipped weapon for highlighting in next combat.
-            GameStateData.tutorialNewlyEquippedWeaponId = capturedId;
+            world.resource(Run).tutorialNewlyEquippedWeaponId = capturedId;
             this.equipWeapon(world, capturedId, shipEntity, allWeapons);
           });
         }
@@ -265,7 +266,7 @@ export class UpgradeSystem {
     if (playerData === null) { onLeave(); return; }
     const { shipEntity, ship } = playerData;
 
-    const inventory = GameStateData.currentStore;
+    const inventory = world.resource(Run).currentStore;
     if (inventory === null) { onLeave(); return; }
 
     // ── Shared helpers ────────────────────────────────────────────────────────

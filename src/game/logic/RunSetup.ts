@@ -1,5 +1,6 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { GameStateData } from '../../engine/GameState';
+import { Run, createRunState } from '../resources/RunState';
 import { Pathfinder } from '../../utils/Pathfinder';
 import { ShipFactory } from '../world/ShipFactory';
 import { SectorGenerator } from '../world/SectorGenerator';
@@ -67,21 +68,15 @@ export function startNewRun(
     world.destroyEntity(oldPlayer.entity);
   }
 
-  // ── Run state ──────────────────────────────────────────────────────────────
-  GameStateData.currentStore                  = null;
-  GameStateData.tutorialFirstLootWeaponId     = null;
-  GameStateData.tutorialNewlyEquippedWeaponId = null;
-  GameStateData.narrativeFlags                = [];
-  GameStateData.activeQuests                  = [];
-  GameStateData.jumpsInCurrentSector          = 0;
-  GameStateData.sectorNumber                  = 1;
-  GameStateData.distanceToExit                = 99;
-  GameStateData.currentSectorNodeId           = 0;
-  GameStateData.currentStoryId = STORY_POOL[Math.floor(Math.random() * STORY_POOL.length)];
-  GameStateData.sectorTree     = SectorGenerator.generate(
+  // ── Run state: replaced as a whole, so nothing of the previous run survives ──
+  const run = createRunState();
+  world.setResource(Run, run);
+  run.playerShipTemplateId = shipId;
+  run.currentStoryId = STORY_POOL[Math.floor(Math.random() * STORY_POOL.length)];
+  run.sectorTree     = SectorGenerator.generate(
     AssetLoader.getJSON<SectorTemplate[]>('sectors') ?? [],
   );
-  rollRandomPlanet();
+  rollRandomPlanet(run);
 
   // ── Player ship ────────────────────────────────────────────────────────────
   const shipTpl = (AssetLoader.getJSON<ShipTemplate[]>('ships') ?? []).find((s) => s.id === shipId);
@@ -94,7 +89,6 @@ export function startNewRun(
     computeSafeZone(canvasSize.width, canvasSize.height),
   );
   ShipFactory.spawnShip(world, shipId, origin.x, origin.y, 'PLAYER');
-  GameStateData.playerShipTemplateId = shipId;
 
   const player = findPlayerShip(world);
   if (player !== null) {
@@ -106,12 +100,12 @@ export function startNewRun(
   }
 
   // ── Intro event of the story, if any ──────────────────────────────────────
-  const storyId = GameStateData.currentStoryId;
+  const storyId = run.currentStoryId;
   const story   = AssetLoader.getJSON<StoryTemplate>(storyId);
   if (story?.introEvent !== undefined && deps.events.loadEvent(story.introEvent)) {
     // Mark as seen so NarrativeSystem.intercept() won't re-fire it on the first jump.
     const introFlag = `__intro_${storyId}`;
-    if (!GameStateData.narrativeFlags.includes(introFlag)) GameStateData.narrativeFlags.push(introFlag);
+    if (!run.narrativeFlags.includes(introFlag)) run.narrativeFlags.push(introFlag);
     return 'EVENT';
   }
   return 'STAR_MAP';

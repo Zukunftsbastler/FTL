@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../../src/engine/World.ts';
-import { GameStateData } from '../../src/engine/GameState.ts';
+import { Run, createRunState } from '../../src/game/resources/RunState.ts';
 import { applyCombatReward, applyEventReward } from '../../src/game/logic/RewardApplier.ts';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { FactionComponent } from '../../src/game/components/FactionComponent.ts';
@@ -39,7 +39,7 @@ describe('applyEventReward', () => {
   let world: World;
   beforeEach(() => {
     world = new World();
-    GameStateData.tutorialFirstLootWeaponId = null;
+    world.setResource(Run, createRunState());
   });
 
   it('adds resources, applying scrap_recovery_arm (+10 % per stack)', () => {
@@ -63,7 +63,7 @@ describe('applyEventReward', () => {
     applyEventReward(world, { weaponId: 'laser_1' }, noMap);
     applyEventReward(world, { weaponId: 'laser_2' }, noMap);
     expect(ship.cargoWeapons).toEqual(['laser_1', 'laser_2']);
-    expect(GameStateData.tutorialFirstLootWeaponId).toBe('laser_1');
+    expect(world.resource(Run).tutorialFirstLootWeaponId).toBe('laser_1');
   });
 
   it('damages the named player system', () => {
@@ -90,10 +90,10 @@ describe('applyEventReward', () => {
 describe('applyCombatReward', () => {
   it('adds all resources and the dropped weapon', () => {
     const world = new World();
-    GameStateData.tutorialFirstLootWeaponId = null;
+    world.setResource(Run, createRunState());
     const { ship } = spawnPlayerShip(world);
     applyCombatReward(world, { scrap: 20, fuel: 1, missiles: 2, droneParts: 3, weaponId: 'ion_1' });
     expect(ship).toMatchObject({ scrap: 30, fuel: 6, missiles: 5, droneParts: 4, cargoWeapons: ['ion_1'] });
-    expect(GameStateData.tutorialFirstLootWeaponId).toBe('ion_1');
+    expect(world.resource(Run).tutorialFirstLootWeaponId).toBe('ion_1');
   });
 });

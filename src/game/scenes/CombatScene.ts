@@ -16,7 +16,7 @@ export class CombatScene implements Scene {
 
   enter(): void {
     this.paused = false;
-    this.ctx.systems.tutorialTriggers.onCombatStart();
+    this.ctx.systems.tutorialTriggers.onCombatStart(this.ctx.world);
   }
 
   isPaused(): boolean {

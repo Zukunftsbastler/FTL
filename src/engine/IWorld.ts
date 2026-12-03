@@ -2,6 +2,7 @@ import type { Component } from './Component';
 import type { ComponentKey } from './ComponentKey';
 import type { Entity } from './Entity';
 import type { EventKey } from './EventKey';
+import type { ResourceKey } from './ResourceKey';
 
 /** Any component key (used where the component's shape does not matter). */
 export type AnyComponentKey = ComponentKey<Component>;
@@ -41,4 +42,13 @@ export interface IWorld {
 
   /** Events of the key's type emitted during the previous frame, in emit order. */
   read<T>(key: EventKey<T>): readonly T[];
+
+  /** Stores (or replaces) the world-wide resource of the key's type. */
+  setResource<T>(key: ResourceKey<T>, value: T): void;
+
+  /**
+   * The resource of the key's type. Throws if it was never set: a missing resource is a
+   * setup error (main.ts or the test forgot it), not a state systems should handle.
+   */
+  resource<T>(key: ResourceKey<T>): T;
 }

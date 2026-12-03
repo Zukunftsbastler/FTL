@@ -18,7 +18,7 @@ const SYSTEM_OFFERS: SystemOffer[] = [
 
 /**
  * Generates a persistent store inventory once per store encounter.
- * The result is saved in GameStateData.currentStore and read each frame by drawStoreScreen.
+ * The result is saved in RunState.currentStore and read each frame by drawStoreScreen.
  */
 export class StoreGenerator {
   static generateStore(world: IWorld, sectorLevel: number): StoreInventory {

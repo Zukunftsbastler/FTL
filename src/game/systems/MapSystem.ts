@@ -6,6 +6,7 @@ import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { drawShipIcon }        from '../world/ShipIconRenderer';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { findPlayerShip } from '../logic/ShipQueries';
+import { Run, type RunState } from '../resources/RunState';
 import type { MapTheme }       from '../world/BackgroundGenerator';
 import type { ShipTemplate }   from '../data/ShipTemplate';
 import type { IInput } from '../../engine/IInput';
@@ -222,12 +223,13 @@ export class MapSystem {
     const interactive = options.interactive !== false;
 
     if (!this.generated) {
-      this.generate(width, height);
+      this.generate(world.resource(Run), width, height);
       this.generated = true;
     }
 
     const mouse  = input.getMousePosition();
     const hasLRS = this.hasLRS(world);
+    const run    = world.resource(Run);
 
     // Nodes the player can jump to from the current position:
     // all non-HIDDEN direct neighbours.
@@ -241,7 +243,7 @@ export class MapSystem {
     // ── Lazy quest-node assignment ────────────────────────────────────────────
     // For any unresolved quest (nodeId === null), find a node at the requested
     // BFS distance from the current position and bind it.
-    for (const quest of GameStateData.activeQuests) {
+    for (const quest of run.activeQuests) {
       if (quest.nodeId !== null) continue;
       quest.nodeId = this.findNodeAtDistance(this.currentNodeId, quest.jumpsAway);
     }
@@ -342,8 +344,8 @@ export class MapSystem {
         }
       } else {
         // VISIBLE or VISITED — full information.
-        const eventFill = GameStateData.planetTheme !== null
-          ? getPlanetNodeColor(GameStateData.planetTheme)
+        const eventFill = run.planetTheme !== null
+          ? getPlanetNodeColor(run.planetTheme)
           : NODE_EVENT_FILL;
 
         const fillColor = node.isExit
@@ -394,7 +396,7 @@ export class MapSystem {
     // ── Player ship icon at current beacon ────────────────────────────────────
     {
       const curNode = this.nodes[this.currentNodeId];
-      const shipId  = GameStateData.playerShipTemplateId;
+      const shipId  = run.playerShipTemplateId;
       if (curNode !== undefined && shipId !== '') {
         const allShips = AssetLoader.getJSON<ShipTemplate[]>('ships') ?? [];
         const shipTpl  = allShips.find((s) => s.id === shipId);
@@ -406,7 +408,7 @@ export class MapSystem {
     }
 
     // ── Quest / Distress markers drawn above their assigned nodes ────────────
-    for (const quest of GameStateData.activeQuests) {
+    for (const quest of run.activeQuests) {
       if (quest.nodeId === null) continue;
       const node = this.nodes[quest.nodeId];
       if (node === undefined) continue;
@@ -430,7 +432,7 @@ export class MapSystem {
         ? this.sectorTemplate.name.toUpperCase()
         : '— UNKNOWN —';
       const botItems = [
-        `SECTOR  ${GameStateData.sectorNumber}`,
+        `SECTOR  ${run.sectorNumber}`,
         sectorLabel,
       ];
       const botWidths  = botItems.map((t) => ctx.measureText(t).width + PILL_PAD_X * 2);
@@ -660,23 +662,23 @@ export class MapSystem {
   }
 
   /** Resets the map and regenerates it (call when entering a new sector). */
-  nextSector(canvasW: number, canvasH: number): void {
+  nextSector(run: RunState, canvasW: number, canvasH: number): void {
     this.generated = false;
     this.nodes     = [];
     this.edges     = [];
-    this.generate(canvasW, canvasH);
+    this.generate(run, canvasW, canvasH);
     this.generated = true;
   }
 
   /** Like nextSector but uses a specific template for the new sector. */
-  nextSectorWithTemplate(template: SectorTemplate, canvasW: number, canvasH: number): void {
+  nextSectorWithTemplate(run: RunState, template: SectorTemplate, canvasW: number, canvasH: number): void {
     this.forcedTemplate = template;
-    this.nextSector(canvasW, canvasH);
+    this.nextSector(run, canvasW, canvasH);
   }
 
   // ── Graph generation ──────────────────────────────────────────────────────
 
-  private generate(canvasW: number, canvasH: number): void {
+  private generate(run: RunState, canvasW: number, canvasH: number): void {
     // Use a forced template (from sector selection) or pick randomly.
     if (this.forcedTemplate !== null) {
       this.sectorTemplate  = this.forcedTemplate;
@@ -810,7 +812,7 @@ export class MapSystem {
     this.rebelFleetX   = REBEL_START_X;
 
     // Reset narrative jump counter for the new sector.
-    NarrativeSystem.onSectorStart();
+    NarrativeSystem.onSectorStart(run);
 
     // ── Build planar edge set ─────────────────────────────────────────────────
     const edgeSet = new Set<string>();
@@ -911,18 +913,19 @@ export class MapSystem {
   ): void {
     const node       = this.nodes[nodeId];
     const wasVisited = node.visibility === 'VISITED';
+    const run        = world.resource(Run);
 
     this.deductFuel(world);
     this.rebelFleetX += REBEL_ADVANCE * this.fleetAdvanceMultiplier();
 
     // Track jumps for the Narrative Director.
-    GameStateData.jumpsInCurrentSector += 1;
+    run.jumpsInCurrentSector += 1;
 
     this.currentNodeId = nodeId;
     node.visibility    = 'VISITED';
 
     // Update distance-to-exit for DISTANCE_TO_EXIT narrative beats.
-    GameStateData.distanceToExit = this.computeDistanceToExit(nodeId);
+    run.distanceToExit = this.computeDistanceToExit(nodeId);
 
     // Reveal neighbours from the new position.
     this.revealAdjacent(nodeId);
@@ -945,16 +948,16 @@ export class MapSystem {
     }
 
     // Quest marker override — skip for protected nodes (STORE, EXIT, visible DISTRESS).
-    const questIdx = GameStateData.activeQuests.findIndex((q) => q.nodeId === nodeId);
+    const questIdx = run.activeQuests.findIndex((q) => q.nodeId === nodeId);
     if (questIdx !== -1 && !this.isProtectedNode(node)) {
-      const quest = GameStateData.activeQuests[questIdx];
-      GameStateData.activeQuests.splice(questIdx, 1);
+      const quest = run.activeQuests[questIdx];
+      run.activeQuests.splice(questIdx, 1);
       callbacks.onEvent(quest.eventId);
       return;
     }
 
     // Narrative Director — skip for protected nodes so shops and distress beacons are preserved.
-    const narrativeEvent = NarrativeSystem.intercept();
+    const narrativeEvent = NarrativeSystem.intercept(run);
     if (narrativeEvent !== null && !this.isProtectedNode(node)) {
       callbacks.onEvent(narrativeEvent);
       return;
@@ -1049,7 +1052,7 @@ export class MapSystem {
   /**
    * BFS to find the shortest hop-count from `fromNodeId` to the EXIT node.
    * Returns 99 if the exit is unreachable (e.g. disconnected graph).
-   * Stored in GameStateData.distanceToExit for the Narrative Director.
+   * Stored in RunState.distanceToExit for the Narrative Director.
    */
   private computeDistanceToExit(fromNodeId: number): number {
     const exitNode = this.nodes.find((n) => n.isExit);

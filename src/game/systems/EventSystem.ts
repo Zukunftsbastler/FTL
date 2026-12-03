@@ -1,9 +1,9 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
-import { GameStateData } from '../../engine/GameState';
 import { Crew } from '../components/CrewComponent';
 import { System } from '../components/SystemComponent';
 import { findPlayerShip } from '../logic/ShipQueries';
+import { Run, type RunState } from '../resources/RunState';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
@@ -214,7 +214,7 @@ export class EventSystem {
       }
 
       const capturedChoice = choice;
-      hit(hitboxes, bx, by, bw, bh, () => this.resolveChoice(capturedChoice, callbacks));
+      hit(hitboxes, bx, by, bw, bh, () => this.resolveChoice(world.resource(Run), capturedChoice, callbacks));
 
       oy += bh + CHOICE_GAP;
     }
@@ -234,6 +234,7 @@ export class EventSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private resolveChoice(
+    run: RunState,
     choice: EventChoice,
     callbacks: {
       onCombat:        (shipId: string) => void;
@@ -246,13 +247,13 @@ export class EventSystem {
   ): void {
     // Record narrative flag if this choice sets one.
     if (choice.setFlag !== undefined &&
-        !GameStateData.narrativeFlags.includes(choice.setFlag)) {
-      GameStateData.narrativeFlags.push(choice.setFlag);
+        !run.narrativeFlags.includes(choice.setFlag)) {
+      run.narrativeFlags.push(choice.setFlag);
     }
 
     // Place a dynamic quest marker on the map if requested.
     if (choice.addQuest !== undefined) {
-      GameStateData.activeQuests.push({
+      run.activeQuests.push({
         nodeId:     null,   // MapSystem assigns the actual node lazily
         eventId:    choice.addQuest.targetEventId,
         markerType: choice.addQuest.markerType,
@@ -338,7 +339,7 @@ export class EventSystem {
     // ── Narrative flags ───────────────────────────────────────────────────────
     if (req.flags !== undefined) {
       for (const flag of req.flags) {
-        if (!GameStateData.narrativeFlags.includes(flag)) return false;
+        if (!world.resource(Run).narrativeFlags.includes(flag)) return false;
       }
     }
 

@@ -1,12 +1,13 @@
-import { GameStateData } from '../../engine/GameState';
 import { UIRenderer }    from '../../engine/ui/UIRenderer';
 import { AssetLoader }   from '../../utils/AssetLoader';
 import { drawShipIcon }  from '../world/ShipIconRenderer';
+import { Run } from '../resources/RunState';
 import type { IInput }          from '../../engine/IInput';
 import type { IRenderer }       from '../../engine/IRenderer';
 import type { SectorNode }      from '../data/SectorNode';
 import type { SectorTemplate }  from '../data/SectorTemplate';
 import type { ShipTemplate }    from '../data/ShipTemplate';
+import type { IWorld } from '../../engine/IWorld';
 
 // ── Layout constants ───────────────────────────────────────────────────────────
 
@@ -31,6 +32,7 @@ const TYPE_COLORS: Record<string, string> = {
  */
 export class SectorMapSystem {
   draw(
+    world:    IWorld,
     renderer: IRenderer,
     input:    IInput,
     onSelect: (node: SectorNode, template: SectorTemplate) => void,
@@ -39,8 +41,9 @@ export class SectorMapSystem {
     const ctx               = renderer.getContext();
     const mouse             = input.getMousePosition();
 
-    const tree       = GameStateData.sectorTree;
-    const curId      = GameStateData.currentSectorNodeId;
+    const run        = world.resource(Run);
+    const tree       = run.sectorTree;
+    const curId      = run.currentSectorNodeId;
     const curNode    = tree.find((n) => n.id === curId);
     const reachable  = new Set(curNode?.nextNodeIds ?? []);
     const templates  = AssetLoader.getJSON<SectorTemplate[]>('sectors') ?? [];
@@ -175,7 +178,7 @@ export class SectorMapSystem {
 
     // ── Player ship icon at current sector node ────────────────────────────────
     {
-      const shipId = GameStateData.playerShipTemplateId;
+      const shipId = run.playerShipTemplateId;
       const allShips = AssetLoader.getJSON<ShipTemplate[]>('ships') ?? [];
       const shipTpl  = allShips.find((s) => s.id === shipId);
       if (shipTpl !== undefined && curNode !== undefined) {

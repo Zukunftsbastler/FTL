@@ -36,6 +36,10 @@ interface ComponentKey<T extends Component> { readonly type: T['_type'] }
  *  export const RoomHit = eventKey<RoomHitEvent>('RoomHit'); */
 interface EventKey<T> { readonly name: string }
 
+/** Typed key per resource (world-wide state owned by no entity):
+ *  export const Run = resourceKey<RunState>('Run'); */
+interface ResourceKey<T> { readonly name: string }
+
 interface IWorld {
   createEntity(): Entity;
   destroyEntity(entity: Entity): void;
@@ -51,6 +55,11 @@ interface IWorld {
   emit<T>(key: EventKey<T>, event: T): void;
   /** Events emitted during the previous frame, in emit order. */
   read<T>(key: EventKey<T>): readonly T[];
+
+  /** Stores or replaces a resource. */
+  setResource<T>(key: ResourceKey<T>, value: T): void;
+  /** The resource; throws if it was never set (a setup error in main.ts or a test). */
+  resource<T>(key: ResourceKey<T>): T;
 }
 ```
 
@@ -70,6 +79,13 @@ Events live in `src/game/events/`, one per file (interface + key):
 
 The one-frame delay keeps the result independent of system order. State that must persist
 (e.g. a shot's MISS marker) belongs in a component, not in an event.
+
+### Resources
+State that belongs to no entity lives in resources (`src/game/resources/`), not in module
+globals. `Run` (`RunState`) holds everything of the current run: sector, sector tree, story
+flags, quests, store, background planet. `startNewRun` replaces it with `createRunState()`,
+so nothing leaks from one run into the next. `main.ts` sets an empty one at startup; tests set
+their own.
 
 ## 4. Rendering API (Canvas 2D Wrapper)
 The Renderer is strictly for drawing. It should primarily be called by dedicated Render Systems or UI Systems, not by gameplay logic systems.

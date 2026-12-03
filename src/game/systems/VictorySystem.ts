@@ -1,5 +1,4 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { GameStateData } from '../../engine/GameState';
 import { generateCombatReward } from '../logic/RewardGenerator';
 import { Projectile } from '../components/ProjectileComponent';
 import { Explosion } from '../components/ExplosionComponent';
@@ -13,6 +12,7 @@ import { Pathfinding } from '../components/PathfindingComponent';
 import { Position } from '../components/PositionComponent';
 import { System } from '../components/SystemComponent';
 import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
+import { Run } from '../resources/RunState';
 import type { Reward } from '../logic/RewardGenerator';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -94,7 +94,7 @@ export class VictorySystem {
       this.victoryIsCrewKill  = true;
       const weaponIds = this.collectWeaponIds();
       this.pendingReward = generateCombatReward(
-        GameStateData.sectorNumber, weaponIds, 'CREW_KILL',
+        world.resource(Run).sectorNumber, weaponIds, 'CREW_KILL',
       );
       return 'VICTORY';
     }
@@ -104,7 +104,7 @@ export class VictorySystem {
       this.triggered         = true;
       this.victoryIsCrewKill = false;
       const weaponIds = this.collectWeaponIds();
-      this.pendingReward = generateCombatReward(GameStateData.sectorNumber, weaponIds, 'HULL');
+      this.pendingReward = generateCombatReward(world.resource(Run).sectorNumber, weaponIds, 'HULL');
       return 'VICTORY';
     }
 
