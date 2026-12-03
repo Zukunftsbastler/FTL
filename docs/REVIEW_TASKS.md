@@ -213,7 +213,7 @@ out of it. Each task is written so that one agent can take it on its own.
   without PILOTING no longer dodges. `ShipTemplates.test.ts` requires PILOTING on every ship and
   crew or the automated flag; `Manning.test.ts` covers both cases.
 
-### [x] P1-17 System damage is booked in two different ways (found during P2-6)
+### [x] P1-17 System damage is booked in two different ways (found during P2-6) — 1ba9966
 - Only projectiles and beams lower `maxCapacity` (and refund power above it) when they add
   `damageAmount`. Fire (`OxygenSystem`), solar flares (`HazardSystem`) and event damage
   (`RewardApplier`) only raise `damageAmount`: the system keeps full power, yet `RepairSystem`
@@ -230,6 +230,13 @@ out of it. Each task is written so that one agent can take it on its own.
   solar flares, events, crew repair, repair drones. Ion: `SystemComponent.ionDamage/ionTimer`,
   one bar comes back every 5 s (a new hit restarts the timer) in the new `IonSystem`; crew do
   not repair it; the power panel shows ion bars in blue. Test: `SystemDamage.test.ts`.
+
+### [ ] P1-18 Ion storm slows weapons instead of halving the reactor (found during P2-6)
+- `HazardSystem.tickIonStorm` caps the player's weapon charge rate at 50 %. In the original an
+  ion storm halves the reactor power of both ships for the whole fight, so the player has to
+  choose which systems stay powered.
+- Needs a reactor-side limit (e.g. bars locked in `ReactorComponent`, shown in the power panel,
+  respected by `allocatePower` and the enemy's power setup) instead of the weapon penalty.
 
 ---
 
@@ -362,6 +369,11 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   sharing a wall (`roomsTouch`), not to any room; crew get their race's maximum health (all had
   100: Rockman 150, Crystal 125, Zoltan 70) via `ShipParts.createCrew`, which replaces two
   copies in ShipFactory; the race's `fireDamageMultiplier` is applied (Rockmen are fireproof).
+- Done (step 4): `RepairSystem.test.ts`, `HazardSystem.test.ts`, `AugmentSystem.test.ts`. Fixed
+  on the way, as in the original: asteroids fly at both ships (and can be dodged), not only the
+  player; a solar flare sets 1–2 rooms on each ship on fire every 20–30 s instead of dealing
+  3 system damage to the player; the med-bot dispersal augment no longer heals intruders and
+  counts Zoltan power in the medbay. Found P1-18.
 
 ---
 

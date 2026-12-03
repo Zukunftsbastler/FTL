@@ -1,8 +1,9 @@
 import { Time } from '../../engine/Time';
 import { Crew } from '../components/CrewComponent';
-import { System } from '../components/SystemComponent';
+import { Boarder } from '../components/BoarderComponent';
 import { Weapon } from '../components/WeaponComponent';
 import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import { systemPower } from '../logic/SystemPower';
 import type { IWorld } from '../../engine/IWorld';
 
 /** Charge-rate boost per `automated_reloader` augment (stackable). */
@@ -50,6 +51,7 @@ export class AugmentSystem {
       const medbayPowered = this.isMedbayPowered(world, shipEntity);
       if (medbayPowered) {
         for (const crewEntity of ownedBy(world, shipEntity, [Crew])) {
+          if (world.has(crewEntity, Boarder)) continue; // intruders are not ours to heal
           const crew = world.get(crewEntity, Crew);
           if (crew !== undefined && crew.health < crew.maxHealth) {
             crew.health = Math.min(crew.maxHealth, crew.health + MEDBOT_HEAL_RATE * dt);
@@ -62,10 +64,7 @@ export class AugmentSystem {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private isMedbayPowered(world: IWorld, shipEntity: number): boolean {
-    for (const entity of ownedBy(world, shipEntity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys?.type === 'MEDBAY') return sys.currentPower > 0;
-    }
-    return false;
+    return systemPower(world, shipEntity, 'MEDBAY') > 0;
   }
+
 }
