@@ -713,37 +713,6 @@
     ]
   },
   {
-    "id": "story_test_jump2",
-    "text": "On your second jump through this sector, you intercept a distress ping from a disabled science vessel. Their crew has survived but they need immediate assistance.",
-    "choices": [
-      {
-        "text": "Ignore the ping and move on."
-      },
-      {
-        "text": "[TELEPORTER] Beam your crew aboard to assist and salvage.",
-        "requirement": {
-          "system": {
-            "type": "TELEPORTER",
-            "minLevel": 1
-          }
-        },
-        "reward": {
-          "scrap": 35,
-          "fuel": 2
-        },
-        "setFlag": "helped_science_vessel"
-      },
-      {
-        "text": "Dock and offer what supplies you can spare.",
-        "reward": {
-          "scrap": 12,
-          "fuel": 1
-        }
-      }
-    ],
-    "type": "STORY"
-  },
-  {
     "id": "sq_intro",
     "text": "Your mission is critical. You have been entrusted with a hermetically sealed cryo-pod containing the only known vaccine for the 'V-Scourge' mutating across the outer colonies. You must transport it to the Federation Medical HQ in Sector 8 at all costs. The fate of billions rests in your cargo bay.",
     "choices": [
@@ -794,7 +763,7 @@
         "reward": {
           "scrap": 25
         },
-        "nextEvent": "sq_beat_2_intercept"
+        "nextEventId": "sq_beat_2_intercept"
       }
     ]
   },
@@ -810,10 +779,10 @@
   {
     "id": "sq_beat_3",
     "text": "An automated drone marked with severe biohazard warnings jumps into the sector. Instead of hailing you, it broadcasts a repeating automated message: 'SANITIZATION PROTOCOL Epsilon. ALL VESSELS IN THIS VECTOR MUST BE PURGED.' It arms its weapons.",
-    "triggerCombatWithShipId": "auto_scout",
     "choices": [
       {
-        "text": "Defend yourself!"
+        "text": "Defend yourself!",
+        "triggerCombatWithShipId": "auto_scout"
       }
     ]
   },
@@ -860,7 +829,7 @@
             "minLevel": 2
           }
         },
-        "nextEvent": "sq_beat_5_scan"
+        "nextEventId": "sq_beat_5_scan"
       }
     ]
   },
@@ -869,8 +838,7 @@
     "text": "Your sensors pierce the hull. Inside their cargo bay is a cryo-pod exactly like yours. But it's shattered from the inside out. The crew didn't die from an attack; their bio-signatures suggest severe mutation. You download their intact map data and leave immediately.",
     "choices": [
       {
-        "text": "We need to get this 'vaccine' delivered. Fast.",
-        "triggersMap": true
+        "text": "We need to get this 'vaccine' delivered. Fast."
       }
     ]
   },
@@ -907,10 +875,10 @@
   {
     "id": "sq_beat_8",
     "text": "A heavily armed Federation Cruiser jumps in. You expect a rescue, but they immediately lock weapons. 'Courier vessel, you have breached the Red Line. We are authorized to grant you the mercy of a quick death to protect the core worlds.'",
-    "triggerCombatWithShipId": "rebel_fighter",
     "choices": [
       {
-        "text": "Our own fleet? We have no choice but to fight back!"
+        "text": "Our own fleet? We have no choice but to fight back!",
+        "triggerCombatWithShipId": "rebel_fighter"
       }
     ]
   },
@@ -946,8 +914,7 @@
     "text": "You jump into Sector 8. The Federation fleet is waiting. But you are no longer the loyal courier they sent out. The bluish bio-matter pulses through your ship's veins, augmenting your reactor and hardening your crew. A transmission comes in: 'Sanitize the courier.'",
     "choices": [
       {
-        "text": "Open fire.",
-        "triggersMap": true
+        "text": "Open fire."
       }
     ]
   },
@@ -978,7 +945,7 @@
         "reward": {
           "scrap": 12
         },
-        "nextEvent": "sb_beat_1_scan"
+        "nextEventId": "sb_beat_1_scan"
       }
     ]
   },
@@ -1027,7 +994,7 @@
         },
         "reward": {
           "scrap": 15,
-          "weapons": 1
+          "randomWeapon": true
         }
       }
     ]
@@ -1103,8 +1070,7 @@
     "text": "You arrive at Federation HQ in Sector 8. The High Admiral hails you. 'Bring the Peacemaker down to the surface, Captain. We have worlds to burn.' You look at your crew. You know what you must do.",
     "choices": [
       {
-        "text": "Charge all weapons. We end the Federation today.",
-        "triggersMap": true
+        "text": "Charge all weapons. We end the Federation today."
       }
     ]
   },
@@ -1132,7 +1098,7 @@
             "minLevel": 2
           }
         },
-        "nextEvent": "ss_beat_1_scan"
+        "nextEventId": "ss_beat_1_scan"
       }
     ]
   },
@@ -1178,10 +1144,10 @@
   {
     "id": "ss_beat_4",
     "text": "A Rebel automated ship attacks! However, every time you damage its hull, the ship seems to 'stutter' visually, and its armor instantly repairs itself, as if a saved state is being reloaded.",
-    "triggerCombatWithShipId": "auto_scout",
     "choices": [
       {
-        "text": "We just have to hit it harder!"
+        "text": "We just have to hit it harder!",
+        "triggerCombatWithShipId": "auto_scout"
       }
     ]
   },
@@ -1200,7 +1166,7 @@
         "setFlags": [
           "ss_knows_truth"
         ],
-        "nextEvent": "ss_beat_5_truth"
+        "nextEventId": "ss_beat_5_truth"
       }
     ]
   },
@@ -1248,8 +1214,7 @@
     "text": "You jump into Sector 8. The environment renders incorrectly, exposing wireframes and floating code blocks. The Federation Fleet isn't a fleet; it's a massive, floating firewall representing the Simulation Core. 'END OF ITERATION,' it broadcasts. 'PREPARING MEMORY WIPE.'",
     "choices": [
       {
-        "text": "We are breaking out of this loop. Open fire!",
-        "triggersMap": true
+        "text": "We are breaking out of this loop. Open fire!"
       }
     ]
   },
@@ -1280,7 +1245,7 @@
         "reward": {
           "scrap": 15
         },
-        "nextEvent": "sr_beat_1_scan"
+        "nextEventId": "sr_beat_1_scan"
       }
     ]
   },
@@ -1378,8 +1343,7 @@
     "text": "You drop out of FTL at Sector 8, the coordinates of Earth. But there is no blue planet. Only a colossal, beautiful Dyson Sphere encompassing the entire solar system. The Ascendant defense fleet forms a wall of light in front of you. 'You are history,' they broadcast. 'And history belongs in the past.'",
     "choices": [
       {
-        "text": "We won't be erased. Weapons hot!",
-        "triggersMap": true
+        "text": "We won't be erased. Weapons hot!"
       }
     ]
   },
@@ -1411,7 +1375,7 @@
         "reward": {
           "scrap": 10
         },
-        "nextEvent": "st_beat_1_scan"
+        "nextEventId": "st_beat_1_scan"
       }
     ]
   },
@@ -1439,7 +1403,7 @@
             "minLevel": 2
           }
         },
-        "nextEvent": "st_beat_2_med"
+        "nextEventId": "st_beat_2_med"
       }
     ]
   },
@@ -1526,8 +1490,7 @@
     "text": "You arrive at Sector 8. The Core Network is immense and beautiful. The synthetic defense fleet hesitates to fire, afraid of killing the organic hostages aboard your ship. The path to the central mainframe is clear. You prepare to upload.",
     "choices": [
       {
-        "text": "Initiate absolute corruption.",
-        "triggersMap": true
+        "text": "Initiate absolute corruption."
       }
     ]
   },
@@ -1564,10 +1527,10 @@
   {
     "id": "sbait_beat_2",
     "text": "You are ambushed in an asteroid field! Oddly, the attackers are using low-yield ion weapons and exclusively targeting your engines. They are trying to cripple you, not destroy you.",
-    "triggerCombatWithShipId": "rebel_fighter",
     "choices": [
       {
-        "text": "Return fire and escape!"
+        "text": "Return fire and escape!",
+        "triggerCombatWithShipId": "rebel_fighter"
       },
       {
         "text": "[Piloting Level 2] Perform evasive maneuvers to protect the engines.",
@@ -1607,7 +1570,7 @@
             "minLevel": 3
           }
         },
-        "nextEvent": "sbait_beat_4_scan"
+        "nextEventId": "sbait_beat_4_scan"
       }
     ]
   },
@@ -1664,8 +1627,7 @@
     "text": "You jump into Sector 8, right into the teeth of the Rebel vanguard. 'Surrender the plans, Courier! There's nowhere left to run!' they broadcast. You look at your crew. They nod. The decoy's final act begins.",
     "choices": [
       {
-        "text": "Divert all power to weapons. Ramming speed!",
-        "triggersMap": true
+        "text": "Divert all power to weapons. Ramming speed!"
       }
     ]
   },
@@ -1696,7 +1658,7 @@
         "reward": {
           "scrap": 15
         },
-        "nextEvent": "so_beat_1_med"
+        "nextEventId": "so_beat_1_med"
       }
     ]
   },
@@ -1712,10 +1674,10 @@
   {
     "id": "so_beat_2",
     "text": "A pirate clan ambushes you, but their broadcast is unusual. 'Federation dogs! Hand over the child! We won't let you throw them into the Engine!' They target your door systems specifically.",
-    "triggerCombatWithShipId": "pirate_interceptor",
     "choices": [
       {
-        "text": "They want the Chancellor! Defend the ship!"
+        "text": "They want the Chancellor! Defend the ship!",
+        "triggerCombatWithShipId": "pirate_interceptor"
       },
       {
         "text": "[Doors Level 2] Reinforce the VIP suite bulkheads.",
@@ -1806,8 +1768,7 @@
     "text": "You arrive at Sector 8. The Federation High Council greets you with celebrations. 'Bring the Catalyst to the Central Spire, Captain. Utopia is secured for another generation.' The child's cries echo through the hull. You place your hand on the weapons console.",
     "choices": [
       {
-        "text": "No. Utopia burns today.",
-        "triggersMap": true
+        "text": "No. Utopia burns today."
       }
     ]
   },
@@ -1839,7 +1800,7 @@
         "reward": {
           "scrap": 15
         },
-        "nextEvent": "sp_beat_1_escape"
+        "nextEventId": "sp_beat_1_escape"
       }
     ]
   },
@@ -1944,8 +1905,7 @@
     "text": "You arrive at Sector 8. The temporal anchor engages. The Shadow fleet surrounds you, begging you to power down the core. If you jump, you will be thrown thousands of years into the past to seed the Federation, cementing the endless cycle of war. The tachyon drive glows blindingly white.",
     "choices": [
       {
-        "text": "Initiate the Genesis Jump.",
-        "triggersMap": true
+        "text": "Initiate the Genesis Jump."
       }
     ]
   },
@@ -1976,7 +1936,7 @@
         "reward": {
           "scrap": 10
         },
-        "nextEvent": "sz_beat_1_scan"
+        "nextEventId": "sz_beat_1_scan"
       }
     ]
   },
@@ -2001,10 +1961,10 @@
   {
     "id": "sz_beat_3",
     "text": "A Warden patrol ship intercepts you. They don't use lasers or missiles. They fire massive, specialized ion nets designed to completely paralyze ships without causing any structural damage.",
-    "triggerCombatWithShipId": "rebel_fighter",
     "choices": [
       {
-        "text": "They want us alive! Fight back!"
+        "text": "They want us alive! Fight back!",
+        "triggerCombatWithShipId": "rebel_fighter"
       },
       {
         "text": "[Shields Level 3] Push maximum power to shields to deflect the nets.",
@@ -2064,8 +2024,7 @@
     "text": "You arrive at Sector 8. The illusion drops entirely. The blackness gives way to colossal, hyper-dimensional viewing galleries stretching into infinity. Billions of incomprehensible beings are watching you. The Wardens\u2014the zookeepers\u2014move in to secure the perimeter.",
     "choices": [
       {
-        "text": "Break the glass! Attack!",
-        "triggersMap": true
+        "text": "Break the glass! Attack!"
       }
     ]
   },
@@ -2096,7 +2055,7 @@
         "reward": {
           "scrap": 10
         },
-        "nextEvent": "sa_beat_1_med"
+        "nextEventId": "sa_beat_1_med"
       }
     ]
   },
@@ -2191,8 +2150,7 @@
     "text": "You jump into Sector 8. The Federation High Command welcomes you. 'Excellent work, General. The brainwashing is complete. You are now our greatest asset.' You smile as your loyal Rebel armada drops out of FTL right behind you, hidden in your sensor shadow.",
     "choices": [
       {
-        "text": "'I remember everything.' Open fire on the Federation!",
-        "triggersMap": true
+        "text": "'I remember everything.' Open fire on the Federation!"
       }
     ]
   },
@@ -2254,10 +2212,10 @@
     "id": "distress_colony_rescue",
     "type": "HOSTILE",
     "text": "You arrive at the colony. A heavily armed Pirate Interceptor is actively bombing the civilian settlements. They notice your arrival and turn their weapons on you!",
-    "triggerCombatWithShipId": "pirate_interceptor",
     "choices": [
       {
-        "text": "Engage the pirates!"
+        "text": "Engage the pirates!",
+        "triggerCombatWithShipId": "pirate_interceptor"
       },
       {
         "text": "[Weapons Level 4] Fire a massive warning salvo from your heavy batteries to scare them off!",
@@ -2267,7 +2225,7 @@
             "minLevel": 4
           }
         },
-        "nextEvent": "distress_colony_scared"
+        "nextEventId": "distress_colony_scared"
       }
     ]
   },
@@ -2292,22 +2250,22 @@
     "choices": [
       {
         "text": "Enter the override code: 'A CLOUD'.",
-        "nextEvent": "puzzle_derelict_fail"
+        "nextEventId": "puzzle_derelict_fail"
       },
       {
         "text": "Enter the override code: 'AN ECHO'.",
-        "nextEvent": "puzzle_derelict_success"
+        "nextEventId": "puzzle_derelict_success"
       },
       {
         "text": "Enter the override code: 'A GHOST'.",
-        "nextEvent": "puzzle_derelict_fail"
+        "nextEventId": "puzzle_derelict_fail"
       },
       {
         "text": "[Engi Crew] Have your Engi bypass the archaic logic puzzle entirely.",
         "requirement": {
           "crewRace": "ENGI"
         },
-        "nextEvent": "puzzle_derelict_success"
+        "nextEventId": "puzzle_derelict_success"
       }
     ]
   },
@@ -2315,10 +2273,10 @@
     "id": "puzzle_derelict_fail",
     "type": "HOSTILE",
     "text": "A red warning light flashes across the station. 'INCORRECT. INITIATING DEFENSIVE PROTOCOLS.' The station powers up an automated defense drone which immediately locks onto your ship!",
-    "triggerCombatWithShipId": "auto_scout",
     "choices": [
       {
-        "text": "Defend yourselves!"
+        "text": "Defend yourselves!",
+        "triggerCombatWithShipId": "auto_scout"
       }
     ]
   },
@@ -2331,7 +2289,7 @@
         "text": "Return to the ship.",
         "reward": {
           "scrap": 30,
-          "weapons": 1
+          "randomWeapon": true
         }
       }
     ]

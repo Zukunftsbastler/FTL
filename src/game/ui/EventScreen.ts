@@ -118,15 +118,16 @@ function rewardPreview(choice: EventChoice): string {
   if (choice.triggerCombatWithShipId !== undefined) return '[COMBAT]';
   if (choice.openStore               === true)      return '[STORE]';
   if (choice.randomOutcomes          !== undefined) return '[RNG]';
-  if (choice.nextEventId             !== undefined) return '[→ event]';
-  if (choice.reward === undefined) return '';
+  const next = choice.nextEventId !== undefined ? '[→ event]' : '';
+  if (choice.reward === undefined) return next;
   const r = choice.reward;
   const parts: string[] = [];
   if (r.scrap            !== undefined) parts.push(`${signed(r.scrap)} scrap`);
   if (r.fuel             !== undefined) parts.push(`${signed(r.fuel)} fuel`);
   if (r.missiles         !== undefined) parts.push(`${signed(r.missiles)} missiles`);
+  if (r.droneParts       !== undefined) parts.push(`${signed(r.droneParts)} drone parts`);
   if (r.hullRepair       !== undefined) parts.push(`${signed(r.hullRepair)} hull`);
-  if (r.weaponId         !== undefined) parts.push('weapon');
+  if (r.weaponId !== undefined || r.randomWeapon === true) parts.push('weapon');
   if (r.crewMember       === true)      parts.push('+crew');
   if (r.loseCrewMember   === true)      parts.push('-crew');
   if (r.crewDamage       !== undefined) parts.push(`-${r.crewDamage} crew HP`);
@@ -134,6 +135,7 @@ function rewardPreview(choice: EventChoice): string {
   if (r.revealMap        === true)      parts.push('reveal map');
   if (r.delayRebels      !== undefined) parts.push('delay rebels');
   if (r.fleetAdvancement !== undefined) parts.push('fleet adv.');
+  if (next !== '') parts.push(next); // the follow-up event comes after the reward
   return parts.join(', ');
 }
 

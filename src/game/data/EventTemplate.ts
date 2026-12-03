@@ -6,8 +6,11 @@ export interface EventReward {
   scrap?:      number;
   fuel?:       number;
   missiles?:   number;
+  droneParts?: number;
   hullRepair?: number;
   weaponId?:   string;
+  /** A random weapon from weapons.json goes to cargo. */
+  randomWeapon?: boolean;
   crewMember?: boolean;
   loseCrewMember?: boolean;
   crewDamage?: number;
@@ -53,9 +56,11 @@ export interface EventChoice {
    * Takes precedence over requirementId for display-color decisions.
    */
   requirement?: ChoiceRequirement;
-  /** If set, setting this narrative flag is recorded when this choice is made. */
-  setFlag?: string;
+  /** Narrative flags recorded when this choice is made (read by `requirement.flags`). */
+  setFlags?: string[];
+  /** Follow-up event drawn by chance; the chances add up to 1. */
   randomOutcomes?: { chance: number; nextEventId: string }[];
+  /** Follow-up event; shown after the reward, if the choice has one. */
   nextEventId?: string;
   reward?: EventReward;
   triggerCombatWithShipId?: string;
@@ -72,7 +77,11 @@ export interface EventChoice {
   };
 }
 
-/** A narrative encounter loaded from data/events.json. */
+/**
+ * A narrative encounter loaded from data/events.json. tests/game/EventData.test.ts checks the
+ * data against this schema (its key lists must change with it). Random events come from the
+ * sector's `eventPool`; every other event is reached from a choice, the star map or a story.
+ */
 export interface EventTemplate {
   id:       string;
   text:     string;

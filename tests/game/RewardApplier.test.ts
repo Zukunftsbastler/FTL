@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { beforeAll, describe, it, expect, beforeEach } from 'vitest';
+import { loadGameData } from './ShipFixture.ts';
+import weaponsJson from '../../data/weapons.json';
 import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
 import { Run } from '../../src/game/resources/RunState.ts';
@@ -34,6 +36,8 @@ function spawnSystem(world: World, shipEntity: Entity, type: SystemComponent['ty
   return sys;
 }
 
+beforeAll(loadGameData);
+
 describe('applyEventReward', () => {
   let world: World;
   beforeEach(() => {
@@ -54,6 +58,15 @@ describe('applyEventReward', () => {
     expect(ship.currentHull).toBe(30);
     applyEventReward(world, { hullRepair: -100 });
     expect(ship.currentHull).toBe(0);
+  });
+
+  // P1-24: event data gave drone parts and random weapons that were never applied.
+  it('adds drone parts and a random weapon from weapons.json', () => {
+    const { ship } = spawnPlayerShip(world);
+    applyEventReward(world, { droneParts: 2, randomWeapon: true });
+    expect(ship.droneParts).toBe(3);
+    expect(ship.cargoWeapons).toHaveLength(1);
+    expect(weaponsJson.map((w) => w.id)).toContain(ship.cargoWeapons[0]);
   });
 
   it('puts a weapon into cargo and remembers the first loot for the tutorial', () => {

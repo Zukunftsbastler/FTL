@@ -289,7 +289,7 @@ out of it. Each task is written so that one agent can take it on its own.
   won/lost variant. Still simpler than the original: one phase, no fleet chase across the
   map. Test: `FinalBattle.test.ts`.
 
-### [x] P1-23 Store sells systems that cannot be installed (found in REVIEW_EXTENDED_ANALYSIS.md, E4 + E11)
+### [x] P1-23 Store sells systems that cannot be installed (found in REVIEW_EXTENDED_ANALYSIS.md, E4 + E11) — d7fa924
 - kestrel_a (7 rooms) and slug_cruiser (5 rooms) have no empty rooms, so every system purchase
   returns NO_ROOM. `installSystem` never sets `room.system` and adds no ShieldComponent.
 - Fix as in the original: every ship has rooms for the systems it lacks; an installed system is
@@ -304,7 +304,7 @@ out of it. Each task is written so that one agent can take it on its own.
   the stats flow in rows, so the bigger Kestrel fits the panel.
   Test: `StoreAndLoadout.test.ts`, `ShipTemplates.test.ts` (a slot for every store system).
 
-### [ ] P1-24 Event data does not match the schema; random events come from the whole file (found in REVIEW_EXTENDED_ANALYSIS.md, E5 + E8)
+### [x] P1-24 Event data does not match the schema; random events come from the whole file (found in REVIEW_EXTENDED_ANALYSIS.md, E5 + E8)
 - events.json uses fields the code never reads: root `triggerCombatWithShipId` (8),
   `nextEvent` (18), `setFlags` (7), `reward.droneParts` (7), `reward.weapons` (2),
   `triggersMap` (11). Those choices do nothing.
@@ -312,6 +312,15 @@ out of it. Each task is written so that one agent can take it on its own.
   sub-events and the debug event `story_test_jump2`.
 - Fix: one schema (code + data agree), a data test that rejects unknown fields and dangling ids,
   and a pool of only stand-alone events.
+- **Done:** Schema: `setFlags: string[]` (replaces the unused `setFlag`), `reward.droneParts`,
+  `reward.randomWeapon`; a reward no longer swallows `nextEventId` (the follow-up is shown
+  after the reward). Data: `nextEvent` → `nextEventId`, root `triggerCombatWithShipId` moved
+  into the plain choices (blue options still avoid the fight), `triggersMap` removed (a choice
+  without an outcome already returns to the map), `story_test_jump2` deleted.
+  `stageRandomEvent` draws from the sector's `eventPool`; the pools in sectors.json named 15
+  events that did not exist and now list the 23 stand-alone events by theme. The event screen
+  previews drone parts and random weapons. Test: `EventData.test.ts` (schema keys, ids, ships,
+  weapons, chances, pools only stand-alone), `EventChoices.test.ts`, `RewardApplier.test.ts`.
 
 ### [ ] P1-25 WebGL contexts leak (found in REVIEW_EXTENDED_ANALYSIS.md, E6)
 - Background, Planet and Ship generators create a WebGL2 context per image and never release it;

@@ -10,7 +10,7 @@ export type EventOutcome =
   | { readonly kind: 'COMBAT';     readonly shipId: string; readonly reward?: EventReward }
   | { readonly kind: 'STORE' }
   | { readonly kind: 'NEXT_EVENT'; readonly eventId: string }
-  | { readonly kind: 'REWARD';     readonly reward: EventReward }
+  | { readonly kind: 'REWARD';     readonly reward: EventReward; readonly nextEventId?: string }
   | { readonly kind: 'CONTINUE' };
 
 /** True if the player meets the choice's requirements, so the choice is shown. */
@@ -33,8 +33,8 @@ export function isBlueChoice(choice: EventChoice): boolean {
  * @param roll random number in [0, 1) used for `randomOutcomes`.
  */
 export function resolveEventChoice(run: RunState, choice: EventChoice, roll: number = Math.random()): EventOutcome {
-  if (choice.setFlag !== undefined && !run.narrativeFlags.includes(choice.setFlag)) {
-    run.narrativeFlags.push(choice.setFlag);
+  for (const flag of choice.setFlags ?? []) {
+    if (!run.narrativeFlags.includes(flag)) run.narrativeFlags.push(flag);
   }
   if (choice.addQuest !== undefined) {
     run.activeQuests.push({
@@ -59,7 +59,11 @@ export function resolveEventChoice(run: RunState, choice: EventChoice, roll: num
     // Float imprecision fallback — use the last outcome.
     return { kind: 'NEXT_EVENT', eventId: choice.randomOutcomes[choice.randomOutcomes.length - 1].nextEventId };
   }
-  if (choice.reward      !== undefined) return { kind: 'REWARD', reward: choice.reward };
+  if (choice.reward !== undefined) {
+    return choice.nextEventId !== undefined
+      ? { kind: 'REWARD', reward: choice.reward, nextEventId: choice.nextEventId }
+      : { kind: 'REWARD', reward: choice.reward };
+  }
   if (choice.nextEventId !== undefined) return { kind: 'NEXT_EVENT', eventId: choice.nextEventId };
   return { kind: 'CONTINUE' };
 }

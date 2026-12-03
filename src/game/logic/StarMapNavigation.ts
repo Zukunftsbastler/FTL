@@ -15,7 +15,10 @@ import type { StarMap } from '../data/StarMap';
 export const REBEL_ADVANCE = 70;
 
 /** Encounter events for COMBAT beacons: the player sees the encounter text before the fight. */
-const COMBAT_EVENTS = ['rebel_patrol', 'pirate_ambush', 'automated_rebel_scout', 'slug_surrender_trick'] as const;
+export const COMBAT_EVENTS = ['rebel_patrol', 'pirate_ambush', 'automated_rebel_scout', 'slug_surrender_trick'] as const;
+
+/** Event at a beacon the player has already visited. */
+export const SAFE_PASSAGE_EVENT = 'safe_passage';
 
 /** What arriving at a beacon leads to. `eventId` undefined = a random event. */
 export type MapOutcome =
@@ -77,7 +80,7 @@ export function jumpTo(world: IWorld, nodeId: number): MapOutcome | null {
   revealAdjacent(map, nodeId);
 
   // Beacons already cleared are safe, wherever the fleet is.
-  if (wasVisited) return { kind: 'EVENT', eventId: 'safe_passage' };
+  if (wasVisited) return { kind: 'EVENT', eventId: SAFE_PASSAGE_EVENT };
   if (node.isExit) return isFinalSector(map) ? { kind: 'COMBAT', shipId: FLAGSHIP_ID } : { kind: 'EXIT' };
   if (node.x <= map.rebelFleetX) return { kind: 'COMBAT', shipId: 'rebel_a' };
 

@@ -106,12 +106,12 @@ describe('resolveEventChoice', () => {
   it('records the flag once and places a quest marker', () => {
     const run = world.resource(Run);
     const choice = {
-      text: '', setFlag: 'helped',
+      text: '', setFlags: ['helped', 'met'],
       addQuest: { targetEventId: 'q1', jumpsAway: 2, markerType: 'QUEST' as const },
     };
     resolveEventChoice(run, choice);
     resolveEventChoice(run, choice);
-    expect(run.narrativeFlags).toEqual(['helped']);
+    expect(run.narrativeFlags).toEqual(['helped', 'met']);
     expect(run.activeQuests).toHaveLength(2);
     expect(run.activeQuests[0]).toEqual({ nodeId: null, eventId: 'q1', markerType: 'QUEST', jumpsAway: 2 });
   });
@@ -135,6 +135,9 @@ describe('resolveEventChoice', () => {
     const run = world.resource(Run);
     expect(resolveEventChoice(run, { text: '', openStore: true })).toEqual({ kind: 'STORE' });
     expect(resolveEventChoice(run, { text: '', reward: { scrap: 5 } })).toEqual({ kind: 'REWARD', reward: { scrap: 5 } });
+    // P1-24: a reward does not swallow the follow-up event.
+    expect(resolveEventChoice(run, { text: '', reward: { scrap: 5 }, nextEventId: 'n' }))
+      .toStrictEqual({ kind: 'REWARD', reward: { scrap: 5 }, nextEventId: 'n' });
     expect(resolveEventChoice(run, { text: '', nextEventId: 'n' })).toEqual({ kind: 'NEXT_EVENT', eventId: 'n' });
     expect(resolveEventChoice(run, { text: '' })).toEqual({ kind: 'CONTINUE' });
   });

@@ -41,7 +41,9 @@ export class EventScene implements Scene {
       case 'REWARD':
         run.currentEvent = null;
         applyEventReward(world, outcome.reward);
-        router.goTo(this.playerDestroyed() ? 'GAME_OVER' : 'STAR_MAP');
+        if (this.playerDestroyed()) { router.goTo('GAME_OVER'); break; }
+        // A follow-up event stays on this screen; without one (or if it is unknown) back to the map.
+        if (outcome.nextEventId === undefined || !stageEvent(run, outcome.nextEventId)) router.goTo('STAR_MAP');
         break;
       case 'NEXT_EVENT':
         // A broken chain (unknown ID) ends the event instead of leaving it stuck on screen.

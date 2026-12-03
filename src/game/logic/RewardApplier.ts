@@ -1,3 +1,4 @@
+import { AssetLoader } from '../../utils/AssetLoader';
 import { ShipFactory } from '../world/ShipFactory';
 import { findPlayerShip, ownedBy } from './ShipQueries';
 import { damageSystem } from './SystemDamage';
@@ -12,6 +13,7 @@ import type { ShipComponent } from '../components/ShipComponent';
 import type { CrewClass } from '../data/CrewClass';
 import type { CrewRace } from '../data/CrewRace';
 import type { EventReward } from '../data/EventTemplate';
+import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { Reward } from './RewardGenerator';
 
 const EVENT_CREW_RACES:   CrewRace[]  = ['HUMAN', 'ENGI', 'MANTIS'];
@@ -58,7 +60,12 @@ export function applyEventReward(world: IWorld, reward: EventReward): void {
   if (reward.hullRepair !== undefined) {
     ship.currentHull = Math.min(ship.maxHull, Math.max(0, ship.currentHull + reward.hullRepair));
   }
+  if (reward.droneParts !== undefined) ship.droneParts = Math.max(0, ship.droneParts + reward.droneParts);
   if (reward.weaponId !== undefined) addCargoWeapon(world.resource(Run), ship, reward.weaponId);
+  if (reward.randomWeapon === true) {
+    const weapons = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
+    if (weapons.length > 0) addCargoWeapon(world.resource(Run), ship, pick(weapons).id);
+  }
 
   // ── Crew ─────────────────────────────────────────────────────────────────
   if (reward.crewMember === true) {

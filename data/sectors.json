@@ -8,7 +8,7 @@
     "storeCount": { "min": 2, "max": 3 },
     "hostileChance": 0.4,
     "nebulaChance": 0.1,
-    "eventPool": ["event_trader_meet", "event_distress_civilian", "event_rebel_scout", "event_pirate_toll", "quest_smuggler_start", "distress_colony_start", "puzzle_derelict_start"]
+    "eventPool": ["deep_space", "floating_cargo", "abandoned_station", "merchant_fuel", "derelict_start", "distress_start", "fire_station", "disease_ship", "madman_moon", "mercenary_encounter", "store_encounter", "merchant_weapon", "artifact_start", "giant_alien_spiders", "quest_smuggler_start", "distress_colony_start", "puzzle_derelict_start"]
   },
   {
     "id": "rebel_controlled",
@@ -19,7 +19,7 @@
     "storeCount": { "min": 1, "max": 2 },
     "hostileChance": 0.7,
     "nebulaChance": 0.1,
-    "eventPool": ["event_rebel_fighter", "distress_colony_start", "event_auto_scout", "event_rebel_fleet_warning"]
+    "eventPool": ["deep_space", "floating_cargo", "abandoned_station", "merchant_fuel", "derelict_start", "distress_start", "fire_station", "disease_ship", "madman_moon", "mercenary_encounter", "store_encounter", "slaver_start", "solar_flare_combat", "weapons_cache", "quest_smuggler_start", "distress_colony_start"]
   },
   {
     "id": "mantis_homeworlds",
@@ -30,7 +30,7 @@
     "storeCount": { "min": 1, "max": 2 },
     "hostileChance": 0.8,
     "nebulaChance": 0.15,
-    "eventPool": ["event_mantis_attack", "event_mantis_ship_fleeing", "event_pirate_slaver"]
+    "eventPool": ["deep_space", "floating_cargo", "abandoned_station", "merchant_fuel", "derelict_start", "distress_start", "fire_station", "disease_ship", "madman_moon", "mercenary_encounter", "store_encounter", "stranded_mantis", "slaver_start", "asteroid_miner", "giant_alien_spiders", "weapons_cache"]
   },
   {
     "id": "uncharted_nebula",
@@ -41,7 +41,7 @@
     "storeCount": { "min": 0, "max": 2 },
     "hostileChance": 0.5,
     "nebulaChance": 1.0,
-    "eventPool": ["event_slug_trickery", "event_plasma_storm", "event_abandoned_station"]
+    "eventPool": ["deep_space", "floating_cargo", "abandoned_station", "merchant_fuel", "derelict_start", "distress_start", "fire_station", "disease_ship", "madman_moon", "mercenary_encounter", "store_encounter", "nebula_ambush", "artifact_start", "asteroid_miner", "merchant_weapon", "puzzle_derelict_start"]
   },
   {
     "id": "the_last_stand",
@@ -52,6 +52,6 @@
     "storeCount": { "min": 1, "max": 1 },
     "hostileChance": 1.0,
     "nebulaChance": 0.0,
-    "eventPool": ["event_boss_phase_1", "event_federation_help"]
+    "eventPool": ["deep_space", "merchant_fuel", "distress_start", "mercenary_encounter", "solar_flare_combat"]
   }
 ]
