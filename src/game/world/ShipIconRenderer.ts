@@ -16,6 +16,27 @@ function lighten(rgb: RGB, d: number): RGB {
   return [Math.min(1, rgb[0]+d), Math.min(1, rgb[1]+d), Math.min(1, rgb[2]+d)];
 }
 
+/** Hull proportions shared by drawShipIcon and iconExtent (fractions of the room box). */
+const WING_FLARE = 0.25; // × room height, above and below the rooms
+const NOSE_TIP   = 0.38; // × room height, beyond the front
+const NACELLE_W  = 0.09; // × room width, behind the rear
+
+/**
+ * Size of the whole icon (rooms, wings, nose, nacelles) in tiles, for fitting it into a box:
+ * multiply by TILE_SIZE × scale for pixels. drawShipIcon centres the room box on its point;
+ * that centre lies `roomsCentreX` tiles from the icon's left edge.
+ */
+export function iconExtent(template: ShipTemplate): { w: number; h: number; roomsCentreX: number } {
+  const minTX = template.rooms.reduce((m, r) => Math.min(m, r.x), Infinity);
+  const minTY = template.rooms.reduce((m, r) => Math.min(m, r.y), Infinity);
+  const maxTX = template.rooms.reduce((m, r) => Math.max(m, r.x + r.width), 0);
+  const maxTY = template.rooms.reduce((m, r) => Math.max(m, r.y + r.height), 0);
+  const roomsW = Math.max(0, maxTX - minTX);
+  const roomsH = Math.max(0, maxTY - minTY);
+  const rear   = roomsW * NACELLE_W;
+  return { w: rear + roomsW + roomsH * NOSE_TIP, h: roomsH * (1 + 2 * WING_FLARE), roomsCentreX: rear + roomsW / 2 };
+}
+
 /**
  * Draws a complete ship icon centred on (cx, cy) with three layers:
  *
@@ -74,8 +95,8 @@ export function drawShipIcon(
   //   wing flare   ≈ 0.25 × iconH beyond room top/bottom
   //   nose tip     ≈ 0.38 × iconH beyond room front
   //   rear notch   ≈ 0.05 × iconW inward at ship rear
-  const wFlare  = iconH * 0.25;
-  const noseTip = iconH * 0.38;
+  const wFlare  = iconH * WING_FLARE;
+  const noseTip = iconH * NOSE_TIP;
   const notch   = iconW * 0.05;
 
   ctx.fillStyle   = hullFill;
@@ -101,7 +122,7 @@ export function drawShipIcon(
 
   // ── Layer 1b: engine nacelles ─────────────────────────────────────────────
   // Two rectangular blocks behind the ship rear, each above/below centre.
-  const nacW   = Math.max(1, iconW * 0.09);
+  const nacW   = Math.max(1, iconW * NACELLE_W);
   const nacH   = Math.max(1, iconH * 0.09);
   const nacGap = iconH * 0.17;
 

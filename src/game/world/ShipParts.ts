@@ -1,5 +1,9 @@
 import { getRaceStats } from '../logic/CrewStats';
-import type { CloakComponent } from '../components/CloakComponent';
+import { Cloak, type CloakComponent } from '../components/CloakComponent';
+import { Shield, type ShieldComponent } from '../components/ShieldComponent';
+import type { Entity } from '../../engine/Entity';
+import type { IWorld } from '../../engine/IWorld';
+import type { SystemType } from '../data/SystemType';
 import type { CrewComponent } from '../components/CrewComponent';
 import type { CrewTemplate } from '../data/CrewTemplate';
 import type { WeaponComponent } from '../components/WeaponComponent';
@@ -30,6 +34,18 @@ export function createCloak(): CloakComponent {
     maxDuration:   5.0,
     maxCooldown:   10.0,
   };
+}
+
+/**
+ * Adds the ship-level state a system needs (shield layers for SHIELDS, cloak timers for
+ * CLOAKING) if the ship does not have it yet. Used at spawn and when a system is bought.
+ */
+export function attachSystemParts(world: IWorld, shipEntity: Entity, type: SystemType): void {
+  if (type === 'SHIELDS' && !world.has(shipEntity, Shield)) {
+    const shield: ShieldComponent = { _type: 'Shield', currentLayers: 0, maxLayers: 0 };
+    world.addComponent(shipEntity, shield);
+  }
+  if (type === 'CLOAKING' && !world.has(shipEntity, Cloak)) world.addComponent(shipEntity, createCloak());
 }
 
 /** A crew member at full health; maximum health depends on the race (crew_stats.json). */

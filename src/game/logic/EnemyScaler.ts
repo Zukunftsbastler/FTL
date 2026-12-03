@@ -94,6 +94,11 @@ export class EnemyScaler {
    */
   private static addSystemRoom(t: ShipTemplate, systemType: SystemType, level: number): void {
     if (t.systems.some((s) => s.type === systemType)) return;
+    // The ship already has an empty room for it: install the system there.
+    if (t.rooms.some((r) => r.system === systemType)) {
+      t.systems.push({ type: systemType, level });
+      return;
+    }
 
     const rightmostX = t.rooms.reduce((max, r) => Math.max(max, r.x + r.width), 0);
     const newRoomId  = t.rooms.reduce((max, r) => Math.max(max, r.roomId), -1) + 1;

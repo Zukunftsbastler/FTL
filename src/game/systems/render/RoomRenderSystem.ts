@@ -60,18 +60,16 @@ export class RoomRenderSystem {
         this.renderer.drawRect(pos.x, pos.y, pw, ph, HIT_FLASH_COLOR, true);
       }
 
-      if (room.system !== undefined) {
-        this.renderer.drawText(room.system, pos.x + pw / 2, pos.y + ph / 2, LABEL_FONT, COLOR.textMuted, 'center');
-
-        const system = world.get(entity, System);
-        if (system !== undefined) {
-          this.renderer.drawText(
-            this.buildPowerBar(system.currentPower, system.maxCapacity),
-            pos.x + pw / 2, pos.y + ph / 2 + 13, LABEL_FONT, COLOR.power, 'center',
-          );
-          if (system.damageAmount > 0) {
-            this.drawDamage(pos, pw, ph, system, playerRoomsWithCrew.has(entity));
-          }
+      // An empty system slot (not bought yet) is drawn as a plain room, as in the original.
+      const system = world.get(entity, System);
+      if (system !== undefined) {
+        this.renderer.drawText(system.type, pos.x + pw / 2, pos.y + ph / 2, LABEL_FONT, COLOR.textMuted, 'center');
+        this.renderer.drawText(
+          this.buildPowerBar(system.currentPower, system.maxCapacity),
+          pos.x + pw / 2, pos.y + ph / 2 + 13, LABEL_FONT, COLOR.power, 'center',
+        );
+        if (system.damageAmount > 0) {
+          this.drawDamage(pos, pw, ph, system, playerRoomsWithCrew.has(entity));
         }
       }
 

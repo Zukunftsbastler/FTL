@@ -1,6 +1,6 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { System } from '../components/SystemComponent';
-import { ownedBy, findPlayerShip } from '../logic/ShipQueries';
+import { findPlayerShip } from '../logic/ShipQueries';
+import { findSystemSlot } from '../logic/StorePurchase';
 import type { IWorld } from '../../engine/IWorld';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
 import type { SystemType } from '../data/SystemType';
@@ -8,13 +8,16 @@ import type { StoreInventory, StoreItem } from '../data/StoreInventory';
 
 interface SystemOffer { type: SystemType; label: string; price: number; minSector: number }
 
-const SYSTEM_OFFERS: SystemOffer[] = [
+const SYSTEM_OFFERS: readonly SystemOffer[] = [
   { type: 'CLOAKING',      label: 'Cloaking Drive',  price: 150, minSector: 1 },
   { type: 'TELEPORTER',    label: 'Teleporter',       price: 150, minSector: 1 },
   { type: 'DRONE_CONTROL', label: 'Drone Control',    price: 120, minSector: 2 },
   { type: 'MEDBAY',        label: 'Medbay',           price:  80, minSector: 1 },
   { type: 'SHIELDS',       label: 'Shield Booster',   price: 100, minSector: 2 },
 ];
+
+/** Every system the store can sell; each player ship has a room for each (P1-23). */
+export const STORE_SYSTEM_TYPES: readonly SystemType[] = SYSTEM_OFFERS.map((o) => o.type);
 
 /**
  * Generates a persistent store inventory once per store encounter.
@@ -46,11 +49,11 @@ export class StoreGenerator {
       items.push({ id: nextId(), label: w.name, price, sold: false, category: 'WEAPON', weaponId: w.id });
     }
 
-    // ── Systems (filtered: skip what the player already owns) ───────────────
-    if (Math.random() < 0.65) {
-      const ownedTypes = StoreGenerator.getPlayerSystemTypes(world);
-      const available  = SYSTEM_OFFERS.filter(
-        (o) => !ownedTypes.has(o.type) && sectorLevel >= o.minSector,
+    // ── Systems: only those the ship has an empty room for (i.e. not yet installed) ──
+    const player = findPlayerShip(world);
+    if (player !== null && Math.random() < 0.65) {
+      const available = SYSTEM_OFFERS.filter(
+        (o) => sectorLevel >= o.minSector && findSystemSlot(world, player.entity, o.type) !== null,
       );
       const shuffledSys = [...available].sort(() => Math.random() - 0.5);
       const sCount      = 1 + Math.floor(Math.random() * 2); // 1 or 2
@@ -64,16 +67,4 @@ export class StoreGenerator {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
-
-  private static getPlayerSystemTypes(world: IWorld): Set<string> {
-    const owned = new Set<string>();
-    const player = findPlayerShip(world);
-    if (player === null) return owned;
-
-    for (const entity of ownedBy(world, player.entity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys !== undefined) owned.add(sys.type);
-    }
-    return owned;
-  }
 }

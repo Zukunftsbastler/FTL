@@ -4,7 +4,7 @@ import { TILE_SIZE } from '../constants';
 import { fillByPriority } from '../logic/ShipPowerPlan';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
-import { createCloak, createCrew, createWeapon } from './ShipParts';
+import { attachSystemParts, createCrew, createWeapon } from './ShipParts';
 import { ownedBy } from '../logic/ShipQueries';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IWorld } from '../../engine/IWorld';
@@ -19,7 +19,6 @@ import type { OxygenComponent } from '../components/OxygenComponent';
 import type { DoorComponent } from '../components/DoorComponent';
 import type { SelectableComponent } from '../components/SelectableComponent';
 import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { ShieldComponent } from '../components/ShieldComponent';
 
 /**
  * System types in the order they should receive auto-power on spawn.
@@ -152,7 +151,7 @@ export class ShipFactory {
       world.addComponent(roomEntity, oxygenComp);
       world.addComponent(roomEntity, owner(shipEntity));
 
-      // If this room hosts a system, attach a SystemComponent with its capacity.
+      // A room's `system` is its slot; the system is installed only if the template lists it.
       if (roomData.system !== undefined) {
         const systemData = template.systems.find((s) => s.type === roomData.system);
         if (systemData !== undefined) {
@@ -178,23 +177,8 @@ export class ShipFactory {
     }
     fillByPriority(reactorComp, spawnedSystems);
 
-    // ── Shield component (attached to ship root if SHIELDS system exists) ─────
-    const hasShields = spawnedSystems.some((s) => s.type === 'SHIELDS');
-    if (hasShields) {
-      const shieldComp: ShieldComponent = {
-        _type: 'Shield',
-        currentLayers: 0,
-        maxLayers: 0,
-      };
-      world.addComponent(shipEntity, shieldComp);
-    }
-
-    // ── Cloak component (attached to ship root if CLOAKING system exists) ─────
-    const hasCloaking = spawnedSystems.some((s) => s.type === 'CLOAKING');
-    if (hasCloaking) {
-      const cloakComp = createCloak();
-      world.addComponent(shipEntity, cloakComp);
-    }
+    // ── Ship-level system state (shield layers, cloak timers) ─────────────────
+    for (const sys of spawnedSystems) attachSystemParts(world, shipEntity, sys.type);
 
     // ── Door entities ──────────────────────────────────────────────────────────
     for (const doorData of template.doors) {

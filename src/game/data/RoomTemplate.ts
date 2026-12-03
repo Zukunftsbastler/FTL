@@ -12,6 +12,6 @@ export interface RoomTemplate {
   width: number;
   /** Room height in grid tiles. */
   height: number;
-  /** The ship system installed in this room, if any. */
+  /** The system slot of this room; the system is installed if the template's `systems` lists it. */
   system?: SystemType;
 }

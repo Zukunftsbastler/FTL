@@ -1,4 +1,5 @@
 import { isSubsystem } from '../../src/game/logic/SystemPower.ts';
+import { STORE_SYSTEM_TYPES } from '../../src/game/world/StoreGenerator.ts';
 import { describe, expect, it } from 'vitest';
 import shipsJson from '../../data/ships.json';
 import { unreachableRooms } from './ShipConnectivity.ts';
@@ -34,6 +35,19 @@ describe('data/ships.json', () => {
     expect(typeof ship.startingReactorPower).toBe('number');
     expect(typeof ship.maxHull).toBe('number');
     for (const sys of ship.systems) expect(ship.rooms.some((r) => r.system === sys.type)).toBe(true);
+  });
+
+  // P1-23: as in the original, a player ship has a room for every system the store sells.
+  it.each(ships.filter((s) => s.playable).map((s) => [s.id, s] as const))(
+    '%s (playable) has a room for every system the store sells',
+    (_id, ship) => {
+      for (const type of STORE_SYSTEM_TYPES) expect(ship.rooms.some((r) => r.system === type), type).toBe(true);
+    },
+  );
+
+  it.each(ships.map((s) => [s.id, s] as const))('%s: at most one room per system', (_id, ship) => {
+    const slots = ship.rooms.flatMap((r) => r.system ?? []);
+    expect(new Set(slots).size).toBe(slots.length);
   });
 
   it.each(ships.filter((s) => s.startingCrew.length > 0 && !s.playable).map((s) => [s.id, s] as const))(

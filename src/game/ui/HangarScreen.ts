@@ -1,8 +1,8 @@
 import { AssetLoader }         from '../../utils/AssetLoader';
 import { UIRenderer }          from '../../engine/ui/UIRenderer';
-import { COLOR, CONTROL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
+import { COLOR, CONTROL, PANEL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
-import { drawShipIcon }        from '../world/ShipIconRenderer';
+import { drawShipIcon, iconExtent } from '../world/ShipIconRenderer';
 import { TILE_SIZE }           from '../constants';
 import type { Difficulty }     from '../../engine/GameState';
 import type { IInput }         from '../../engine/IInput';
@@ -160,67 +160,78 @@ export class HangarScreen {
 
     if (selectedShip !== undefined) {
 
-      // ── Ship preview (centred in upper portion of detail panel) ────────────
-      const maxTX2 = selectedShip.rooms.reduce((m, r) => Math.max(m, r.x + r.width),  0);
-      const maxTY2 = selectedShip.rooms.reduce((m, r) => Math.max(m, r.y + r.height), 0);
-      const availW  = RP_W - 40;
-      const availH  = Math.round(RP_H * 0.38) - 10;
-      const scaleW  = availW / (maxTX2 * TILE_SIZE);
-      const scaleH  = availH / (maxTY2 * TILE_SIZE);
-      const previewScale = Math.max(0.1, Math.min(scaleW, scaleH, 0.85));
-      const previewH     = maxTY2 * TILE_SIZE * previewScale;
-      const previewCY    = RP_Y + 44 + previewH / 2;
-      drawShipIcon(ctx, selectedShip, RP_X + RP_W / 2, previewCY, previewScale, COLOR.player);
-      const statsStartY = RP_Y + 50 + previewH + 14;
-      renderer.drawLine(RP_X + 8, statsStartY - 8, RP_X + RP_W - 8, statsStartY - 8, COLOR.divider, 1);
-
       const allWeapons = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
       const PILL_H = 22; const PILL_PAD = SPACE.sm; const PILL_GAP = SPACE.xs;
       const FONT = font('sm');
       const VALUE_FONT = font('sm', 'semibold');
       const HEAD_FONT = font('xs', 'bold');
       const COL = RP_X + 14;
-      let dy = statsStartY;
+      const COL_END = RP_X + RP_W - 14;
+      const ship = selectedShip;
 
-      const drawStat = (label: string, value: string): void => {
-        const pw = renderer.measureText(value, VALUE_FONT) + PILL_PAD * 2;
-        UIRenderer.drawPill(ctx, COL, dy, pw, PILL_H, COLOR.accentDim);
-        renderer.drawText(value, COL + PILL_PAD, dy + PILL_H / 2 + baselineOffset('sm'),
-          VALUE_FONT, COLOR.text, 'left');
-        renderer.drawText(label, COL + pw + SPACE.sm, dy + PILL_H / 2 + baselineOffset('sm'),
-          FONT, COLOR.textMuted, 'left');
-        dy += PILL_H + PILL_GAP;
+      /**
+       * Stats below the preview: value pills with labels, flowing into rows. Returns the height
+       * used; with draw = false it only measures, so the preview can take the space left.
+       */
+      const layoutStats = (top: number, draw: boolean): number => {
+        let dy = top;
+        let x  = COL;
+        const newRow = (): void => { if (x > COL) { dy += PILL_H + PILL_GAP; x = COL; } };
+        const stat = (label: string, value: string): void => {
+          const pw = renderer.measureText(value, VALUE_FONT) + PILL_PAD * 2;
+          const w  = pw + (label === '' ? 0 : SPACE.sm + renderer.measureText(label, FONT));
+          if (x > COL && x + w > COL_END) newRow();
+          if (draw) {
+            UIRenderer.drawPill(ctx, x, dy, pw, PILL_H, COLOR.accentDim);
+            renderer.drawText(value, x + PILL_PAD, dy + PILL_H / 2 + baselineOffset('sm'), VALUE_FONT, COLOR.text, 'left');
+            if (label !== '') {
+              renderer.drawText(label, x + pw + SPACE.sm, dy + PILL_H / 2 + baselineOffset('sm'), FONT, COLOR.textMuted, 'left');
+            }
+          }
+          x += w + SPACE.md;
+        };
+        const heading = (text: string): void => {
+          newRow();
+          dy += 4;
+          if (draw) renderer.drawText(text, COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left');
+          dy += 20;
+        };
+        const none = (): void => {
+          if (draw) renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left');
+          dy += 20;
+        };
+
+        stat('Max Hull', String(ship.maxHull));
+        stat('Reactor',  `${ship.startingReactorPower} power`);
+        heading('SYSTEMS');
+        for (const sys of ship.systems) stat(sys.type, `Lv ${sys.level}`);
+        heading('WEAPONS');
+        if (ship.startingWeapons.length === 0) none();
+        for (const wId of ship.startingWeapons) stat('', allWeapons.find((w) => w.id === wId)?.name ?? wId);
+        heading('CREW');
+        if (ship.startingCrew.length === 0) none();
+        for (const crew of ship.startingCrew) stat(crew.race, crew.name);
+        newRow();
+        return dy - top;
       };
 
-      drawStat('Max Hull',   String(selectedShip.maxHull));
-      drawStat('Reactor',    String(selectedShip.startingReactorPower) + ' power');
-      dy += 4;
+      // ── Ship preview: the whole icon (wings, nose, nacelles) in the space the stats leave ──
+      const statsH     = layoutStats(0, false);
+      const previewTop = RP_Y + PANEL.headerHeight + SPACE.md;
+      const extent     = iconExtent(ship);
+      const availW     = RP_W - 40;
+      const availH     = Math.min(Math.round(RP_H * 0.38), RP_Y + RP_H - previewTop - statsH - SPACE.lg - SPACE.md);
+      const scaleW     = availW / Math.max(1, extent.w * TILE_SIZE);
+      const scaleH     = Math.max(0, availH) / Math.max(1, extent.h * TILE_SIZE);
+      const previewScale = Math.max(0.1, Math.min(scaleW, scaleH, 0.85));
+      const tilePx     = TILE_SIZE * previewScale;
+      const previewH   = extent.h * tilePx;
+      const iconLeft   = RP_X + (RP_W - extent.w * tilePx) / 2;
+      drawShipIcon(ctx, ship, iconLeft + extent.roomsCentreX * tilePx, previewTop + previewH / 2, previewScale, COLOR.player);
 
-      renderer.drawText('SYSTEMS', COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left'); dy += 20;
-      for (const sys of selectedShip.systems) {
-        drawStat(sys.type, `Lv ${sys.level}`);
-      }
-
-      dy += 4;
-      renderer.drawText('WEAPONS', COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left'); dy += 20;
-      if (selectedShip.startingWeapons.length === 0) {
-        renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left'); dy += 20;
-      } else {
-        for (const wId of selectedShip.startingWeapons) {
-          const name = allWeapons.find((w) => w.id === wId)?.name ?? wId;
-          drawStat('', name);
-        }
-      }
-
-      dy += 4;
-      renderer.drawText('CREW', COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left'); dy += 20;
-      if (selectedShip.startingCrew.length === 0) {
-        renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left');
-      } else {
-        for (const crew of selectedShip.startingCrew) {
-          drawStat(crew.race, crew.name);
-        }
-      }
+      const statsStartY = previewTop + previewH + SPACE.lg;
+      renderer.drawLine(RP_X + 8, statsStartY - 8, RP_X + RP_W - 8, statsStartY - 8, COLOR.divider, 1);
+      layoutStats(statsStartY, true);
     }
 
     // ── LAUNCH button ──────────────────────────────────────────────────────

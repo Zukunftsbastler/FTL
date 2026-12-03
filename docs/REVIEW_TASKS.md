@@ -277,7 +277,7 @@ out of it. Each task is written so that one agent can take it on its own.
   `ShipFactory` uses it at spawn, `EnemyAISystem` calls `repowerShip` every frame before
   powering weapons. Test: `Subsystems.test.ts`.
 
-### [x] P1-22 Sector 8 has no exit: softlock at the end of the run (found in REVIEW_EXTENDED_ANALYSIS.md, E3)
+### [x] P1-22 Sector 8 has no exit: softlock at the end of the run (found in REVIEW_EXTENDED_ANALYSIS.md, E3) — 10cda07
 - `SectorGenerator` builds level 8 with `nextNodeIds: []`; `StarMapScene` sends the EXIT beacon
   to `SECTOR_MAP_SELECTION` unconditionally. There is no final fight and no victory screen.
 - Fix as in the original: the last sector's exit leads to a final boss fight; beating it ends
@@ -289,11 +289,20 @@ out of it. Each task is written so that one agent can take it on its own.
   won/lost variant. Still simpler than the original: one phase, no fleet chase across the
   map. Test: `FinalBattle.test.ts`.
 
-### [ ] P1-23 Store sells systems that cannot be installed (found in REVIEW_EXTENDED_ANALYSIS.md, E4 + E11)
+### [x] P1-23 Store sells systems that cannot be installed (found in REVIEW_EXTENDED_ANALYSIS.md, E4 + E11)
 - kestrel_a (7 rooms) and slug_cruiser (5 rooms) have no empty rooms, so every system purchase
   returns NO_ROOM. `installSystem` never sets `room.system` and adds no ShieldComponent.
 - Fix as in the original: every ship has rooms for the systems it lacks; an installed system is
   fully set up (room link, components such as Shield/Cloak) at level 1, unpowered.
+- **Done:** `Room.system` is the room's system slot; the system is installed only if the
+  template lists it. kestrel_a got TELEPORTER and DRONE_CONTROL rooms, slug_cruiser MEDBAY,
+  TELEPORTER, CLOAKING and DRONE_CONTROL. `StorePurchase.findSystemSlot` finds the empty slot;
+  a bought system goes there at level 1, unpowered, with its ship-level state
+  (`ShipParts.attachSystemParts`: Shield, Cloak; also used at spawn). The store only offers
+  systems with a free slot; `EnemyScaler` installs into an existing slot. Empty slots are drawn
+  as plain rooms. The Hangar preview now fits the whole hull (`ShipIconRenderer.iconExtent`) and
+  the stats flow in rows, so the bigger Kestrel fits the panel.
+  Test: `StoreAndLoadout.test.ts`, `ShipTemplates.test.ts` (a slot for every store system).
 
 ### [ ] P1-24 Event data does not match the schema; random events come from the whole file (found in REVIEW_EXTENDED_ANALYSIS.md, E5 + E8)
 - events.json uses fields the code never reads: root `triggerCombatWithShipId` (8),
@@ -490,7 +499,8 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
 - Power panel: rotated 8–9 px labels are unreadable.
 - Room labels are clipped ("PILOTIN", "LOAKING"); power shown as ASCII `[||]`.
 - Ships sit close together; the large bright planet competes with the enemy ship.
-- Top bar: enemy name, cloak, FTL button and enemy hull float unaligned.
+- Top bar: enemy name, cloak, FTL button and enemy hull float unaligned; with a teleporter,
+  "TELEPORT: ready [T]" is drawn over the enemy name (seen during P1-23).
 - The legal link overlaps the power panel.
 - Shield bubbles are huge (HULL_PAD 100 × 2.5 padding): the player bubble covers half the screen
   and overlaps the enemy ship (`render/ShieldRenderSystem.ts`, `SHIELD_HULL_SCALE`).

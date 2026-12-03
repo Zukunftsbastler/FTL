@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
 import { Cloak } from '../../src/game/components/CloakComponent.ts';
+import { Shield } from '../../src/game/components/ShieldComponent.ts';
 import { System } from '../../src/game/components/SystemComponent.ts';
 import { Weapon } from '../../src/game/components/WeaponComponent.ts';
 import { playerWeapons } from '../../src/game/logic/PlayerWeapons.ts';
@@ -46,9 +47,9 @@ function own(world: World, e: Entity, shipEntity: Entity): void {
   world.addComponent(e, owner);
 }
 
-function spawnRoom(world: World, shipEntity: Entity, roomId: number): Entity {
+function spawnRoom(world: World, shipEntity: Entity, roomId: number, slot?: SystemComponent['type']): Entity {
   const e = world.createEntity();
-  const room: RoomComponent = { _type: 'Room', roomId, x: 0, y: 0, width: 1, height: 1, system: undefined,
+  const room: RoomComponent = { _type: 'Room', roomId, x: 0, y: 0, width: 1, height: 1, system: slot,
     hasFire: false, fireHealth: 0, hasBreach: false, breachHealth: 0 };
   world.addComponent(e, room);
   own(world, e, shipEntity);
@@ -88,19 +89,31 @@ describe('buyStoreItem', () => {
     expect(player.ship.scrap).toBe(100);
   });
 
-  it('installs a bought system into the first empty room, with its cloak state', () => {
-    const occupied = spawnRoom(world, player.entity, 0);
+  // P1-23: as in the original, every system has its own room on the ship (a slot), empty until bought.
+  it('installs a bought system in its slot room, unpowered, with its cloak state', () => {
+    const occupied = spawnRoom(world, player.entity, 0, 'SHIELDS');
     const shields: SystemComponent = { _type: 'System', type: 'SHIELDS', level: 2, maxCapacity: 2, currentPower: 0, roomId: 0, damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0 };
     world.addComponent(occupied, shields);
-    const empty = spawnRoom(world, player.entity, 7);
+    const plain = spawnRoom(world, player.entity, 3);
+    const slot  = spawnRoom(world, player.entity, 7, 'CLOAKING');
     stock(world, { id: 'c', label: '', price: 50, sold: false, category: 'SYSTEM', systemType: 'CLOAKING' });
 
     expect(buyStoreItem(world, 'c')).toBe(true);
-    expect(world.get(empty, System)).toMatchObject({ type: 'CLOAKING', level: 1, roomId: 7 });
+    expect(world.get(slot, System)).toMatchObject({ type: 'CLOAKING', level: 1, maxCapacity: 1, currentPower: 0, roomId: 7 });
+    expect(world.has(plain, System)).toBe(false);
     expect(world.has(player.entity, Cloak)).toBe(true);
   });
 
-  it('does not take scrap for a system when no room is free', () => {
+  it('a bought shield system brings its shield state', () => {
+    const slot = spawnRoom(world, player.entity, 2, 'SHIELDS');
+    stock(world, { id: 's', label: '', price: 50, sold: false, category: 'SYSTEM', systemType: 'SHIELDS' });
+    expect(buyStoreItem(world, 's')).toBe(true);
+    expect(world.get(slot, System)?.type).toBe('SHIELDS');
+    expect(world.get(player.entity, Shield)).toMatchObject({ currentLayers: 0, maxLayers: 0 });
+  });
+
+  it('does not take scrap for a system the ship has no free room for', () => {
+    spawnRoom(world, player.entity, 1); // a plain room is no teleporter slot
     stock(world, { id: 't', label: '', price: 50, sold: false, category: 'SYSTEM', systemType: 'TELEPORTER' });
     const item = world.resource(Run).currentStore?.items[0];
     expect(item !== undefined && purchaseBlock(world, item)).toBe('NO_ROOM');

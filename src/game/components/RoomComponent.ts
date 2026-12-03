@@ -19,7 +19,11 @@ export interface RoomComponent extends Component {
   readonly width: number;
   /** Room height in grid tiles. */
   readonly height: number;
-  /** The system housed in this room, or undefined for a corridor/empty room. */
+  /**
+   * The system slot of this room (as in the original, each system has its own room), or
+   * undefined for a plain room. The system itself is installed only if the room also has a
+   * SystemComponent; an empty slot waits for the system to be bought.
+   */
   readonly system: SystemType | undefined;
   /** True when the room is on fire; causes periodic crew and system damage. */
   hasFire: boolean;
