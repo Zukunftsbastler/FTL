@@ -1,10 +1,10 @@
 import { TILE_SIZE } from '../../constants';
-import { HULL_PAD } from '../../world/ShipGenerator';
+import { HULL_PAD, ShipGenerator } from '../../world/ShipGenerator';
 import { fillHullSilhouette } from '../../world/HullSilhouette';
 import { Faction } from '../../components/FactionComponent';
 import { Position } from '../../components/PositionComponent';
 import { Room } from '../../components/RoomComponent';
-import { Ship } from '../../components/ShipComponent';
+import { Ship, type ShipComponent } from '../../components/ShipComponent';
 import { ownedBy } from '../../logic/ShipQueries';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
@@ -13,9 +13,12 @@ import type { IWorld } from '../../../engine/IWorld';
 /**
  * Ship hulls and the dark "cutaway" room floors.
  * Order: black silhouette undercoat → hull sprite → black room footprints → cutaway floor.
+ * The hull sprite is generated from the ship's rooms on first draw and cached per ship, so
+ * spawning a ship needs no canvas (tests spawn ships without a DOM).
  */
 export class HullRenderSystem {
   private readonly renderer: IRenderer;
+  private readonly sprites = new WeakMap<ShipComponent, HTMLCanvasElement>();
 
   constructor(renderer: IRenderer) {
     this.renderer = renderer;
@@ -32,7 +35,7 @@ export class HullRenderSystem {
     for (const shipEntity of world.query([Ship, Faction])) {
       const ship    = world.get(shipEntity, Ship);
       const faction = world.get(shipEntity, Faction);
-      if (ship?.hullSprite === undefined || faction === undefined) continue;
+      if (ship === undefined || faction === undefined) continue;
 
       const rooms = this.roomRects(world, shipEntity);
       if (rooms.length === 0) continue;
@@ -46,11 +49,21 @@ export class HullRenderSystem {
       ctx.fillStyle = '#000000';
       fillHullSilhouette(ctx, faction.id, minX, minY, maxX, maxY);
 
-      ctx.drawImage(ship.hullSprite, minX - HULL_PAD, minY - HULL_PAD);
+      ctx.drawImage(this.hullSprite(world, shipEntity, ship, faction.id), minX - HULL_PAD, minY - HULL_PAD);
 
       // Solid black room footprints so the semi-transparent cutaway never shows the background.
       for (const r of rooms) ctx.fillRect(r.x, r.y, r.w, r.h);
     }
+  }
+
+  private hullSprite(world: IWorld, shipEntity: Entity, ship: ShipComponent, faction: string): HTMLCanvasElement {
+    let sprite = this.sprites.get(ship);
+    if (sprite === undefined) {
+      const rooms = ownedBy(world, shipEntity, [Room]).flatMap((e) => world.get(e, Room) ?? []);
+      sprite = ShipGenerator.generateShipSprite(rooms, faction, 0, 0);
+      this.sprites.set(ship, sprite);
+    }
+    return sprite;
   }
 
   /** Nearly-black room floors with a subtle border — the "sliced-open roof" look. */

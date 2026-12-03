@@ -3,7 +3,6 @@ import { TILE_SIZE } from '../constants';
 import { allocatePower } from '../logic/PowerMath';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
-import { ShipGenerator } from './ShipGenerator';
 import { createCloak, createWeapon } from './ShipParts';
 import { ownedBy } from '../logic/ShipQueries';
 import type { OwnerComponent } from '../components/OwnerComponent';
@@ -81,7 +80,7 @@ export class ShipFactory {
         );
       }
       // Deep copy so that modifying spawned ECS components never mutates the cached JSON.
-      template = JSON.parse(JSON.stringify(rawTemplate)) as ShipTemplate;
+      template = structuredClone(rawTemplate);
     }
 
     // ── Ship root entity ──────────────────────────────────────────────────────
@@ -101,7 +100,6 @@ export class ShipFactory {
       evasion: 0,
       augments: [],
       ftlCharge: 0,
-      hullSprite: ShipGenerator.generateShipSprite(template.rooms, faction, startX, startY),
     };
     const factionComp: FactionComponent = {
       _type: 'Faction',

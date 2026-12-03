@@ -157,7 +157,7 @@ out of it. Each task is written so that one agent can take it on its own.
   all rooms reachable, enemy reactor covers its systems) and `tests/game/EnemyScaler.test.ts`.
   Browser: enemy O2 stays at 100 % and its crew alive for 40 s.
 
-### [x] P1-13 No way to upgrade systems or the reactor (found during P2-3)
+### [x] P1-13 No way to upgrade systems or the reactor (found during P2-3) — 433f2fe
 - There is no upgrade path in the game: `maxCapacity` / `totalPower` are never raised. The Ship
   Overview header and the `tut_upgrades` tutorial point to Stores, but stores only sell resources,
   weapons and new systems. Scrap has nothing to buy beyond that, and enemies scale every sector.
@@ -171,6 +171,19 @@ out of it. Each task is written so that one agent can take it on its own.
   Overview shows `level` (not the damaged capacity), an upgrade button with its price (MAX at the
   top) and the scrap balance; header and `tut_upgrades` text updated. Open: the original also
   allows upgrading during a fight; here the Ship Overview is only reachable from the star map.
+
+### [ ] P1-14 System levels beyond 1 do nothing for most systems (found during P2-6)
+- Only SHIELDS, ENGINES and WEAPONS use their power; OXYGEN, MEDBAY, CLOAKING, TELEPORTER and
+  DRONE_CONTROL only check "powered at all", so the upgrades from P1-13 are wasted scrap there.
+- Like the original, power should scale the effect: O2 refill rate, medbay heal rate, cloak
+  duration, teleporter recharge, and the drone power budget.
+
+### [ ] P1-15 Manning and evasion deviate from the original (found during P2-6)
+- `ManningSystem`: crew with skill 0 give no bonus (the original gives every manning crew a base
+  bonus that grows with skill); manning ignores whether the system is powered; only the player
+  ship is manned, enemy crews never get manning bonuses.
+- Evasion needs no pilot: with PILOTING unmanned the ship still dodges (the original: no pilot →
+  no evasion, unless the autopilot level of PILOTING allows a reduced value).
 
 ---
 
@@ -287,6 +300,12 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
 
 ### [ ] P2-6 System tests
 - A small World fixture (spawn ship from template without DOM) plus tests per system. This is what lets agents verify their own changes.
+- Done (step 1, fixture): `tests/game/ShipFixture.ts` — `loadGameData()` loads the real
+  data/*.json into AssetLoader, `spawnTestShip(world, templateId, faction)` spawns a full ship
+  (rooms, doors, crew, weapons, auto-power) without a DOM. To make that possible the hull sprite
+  is no longer generated in `ShipFactory`: `HullRenderSystem` builds it from the room components
+  on first draw and caches it per ship (`ShipComponent.hullSprite` removed). Also removed a
+  JSON deep copy with a cast (`structuredClone`).
 
 ---
 
