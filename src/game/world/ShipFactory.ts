@@ -100,6 +100,7 @@ export class ShipFactory {
       evasion: 0,
       augments: [],
       ftlCharge: 0,
+      automated: template.automated === true,
     };
     const factionComp: FactionComponent = {
       _type: 'Faction',

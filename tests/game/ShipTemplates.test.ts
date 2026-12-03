@@ -15,6 +15,13 @@ describe('data/ships.json', () => {
     },
   );
 
+  // As in the original: every ship has a cockpit; crewed ships start with someone to man it.
+  it.each(ships.map((s) => [s.id, s] as const))('%s has a PILOTING room and system', (_id, ship) => {
+    expect(ship.rooms.some((r) => r.system === 'PILOTING')).toBe(true);
+    expect(ship.systems.some((s) => s.type === 'PILOTING')).toBe(true);
+    expect(ship.startingCrew.length > 0 || ship.automated === true).toBe(true);
+  });
+
   it.each(ships.map((s) => [s.id, s] as const))('%s: every room is reachable through doors', (_id, ship) => {
     expect(unreachableRooms(ship)).toEqual([]);
   });

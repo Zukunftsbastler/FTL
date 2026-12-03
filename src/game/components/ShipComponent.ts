@@ -39,6 +39,8 @@ export interface ShipComponent extends Component {
    * When >= 1.0, the player may activate the FTL drive to escape combat.
    */
   ftlCharge: number;
+  /** Drone ship without crew (template flag): flies without a pilot. */
+  readonly automated?: boolean;
 }
 
 /** Typed key: `world.get(entity, Ship)`. */

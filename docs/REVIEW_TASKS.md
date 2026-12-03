@@ -184,7 +184,7 @@ out of it. Each task is written so that one agent can take it on its own.
   their schematic's `powerCost` (1 bar runs the repair drone, 3 bars combat + repair). Tests:
   `SystemLevels.test.ts` (with the P2-6 fixture), `tests/game/InputStub.ts` for key input.
 
-### [x] P1-15 Manning and evasion deviate from the original (found during P2-6)
+### [x] P1-15 Manning and evasion deviate from the original (found during P2-6) — b6413b7
 - `ManningSystem`: crew with skill 0 give no bonus (the original gives every manning crew a base
   bonus that grows with skill); manning ignores whether the system is powered; only the player
   ship is manned, enemy crews never get manning bonuses.
@@ -201,11 +201,17 @@ out of it. Each task is written so that one agent can take it on its own.
   (it used to pull the gunner away to ENGINES). Shields manning is missing: crew have no shields
   skill. Tests: `Manning.test.ts`, `FtlDriveSystem.test.ts`.
 
-### [ ] P1-16 Enemy ships have no PILOTING room (found during P1-15)
+### [x] P1-16 Enemy ships have no PILOTING room (found during P1-15)
 - None of the seven enemy templates in `data/ships.json` has a PILOTING system; in the original
   every ship has one. Until they do, `EvasionSystem` lets ships without a PILOTING room fly
   themselves (full evasion, no pilot bonus). Add PILOTING rooms (and a crew member for crewed
   ships) to the templates, then drop that exception; `ShipTemplates.test.ts` should require it.
+- **Done:** every enemy template has a 1×2 PILOTING room (level 1) at its nose (left; the other
+  rooms moved one tile right), a door to it and +1 reactor power. Crewed enemies start with a
+  pilot (piloting 1) in it; the two drone ships carry `"automated": true` (ShipTemplate →
+  `ShipComponent.automated`) and fly without a pilot, but still need PILOTING powered. A ship
+  without PILOTING no longer dodges. `ShipTemplates.test.ts` requires PILOTING on every ship and
+  crew or the automated flag; `Manning.test.ts` covers both cases.
 
 ---
 

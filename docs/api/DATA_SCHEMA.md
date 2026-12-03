@@ -79,6 +79,8 @@ interface ShipTemplate {
   id: string;
   name: string;
   playable: boolean;
+  /** Drone ship without crew: its systems run themselves (no pilot needed to dodge). */
+  automated?: boolean;
   
   /** Base starting stats */
   maxHull: number;

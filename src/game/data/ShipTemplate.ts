@@ -10,6 +10,8 @@ export interface ShipTemplate {
   name: string;
   playable: boolean;
   isPlayerShip?: boolean;
+  /** Drone ship without crew: its systems run themselves (no pilot needed to dodge). */
+  automated?: boolean;
 
   /** Maximum hull hit points. Hull at 0 = game over. */
   maxHull: number;

@@ -115,11 +115,22 @@ describe('evasion as in the original (P1-15)', () => {
     expect(evasion()).toBe(0);
   });
 
-  it('ships without a PILOTING room fly themselves (enemy templates)', () => {
+  it('automated ships fly themselves, but still need PILOTING powered (P1-16)', () => {
     const enemy = spawnTestShip(world, 'auto_scout', 'ENEMY');
     setPower(roomOf(world, enemy, 'ENGINES').sys, 1);
+    setPower(roomOf(world, enemy, 'PILOTING').sys, 1);
     new EvasionSystem().update(world);
     expect(enemy.ship.evasion).toBeCloseTo(0.05, 6);
+    roomOf(world, enemy, 'PILOTING').sys.currentPower = 0;
+    new EvasionSystem().update(world);
+    expect(enemy.ship.evasion).toBe(0);
+  });
+
+  it('crewed enemy ships start with their pilot at the helm (P1-16)', () => {
+    const enemy = spawnTestShip(world, 'rebel_a', 'ENEMY');
+    expect(stationSkill(world, enemy.entity, 'PILOTING')).toBe(1);
+    new EvasionSystem().update(world);
+    expect(enemy.ship.evasion).toBeGreaterThan(0);
   });
 });
 
@@ -158,14 +169,13 @@ describe('weapon manning as in the original (P1-15)', () => {
     const enemy = spawnTestShip(world, 'mantis_scout', 'ENEMY');
     const enemyWeapons = roomOf(world, enemy, 'WEAPONS');
     setPower(enemyWeapons.sys, 2);
-    const krix = ownedBy(world, enemy.entity, [Crew])[0];
-    if (krix === undefined) throw new Error('enemy without crew');
+    const krix = crewNamed(world, 'Krix'); // gunnery 0, starts in WEAPONS
     placeIn(world, krix, enemyWeapons.entity);
     new ManningSystem().update(world);
     expect(weaponMultipliers(world, enemy).every((m) => Math.abs(m - 1.10) < 1e-9)).toBe(true);
 
     // A player boarder standing in the enemy WEAPONS room does not man it.
-    world.destroyEntity(krix);
+    for (const crew of ownedBy(world, enemy.entity, [Crew])) world.destroyEntity(crew);
     const caden = crewNamed(world, 'Caden');
     placeIn(world, caden, enemyWeapons.entity);
     const boarder: BoarderComponent = { _type: 'Boarder', homeShip: player.entity };
@@ -191,7 +201,7 @@ describe('enemy crew AI fills stations (P1-15)', () => {
   beforeEach(() => {
     world = createTestWorld();
     spawnTestShip(world, 'kestrel_a', 'PLAYER');
-    enemy = spawnTestShip(world, 'mantis_scout', 'ENEMY'); // Krix in WEAPONS, Zara in ENGINES
+    enemy = spawnTestShip(world, 'mantis_scout', 'ENEMY'); // Tkek PILOTING, Krix WEAPONS, Zara ENGINES
   });
 
   it('crew at a station stay there; others walk to the first free station', () => {
@@ -212,7 +222,7 @@ describe('enemy crew AI fills stations (P1-15)', () => {
   it('one crew member leaves a station to repair an empty damaged room', () => {
     roomOf(world, enemy, 'SHIELDS').sys.damageAmount = 1;
     new EnemyAISystem().update(world);
-    const moving = [crewNamed(world, 'Krix'), crewNamed(world, 'Zara')].filter((c) => pathOf(c) > 0);
+    const moving = ownedBy(world, enemy.entity, [Crew]).filter((c) => pathOf(c) > 0);
     expect(moving).toHaveLength(1);
   });
 });

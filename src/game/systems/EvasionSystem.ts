@@ -24,8 +24,8 @@ const MAX_EVASION = 0.95;
  *   - ENGINES power sets the base (ENGINE_EVASION); no engine power → no evasion;
  *   - PILOTING must be powered and manned, otherwise the ship does not dodge at all,
  *     unless its autopilot level keeps part of the evasion (AUTOPILOT_FACTOR);
+ *     automated ships (no crew) fly themselves, without a pilot bonus;
  *   - a manned PILOTING and a manned ENGINES station each add a skill bonus.
- * Ships without a PILOTING room (today's enemy templates, see P1-16) fly themselves.
  *
  * Must run before CloakingSystem, which adds its bonus on top.
  */
@@ -47,13 +47,14 @@ export function calculateEvasion(world: IWorld, shipEntity: Entity): number {
   const engineCrew = stationSkill(world, shipEntity, 'ENGINES');
   if (engineCrew !== null) evasion += MANNED_EVASION[engineCrew] ?? 0;
 
-  let factor = 1;
   const pilotingLevel = systemLevel(world, shipEntity, 'PILOTING');
-  if (pilotingLevel !== null) {
-    if (systemPower(world, shipEntity, 'PILOTING') <= 0) return 0;
-    const pilot = stationSkill(world, shipEntity, 'PILOTING');
-    if (pilot !== null) evasion += MANNED_EVASION[pilot] ?? 0;
-    else factor = AUTOPILOT_FACTOR[Math.min(pilotingLevel, AUTOPILOT_FACTOR.length - 1)] ?? 0;
+  if (pilotingLevel === null || systemPower(world, shipEntity, 'PILOTING') <= 0) return 0;
+
+  let factor = 1;
+  const pilot = stationSkill(world, shipEntity, 'PILOTING');
+  if (pilot !== null) evasion += MANNED_EVASION[pilot] ?? 0;
+  else if (world.get(shipEntity, Ship)?.automated !== true) {
+    factor = AUTOPILOT_FACTOR[Math.min(pilotingLevel, AUTOPILOT_FACTOR.length - 1)] ?? 0;
   }
 
   return Math.min(MAX_EVASION, evasion * factor);
