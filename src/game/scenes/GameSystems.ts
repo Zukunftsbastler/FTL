@@ -30,7 +30,6 @@ import { TargetingSystem } from '../systems/TargetingSystem';
 import { TeleportSystem } from '../systems/TeleportSystem';
 import { TutorialSystem } from '../systems/TutorialSystem';
 import { TutorialTriggerSystem } from '../systems/TutorialTriggerSystem';
-import { UpgradeSystem } from '../systems/UpgradeSystem';
 import { VictorySystem } from '../systems/VictorySystem';
 import { WeaponCommandSystem } from '../systems/WeaponCommandSystem';
 import { ZoltanPowerSystem } from '../systems/ZoltanPowerSystem';
@@ -81,7 +80,6 @@ export interface GameSystems {
   readonly ftlButton:         FtlButton;
   // ── Screens (draw + input + logic in one, see REVIEW_TASKS P2-3) ──
   readonly map:       MapSystem;
-  readonly upgrades:  UpgradeSystem;
   // ── Overlay (run by the frame loop in main.ts, on top of every scene) ──
   readonly tutorial:  TutorialSystem;
 }
@@ -136,7 +134,6 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     particles,
     ftlButton: new FtlButton(input, renderer),
     map,
-    upgrades:  new UpgradeSystem(),
     tutorial:  new TutorialSystem(renderer, input),
   };
 }

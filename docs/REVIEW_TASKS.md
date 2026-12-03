@@ -157,6 +157,14 @@ out of it. Each task is written so that one agent can take it on its own.
   all rooms reachable, enemy reactor covers its systems) and `tests/game/EnemyScaler.test.ts`.
   Browser: enemy O2 stays at 100 % and its crew alive for 40 s.
 
+### [ ] P1-13 No way to upgrade systems or the reactor (found during P2-3)
+- There is no upgrade path in the game: `maxCapacity` / `totalPower` are never raised. The Ship
+  Overview header and the `tut_upgrades` tutorial point to Stores, but stores only sell resources,
+  weapons and new systems. Scrap has nothing to buy beyond that, and enemies scale every sector.
+- Like the original: the Ship screen buys system levels and reactor power with scrap at any time
+  outside a fight; each level has its own price from the system data, and a level only adds
+  capacity, not power (the reactor is upgraded separately).
+
 ---
 
 ## Phase 2 — Structure: make the ECS agent-friendly (run sequentially)
@@ -212,6 +220,12 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   `logic/EventChoices` (`isChoiceAvailable`, `resolveEventChoice` → outcome; tested) and
   `logic/EventDeck` (`stageEvent` into `RunState.currentEvent`). Fixes: blue options only count
   the player's own crew and systems; a broken event chain returns to the map instead of hanging.
+- Done (step 5, Store + Ship Overview): `UpgradeSystem` → `ui/StoreScreen` (returns BUY / LEAVE)
+  and `ui/ShipOverviewScreen` (EQUIP / UNEQUIP / BACK); shared widgets in `ui/PanelWidgets`.
+  Logic: `logic/StorePurchase` (`purchaseBlock`, `buyStoreItem`) and `logic/ShipLoadout`
+  (`equipFromCargo`, `unequipToCargo`, `MAX_WEAPONS`); tested. `world/ShipParts` builds weapon and
+  cloak components for ShipFactory and the loadout. Fixes: buying a system with no free room took
+  the scrap and installed nothing (now shown as FULL); installed systems got `roomId` 0.
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.

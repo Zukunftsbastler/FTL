@@ -4,6 +4,7 @@ import { allocatePower } from '../logic/PowerMath';
 import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
 import { ShipGenerator } from './ShipGenerator';
+import { createCloak, createWeapon } from './ShipParts';
 import { ownedBy } from '../logic/ShipQueries';
 import type { OwnerComponent } from '../components/OwnerComponent';
 import type { IWorld } from '../../engine/IWorld';
@@ -19,8 +20,6 @@ import type { DoorComponent } from '../components/DoorComponent';
 import type { CrewComponent } from '../components/CrewComponent';
 import type { SelectableComponent } from '../components/SelectableComponent';
 import type { PathfindingComponent } from '../components/PathfindingComponent';
-import type { WeaponComponent } from '../components/WeaponComponent';
-import type { CloakComponent } from '../components/CloakComponent';
 import type { ShieldComponent } from '../components/ShieldComponent';
 
 /**
@@ -202,14 +201,7 @@ export class ShipFactory {
     // ── Cloak component (attached to ship root if CLOAKING system exists) ─────
     const hasCloaking = spawnedSystems.some((s) => s.type === 'CLOAKING');
     if (hasCloaking) {
-      const cloakComp: CloakComponent = {
-        _type:        'Cloak',
-        isActive:     false,
-        durationTimer: 0,
-        cooldownTimer: 0,
-        maxDuration:  5.0,   // 5-second active duration
-        maxCooldown:  10.0,  // 10-second cooldown between uses
-      };
+      const cloakComp = createCloak();
       world.addComponent(shipEntity, cloakComp);
     }
 
@@ -294,24 +286,9 @@ export class ShipFactory {
         console.warn(`ShipFactory: weapon '${weaponId}' not found in weapons registry — skipped.`);
         continue;
       }
-      // Deep copy to prevent any future accidental mutation of the shared template cache.
-      const weaponTemplate = JSON.parse(JSON.stringify(rawWeapon)) as WeaponTemplate;
-
+      // createWeapon copies only primitive fields, so the shared template cache stays untouched.
       const weaponEntity = world.createEntity();
-
-      const weaponComp: WeaponComponent = {
-        _type: 'Weapon',
-        templateId: weaponTemplate.id,
-        charge: 0,
-        maxCharge: weaponTemplate.cooldown,
-        powerRequired: weaponTemplate.powerCost,
-        userPowered: false,
-        isPowered: false,
-        targetRoomEntity: undefined,
-        chargeRateMultiplier: 1.0,
-      };
-
-      world.addComponent(weaponEntity, weaponComp);
+      world.addComponent(weaponEntity, createWeapon(rawWeapon));
       world.addComponent(weaponEntity, owner(shipEntity));
     }
   }

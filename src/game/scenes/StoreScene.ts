@@ -1,4 +1,6 @@
+import { buyStoreItem } from '../logic/StorePurchase';
 import { Run } from '../resources/RunState';
+import { StoreScreen } from '../ui/StoreScreen';
 import { StoreGenerator } from '../world/StoreGenerator';
 import { drawMapBackdrop } from './MapBackdrop';
 import type { Scene } from './Scene';
@@ -7,9 +9,11 @@ import type { SceneContext } from './SceneContext';
 /** Store over the dimmed map. Every visit rolls a fresh inventory. */
 export class StoreScene implements Scene {
   private readonly ctx: SceneContext;
+  private readonly screen: StoreScreen;
 
   constructor(ctx: SceneContext) {
-    this.ctx = ctx;
+    this.ctx    = ctx;
+    this.screen = new StoreScreen(ctx.renderer, ctx.input);
   }
 
   enter(): void {
@@ -18,12 +22,16 @@ export class StoreScene implements Scene {
   }
 
   update(): void {
-    const { world, renderer, input, router, systems } = this.ctx;
+    const { world, router } = this.ctx;
+    const run = world.resource(Run);
     drawMapBackdrop(this.ctx);
-    systems.upgrades.drawStoreScreen(
-      world, renderer, input,
-      () => { world.resource(Run).currentStore = null; router.goTo('STAR_MAP'); },
-      () => { router.goTo('UPGRADE'); },
-    );
+    const action = run.currentStore === null ? { kind: 'LEAVE' as const } : this.screen.draw(world, run.currentStore);
+    if (action === null) return;
+    if (action.kind === 'BUY') {
+      buyStoreItem(world, action.itemId);
+    } else {
+      run.currentStore = null;
+      router.goTo('STAR_MAP');
+    }
   }
 }

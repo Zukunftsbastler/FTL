@@ -92,7 +92,8 @@ it is allowed. The same path works for AI and tests: emit the intent, run the lo
 ### Screens: view returns an action, scene executes it
 Full-screen UI lives in `src/game/ui/` as views: they draw, hit-test and return the chosen
 action (e.g. `VictoryScreen.draw(reward, crewKill): 'COLLECT' | null`). They read the world
-but never change it. The scene owns its views, runs the logic for the action and switches
+but never change it (exception: they publish their layout to the `UiAnchors` resource for the
+tutorial spotlight). The scene owns its views, runs the logic for the action and switches
 screens. Use world intents when a *system* must execute the order; use a returned action
 when the *scene* does (navigation, applying a reward).
 
