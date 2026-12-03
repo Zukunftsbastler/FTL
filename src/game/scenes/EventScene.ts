@@ -1,35 +1,68 @@
 import { startEncounter } from '../logic/EncounterSetup';
+import { resolveEventChoice } from '../logic/EventChoices';
+import { stageEvent } from '../logic/EventDeck';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { applyEventReward } from '../logic/RewardApplier';
+import { Run } from '../resources/RunState';
+import { EventScreen } from '../ui/EventScreen';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';
 
-/** Narrative event screen. The event must be loaded into EventSystem before switching here. */
+/** Narrative event screen. Shows `run.currentEvent` (staged via logic/EventDeck). */
 export class EventScene implements Scene {
   private readonly ctx: SceneContext;
+  private readonly screen: EventScreen;
 
   constructor(ctx: SceneContext) {
-    this.ctx = ctx;
+    this.ctx    = ctx;
+    this.screen = new EventScreen(ctx.renderer, ctx.input);
   }
 
   update(): void {
-    const { world, renderer, input, router, systems } = this.ctx;
+    const { world, renderer, router, systems } = this.ctx;
+    const run   = world.resource(Run);
+    const event = run.currentEvent;
+    if (event === null) { router.goTo('STAR_MAP'); return; }
+
     renderer.clear('#020810');
-    systems.events.drawEventScreen(renderer, input, world, {
-      onCombat: (shipId) => {
-        startEncounter(world, systems, shipId, renderer.getCanvasSize());
+    const choice = this.screen.draw(world, event);
+    if (choice === null) return;
+
+    const outcome = resolveEventChoice(run, choice);
+    switch (outcome.kind) {
+      case 'COMBAT':
+        run.currentEvent = null;
+        if (outcome.reward !== undefined) applyEventReward(world, outcome.reward, systems.map);
+        if (this.playerDestroyed()) { router.goTo('GAME_OVER'); break; }
+        startEncounter(world, systems, outcome.shipId, renderer.getCanvasSize());
         router.goTo('COMBAT');
-      },
-      onReward: (reward) => {
-        applyEventReward(world, reward, systems.map);
-        // Event damage can destroy the ship.
-        const player = findPlayerShip(world);
-        router.goTo(player !== null && player.ship.currentHull <= 0 ? 'GAME_OVER' : 'STAR_MAP');
-      },
-      onInstantReward: (reward) => { applyEventReward(world, reward, systems.map); },
-      onNextEvent:     (id)     => { systems.events.loadEvent(id); },
-      onStore:         ()       => { router.goTo('STORE'); },
-      onContinue:      ()       => { router.goTo('STAR_MAP'); },
-    });
+        break;
+      case 'REWARD':
+        run.currentEvent = null;
+        applyEventReward(world, outcome.reward, systems.map);
+        router.goTo(this.playerDestroyed() ? 'GAME_OVER' : 'STAR_MAP');
+        break;
+      case 'NEXT_EVENT':
+        // A broken chain (unknown ID) ends the event instead of leaving it stuck on screen.
+        if (!stageEvent(run, outcome.eventId)) {
+          run.currentEvent = null;
+          router.goTo('STAR_MAP');
+        }
+        break;
+      case 'STORE':
+        run.currentEvent = null;
+        router.goTo('STORE');
+        break;
+      case 'CONTINUE':
+        run.currentEvent = null;
+        router.goTo('STAR_MAP');
+        break;
+    }
+  }
+
+  /** Event damage can destroy the ship. */
+  private playerDestroyed(): boolean {
+    const player = findPlayerShip(this.ctx.world);
+    return player !== null && player.ship.currentHull <= 0;
   }
 }

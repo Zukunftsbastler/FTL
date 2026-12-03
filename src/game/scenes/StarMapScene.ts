@@ -1,4 +1,6 @@
 import { startEncounter } from '../logic/EncounterSetup';
+import { stageEvent, stageRandomEvent } from '../logic/EventDeck';
+import { Run } from '../resources/RunState';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';
 
@@ -30,9 +32,9 @@ export class StarMapScene implements Scene {
         router.goTo('COMBAT');
       },
       onEvent: (eventId) => {
-        if (eventId !== undefined) systems.events.loadEvent(eventId);
-        else systems.events.loadRandomEvent();
-        router.goTo('EVENT');
+        const run    = world.resource(Run);
+        const staged = (eventId !== undefined && stageEvent(run, eventId)) || stageRandomEvent(run);
+        router.goTo(staged ? 'EVENT' : 'STAR_MAP');
       },
       onStore: () => { router.goTo('STORE'); },
       onShip:  () => { router.goTo('UPGRADE'); },

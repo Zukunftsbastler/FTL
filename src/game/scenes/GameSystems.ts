@@ -8,7 +8,6 @@ import { DoorSystem } from '../systems/DoorSystem';
 import { DroneControlSystem } from '../systems/DroneControlSystem';
 import { EnemyAISystem } from '../systems/EnemyAISystem';
 import { EvasionSystem } from '../systems/EvasionSystem';
-import { EventSystem } from '../systems/EventSystem';
 import { ExplosionRenderSystem } from '../systems/ExplosionRenderSystem';
 import { ExplosionSystem } from '../systems/ExplosionSystem';
 import { FtlDriveSystem } from '../systems/FtlDriveSystem';
@@ -82,7 +81,6 @@ export interface GameSystems {
   readonly ftlButton:         FtlButton;
   // ── Screens (draw + input + logic in one, see REVIEW_TASKS P2-3) ──
   readonly map:       MapSystem;
-  readonly events:    EventSystem;
   readonly upgrades:  UpgradeSystem;
   // ── Overlay (run by the frame loop in main.ts, on top of every scene) ──
   readonly tutorial:  TutorialSystem;
@@ -138,7 +136,6 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     particles,
     ftlButton: new FtlButton(input, renderer),
     map,
-    events:    new EventSystem(),
     upgrades:  new UpgradeSystem(),
     tutorial:  new TutorialSystem(renderer, input),
   };

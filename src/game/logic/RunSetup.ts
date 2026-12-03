@@ -6,6 +6,7 @@ import { SectorGenerator } from '../world/SectorGenerator';
 import { rollRandomPlanet } from '../world/RandomPlanet';
 import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
 import { findPlayerShip } from './ShipQueries';
+import { stageEvent } from './EventDeck';
 import { Owner } from '../components/OwnerComponent';
 import { Settings } from '../resources/Settings';
 import type { IWorld } from '../../engine/IWorld';
@@ -13,7 +14,6 @@ import type { SectorTemplate } from '../data/SectorTemplate';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { StoryTemplate } from '../data/StoryTemplate';
 import type { DroneControlSystem } from '../systems/DroneControlSystem';
-import type { EventSystem } from '../systems/EventSystem';
 import type { MapSystem } from '../systems/MapSystem';
 import type { MovementSystem } from '../systems/MovementSystem';
 import type { VictorySystem } from '../systems/VictorySystem';
@@ -24,7 +24,6 @@ export interface RunDeps {
   readonly drones:   DroneControlSystem;
   readonly map:      MapSystem;
   readonly movement: MovementSystem;
-  readonly events:   EventSystem;
 }
 
 const STORY_POOL = [
@@ -102,7 +101,7 @@ export function startNewRun(
   // ── Intro event of the story, if any ──────────────────────────────────────
   const storyId = run.currentStoryId;
   const story   = AssetLoader.getJSON<StoryTemplate>(storyId);
-  if (story?.introEvent !== undefined && deps.events.loadEvent(story.introEvent)) {
+  if (story?.introEvent !== undefined && stageEvent(run, story.introEvent)) {
     // Mark as seen so NarrativeSystem.intercept() won't re-fire it on the first jump.
     const introFlag = `__intro_${storyId}`;
     if (!run.narrativeFlags.includes(introFlag)) run.narrativeFlags.push(introFlag);

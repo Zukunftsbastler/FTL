@@ -1,4 +1,5 @@
 import { resourceKey } from '../../engine/ResourceKey';
+import type { EventTemplate } from '../data/EventTemplate';
 import type { SectorNode } from '../data/SectorNode';
 import type { StoreInventory } from '../data/StoreInventory';
 import type { PlanetTheme } from '../world/PlanetGenerator';
@@ -33,6 +34,8 @@ export interface RunState {
   planetTheme:          PlanetTheme | null;
   /** Inventory of the store at the current node. Null outside a store. */
   currentStore:         StoreInventory | null;
+  /** Event shown on the EVENT screen (logic/EventDeck stages it). Null outside an event. */
+  currentEvent:         EventTemplate | null;
   /** Active story arc (`StoryTemplate.id`); null disables story injection. */
   currentStoryId:       string | null;
   /** Story-beat markers and player choices; read by blue options and the narrative director. */
@@ -57,6 +60,7 @@ export function createRunState(): RunState {
     cachedPlanet:         null,
     planetTheme:          null,
     currentStore:         null,
+    currentEvent:         null,
     currentStoryId:       null,
     narrativeFlags:       [],
     activeQuests:         [],

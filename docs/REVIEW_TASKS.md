@@ -208,6 +208,10 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
 - Done (step 3, Hangar + Sector map): `HangarSystem` → `ui/HangarScreen` (returns LAUNCH /
   SET_DIFFICULTY / TOGGLE_TUTORIAL; HangarScene changes Settings or starts the run),
   `SectorMapSystem` → `ui/SectorMapScreen` (returns the chosen sector; SectorSelectionScene applies it).
+- Done (step 4, Events): `EventSystem` → `ui/EventScreen` (returns the clicked choice),
+  `logic/EventChoices` (`isChoiceAvailable`, `resolveEventChoice` → outcome; tested) and
+  `logic/EventDeck` (`stageEvent` into `RunState.currentEvent`). Fixes: blue options only count
+  the player's own crew and systems; a broken event chain returns to the map instead of hanging.
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.
