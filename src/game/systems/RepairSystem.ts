@@ -1,5 +1,5 @@
+import { roomAt } from '../logic/ShipRooms';
 import { Time } from '../../engine/Time';
-import { TILE_SIZE } from '../constants';
 import { awardXP } from '../logic/CrewXP';
 import { repairSystem } from '../logic/SystemDamage';
 import { getRaceStats } from '../logic/CrewStats';
@@ -7,9 +7,8 @@ import { Boarder } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
-import { Room, type RoomComponent } from '../components/RoomComponent';
-import { System, type SystemComponent } from '../components/SystemComponent';
-import type { Entity } from '../../engine/Entity';
+import { Room } from '../components/RoomComponent';
+import { System } from '../components/SystemComponent';
 import type { IWorld } from '../../engine/IWorld';
 
 /** Physical damage repaired per second at skill level 0 (also used for fire/breach). */
@@ -37,9 +36,6 @@ export class RepairSystem {
   update(world: IWorld): void {
     const dt = Time.deltaTime;
 
-    // Build a snapshot of all room data once per frame.
-    const rooms = this.collectRoomData(world);
-
     const crewEntities = world.query([Crew, Position, Owner]);
     for (const entity of crewEntities) {
       const crew      = world.get(entity, Crew);
@@ -49,8 +45,10 @@ export class RepairSystem {
       // Boarders do not repair or extinguish the ship they are attacking.
       if (world.get(entity, Boarder) !== undefined) continue;
 
-      const room = this.getRoomAt(pos.x, pos.y, rooms);
-      if (room === null) continue;
+      const roomEntity = roomAt(world, ownerComp.shipEntity, pos.x, pos.y);
+      const roomComp   = roomEntity === null ? undefined : world.get(roomEntity, Room);
+      if (roomEntity === null || roomComp === undefined) continue;
+      const room = { entity: roomEntity, roomComp, system: world.get(roomEntity, System) };
 
       const raceMultiplier = getRaceStats(crew.race).repairSpeed;
       const repairRate     = BASE_REPAIR_RATE * (1 + crew.skills.repair * 0.5) * raceMultiplier;
@@ -100,59 +98,5 @@ export class RepairSystem {
         crew.health = Math.min(crew.maxHealth, crew.health + HEAL_RATE_PER_POWER * medbayPower * dt);
       }
     }
-  }
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  private collectRoomData(
-    world: IWorld,
-  ): Array<{
-    left: number; top: number; right: number; bottom: number;
-    entity: Entity;
-    roomComp: RoomComponent;
-    system: SystemComponent | undefined;
-  }> {
-    const result: Array<{
-      left: number; top: number; right: number; bottom: number;
-      entity: Entity;
-      roomComp: RoomComponent;
-      system: SystemComponent | undefined;
-    }> = [];
-
-    const entities = world.query([Room, Position]);
-    for (const entity of entities) {
-      const pos  = world.get(entity, Position);
-      const room = world.get(entity, Room);
-      if (pos === undefined || room === undefined) continue;
-
-      result.push({
-        left:     pos.x,
-        top:      pos.y,
-        right:    pos.x + room.width  * TILE_SIZE,
-        bottom:   pos.y + room.height * TILE_SIZE,
-        entity,
-        roomComp: room,
-        system:   world.get(entity, System),
-      });
-    }
-    return result;
-  }
-
-  private getRoomAt(
-    x: number,
-    y: number,
-    rooms: Array<{
-      left: number; top: number; right: number; bottom: number;
-      entity: Entity;
-      roomComp: RoomComponent;
-      system: SystemComponent | undefined;
-    }>,
-  ): { entity: Entity; roomComp: RoomComponent; system: SystemComponent | undefined } | null {
-    for (const room of rooms) {
-      if (x >= room.left && x < room.right && y >= room.top && y < room.bottom) {
-        return room;
-      }
-    }
-    return null;
   }
 }

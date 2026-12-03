@@ -35,16 +35,26 @@ The User Interface (Canvas drawing, button clicks) must be completely decoupled 
 ## 4. Directory Structure
 ```text
 /src
-  /engine        # The generic game framework (ECS, Game Loop, Canvas Renderer).
+  /engine        # The generic game framework: ECS (World, typed keys, events, resources),
+                 # Renderer, Input, Time, Viewport.
+    /ui          # Theme tokens, UIRenderer (panels, pills, buttons), LayoutEngine.
   /game          # FTL-specific logic.
-    /components  # Pure data (e.g., CrewComp, ShieldComp, RoomComp).
-    /systems     # Logic (e.g., CombatSystem, OxygenSystem, MovementSystem).
-    /states      # Game States (MainMenu, StarMap, Combat).
-  /ui            # UI Elements and Canvas drawing logic.
-  /utils         # Math, Pathfinding (A* for crew), Data Loaders.
-/data            # JSON files (ships.json, weapons.json, events.json).
+    /components  # Pure data (e.g., Crew, Shield, Room).
+    /resources   # World-wide state (Run, Settings, Tutorial, Targeting, UiAnchors).
+    /events      # Facts systems publish (RoomHit, ShieldHit …).
+    /intents     # Requests from input that logic decides on (SystemPowerRequest …).
+    /logic       # Pure, testable rules (power, damage, layout, star map, rewards …).
+    /systems     # Per-frame logic (CombatSystem, OxygenSystem …); /render draws the combat view.
+    /scenes      # One scene per game state; the router switches between them.
+    /ui          # Screens (Hangar, Star map, Store, Event …): draw and return an action.
+    /world       # Factories and generators (ShipFactory, hull, planets, backgrounds).
+    /vfx         # Shader effects (explosions, shields).
+    /data        # TypeScript types mirroring the JSON schemas.
+  /utils         # AssetLoader, Pathfinder (A* for crew).
+/data            # JSON files (ships.json, weapons.json, events.json …).
 /assets          # Images, Sprites, Sounds.
-/tests           # Automated unit tests.
+/tests           # Vitest unit tests (engine/ and game/), type-checked with the sources.
+/docs            # Design, API contracts, schemas, ADRs, sprint history, review tasks.
 ```
 
 ## 5. Coding Standards for the AI

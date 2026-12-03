@@ -1,19 +1,10 @@
 # FTL Engine Clone
 
-A browser-based recreation of the core mechanics from *Faster Than Light* (FTL), built with a custom Entity-Component-System (ECS) engine in TypeScript and Vite. The primary goal is a clean, data-driven architecture that will serve as the foundation for a future deep-sea submarine game.
-
----
-
-## Features (current)
-
-| Sprint | Feature |
-|--------|---------|
-| 1 | Vite + TypeScript scaffold, full-screen canvas, game loop |
-| 2 | Input system, AssetLoader, sprite rendering |
-| 3 | Data-driven ship layout from JSON, room rendering |
-| 4 | Crew spawning, left-click selection, basic movement |
-| 5 | Door entities, A\* pathfinding, tile-by-tile crew movement |
-| 6 | Reactor power management, unit-tested power logic, power bar HUD |
+A browser game that recreates the core mechanics of *Faster Than Light* — ship systems, crew,
+real-time combat with pause, a beacon map chased by a rebel fleet, events, stores and a final
+flagship fight — built on a custom Entity-Component-System engine in TypeScript and Vite. It is
+meant as the foundation for a later deep-sea submarine game, and as a test of how well many
+agents can work on one codebase.
 
 ---
 
@@ -22,115 +13,61 @@ A browser-based recreation of the core mechanics from *Faster Than Light* (FTL),
 **Prerequisites:** Node.js 20+, npm 10+
 
 ```bash
-# Install dependencies
 npm install
-
-# Start the development server (hot reload)
-npm run dev
+npm run dev        # dev server with hot reload, http://localhost:5173
 ```
-
-Open [http://localhost:5173](http://localhost:5173) in your browser.
-
----
-
-## Available Scripts
 
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start the Vite dev server |
-| `npm run build` | Type-check and build for production |
-| `npm run preview` | Preview the production build locally |
-| `npm run test` | Run the Vitest unit-test suite |
+| `npm run build` | Type-check (`tsc`) and build for production |
+| `npm run preview` | Preview the production build |
+| `npm run test` | Run the Vitest suite (type-checked like the sources) |
 
 ---
 
-## How to Play
+## How to play
 
-| Action | Input |
-|--------|-------|
-| Select a crew member | Left-click on the crew circle |
-| Move selected crew | Right-click on any walkable room tile |
-| Allocate power to a system | Hover over a system room + press **↑** |
-| Deallocate power | Hover over a system room + press **↓** |
+Pick a ship and difficulty in the Hangar and launch. On the **star map**, click a connected
+beacon to jump (1 fuel); stay ahead of the red rebel zone and reach the EXIT. In the last
+sector the exit is guarded by the flagship — destroying it (or its crew) wins the run.
 
-Crew navigate around solid walls and through doors using A\* pathfinding.
-The reactor power budget is displayed in the bottom-left corner of the screen.
+| Combat action | Input |
+|---------------|-------|
+| Pause / resume | **Space** |
+| Select crew | Left-click a crew member |
+| Move selected crew (also onto the enemy ship after teleporting) | Right-click a room |
+| Power a system up / down | Left / right-click its column in the power panel (bottom left) |
+| Power a weapon on / off | Left / right-click its box in the weapon bar |
+| Fire | Left-click a powered, charged weapon, then an enemy room; right-click cancels |
+| Open / close a door | Left-click it |
+| Cloak | **C** |
+| Teleport selected crew from the teleporter room to the enemy room under the cursor; bring boarders home | **T** |
+| Deploy drones | **D** |
+| Escape | **FTL** button (top bar) once charged |
 
----
-
-## Running Tests
-
-```bash
-npm run test
-```
-
-The test suite uses [Vitest](https://vitest.dev/) and covers the pure power-allocation logic in `src/game/logic/PowerMath.ts`:
-
-- `allocatePower` — transfers 1 unit from the reactor to a system; guards reactor empty / system full
-- `deallocatePower` — returns 1 unit from a system to the reactor; guards system at 0
-- Round-trip and power-conservation invariants
+The **SHIP** button on the star map opens upgrades, the cargo hold and the crew. Tutorials
+explain each part the first time it matters (switch them off in the Hangar).
 
 ---
 
-## Architecture
+## Architecture in brief
 
-### Custom ECS
+- **ECS:** entities are numbers, components are pure data, systems hold all logic. Components and
+  resources are read with typed keys: `world.get(entity, Room)`, `world.resource(Run)`.
+- **Events and intents:** systems publish facts (`RoomHit`); input asks (`SystemPowerRequest`)
+  and logic decides. Screens draw and return an action; scenes execute it.
+- **Data-driven:** ships, weapons, crew, drones, augments, sectors and events live in `data/*.json`.
+- **Theme:** every UI colour, font and spacing comes from `src/engine/ui/Theme.ts` (enforced by a test).
+- **Viewport:** game code works in logical pixels; windows below 1460 × 820 show the game scaled down.
 
-The engine uses a minimalist Entity-Component-System pattern with no third-party ECS library.
+The binding rules are in [ARCHITECTURE.md](ARCHITECTURE.md); engine contracts in
+[docs/api/ENGINE_API.md](docs/api/ENGINE_API.md), JSON schemas in
+[docs/api/DATA_SCHEMA.md](docs/api/DATA_SCHEMA.md), mechanics in
+[docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
 
-```
-Entity    — a plain number (unique ID)
-Component — a pure-data interface with a discriminating _type literal
-System    — a class with an update(world) method; all game logic lives here
-World     — the central registry: Map<Entity, Map<componentType, Component>>
-```
+## Where things stand
 
-**Key files:**
-
-| File | Role |
-|------|------|
-| `src/engine/World.ts` | ECS world — entity lifecycle, component storage, query |
-| `src/engine/Renderer.ts` | Canvas 2D drawing (implements `IRenderer`) |
-| `src/engine/Input.ts` | Keyboard + mouse with "just pressed" semantics |
-| `src/engine/Time.ts` | Delta-time tracker |
-| `src/game/world/ShipFactory.ts` | Spawns ship / room / door / crew / system entities from JSON |
-| `src/utils/Pathfinder.ts` | Pre-built A\* navigation graph from ship template data |
-| `src/game/logic/PowerMath.ts` | Pure power-allocation functions (unit-tested) |
-| `data/ships.json` | Ship blueprints — rooms, doors, systems, crew |
-
-### Design principles
-
-- **Data-driven:** All ship blueprints live in `data/ships.json`; no hardcoded layouts.
-- **Interface-first:** Game systems depend only on `IWorld`, `IInput`, and `IRenderer` — never on concrete classes.
-- **One class/interface per file:** Encourages clear ownership and easy navigation.
-- **No DOM manipulation in game logic:** All rendering goes through `IRenderer`; all input goes through `IInput`.
-- **Strict TypeScript:** `strict: true`, `noUnusedLocals`, `noUnusedParameters` — zero `as any` casts.
-
----
-
-## Project Structure
-
-```
-FTL-Clone/
-├── data/                        # Static JSON game data
-│   └── ships.json
-├── src/
-│   ├── engine/                  # Framework-agnostic engine layer
-│   │   ├── Component.ts
-│   │   ├── Entity.ts
-│   │   ├── IInput.ts / Input.ts
-│   │   ├── IRenderer.ts / Renderer.ts
-│   │   ├── ITime.ts / Time.ts
-│   │   └── IWorld.ts / World.ts
-│   ├── game/
-│   │   ├── components/          # Pure-data component interfaces
-│   │   ├── data/                # TypeScript types mirroring JSON schema
-│   │   ├── logic/               # Pure, testable game logic (no ECS/DOM)
-│   │   ├── systems/             # ECS systems (all game behaviour)
-│   │   └── world/               # Entity factories
-│   └── utils/                   # Shared utilities (AssetLoader, Pathfinder)
-├── tests/                       # Vitest unit tests
-│   └── game/
-│       └── PowerMath.test.ts
-└── docs/                        # Architecture and sprint documents
-```
+- Development history: [docs/sprints/INDEX.md](docs/sprints/INDEX.md) (Sprints 1–79).
+- Since then: a code review and its fixes, task by task, in
+  [docs/REVIEW_TASKS.md](docs/REVIEW_TASKS.md) — start there to see what is done and what is open.

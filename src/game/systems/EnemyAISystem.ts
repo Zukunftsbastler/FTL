@@ -1,5 +1,5 @@
+import { roomAt } from '../logic/ShipRooms';
 import { repowerShip } from '../logic/ShipPowerPlan';
-import { TILE_SIZE } from '../constants';
 import { Boarder } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
 import { Oxygen } from '../components/OxygenComponent';
@@ -230,7 +230,7 @@ export class EnemyAISystem {
 
       // ── Priority 2: Intruders ─────────────────────────────────────────────
       // As in the original, the crew leave their stations to fight boarders.
-      const here = this.roomAt(world, enemyShipEntity, pos);
+      const here = roomAt(world, enemyShipEntity, pos.x, pos.y);
       if (intruderRoom !== null) {
         if (here !== intruderRoom) this.sendCrewTo(world, enemyShipEntity, pathfinding, pos, intruderRoom);
         continue;
@@ -287,7 +287,7 @@ export class EnemyAISystem {
     for (const crewEntity of ownedBy(world, shipEntity, [Crew, Position])) {
       if (crewFaction(world, crewEntity) !== 'PLAYER') continue;
       const pos = world.get(crewEntity, Position);
-      const room = pos === undefined ? null : this.roomAt(world, shipEntity, pos);
+      const room = pos === undefined ? null : roomAt(world, shipEntity, pos.x, pos.y);
       if (room !== null) return room;
     }
     return null;
@@ -343,24 +343,10 @@ export class EnemyAISystem {
       if (world.get(crewEntity, Boarder) !== undefined) continue; // boarders do not man
       const crewPos = world.get(crewEntity, Position);
       if (crewPos === undefined) continue;
-      const room = this.roomAt(world, shipEntity, crewPos);
+      const room = roomAt(world, shipEntity, crewPos.x, crewPos.y);
       if (room !== null) manned.add(room);
     }
     return manned;
-  }
-
-  /** The ship's room entity containing the pixel position, or null. */
-  private roomAt(world: IWorld, shipEntity: number, pos: PositionComponent): number | null {
-    for (const roomEntity of ownedBy(world, shipEntity, [Room, Position])) {
-      const rPos  = world.get(roomEntity, Position);
-      const rRoom = world.get(roomEntity, Room);
-      if (rPos === undefined || rRoom === undefined) continue;
-      if (
-        pos.x >= rPos.x && pos.x < rPos.x + rRoom.width  * TILE_SIZE &&
-        pos.y >= rPos.y && pos.y < rPos.y + rRoom.height * TILE_SIZE
-      ) return roomEntity;
-    }
-    return null;
   }
 
   // ── Ship / weapon helpers ─────────────────────────────────────────────────

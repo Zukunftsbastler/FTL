@@ -1,5 +1,5 @@
+import { roomAtPoint } from '../logic/ShipRooms';
 import { Time } from '../../engine/Time';
-import { TILE_SIZE } from '../constants';
 import { getRaceStats } from '../logic/CrewStats';
 import { Crew } from '../components/CrewComponent';
 import { Oxygen } from '../components/OxygenComponent';
@@ -24,10 +24,6 @@ export class CrewSystem {
   update(world: IWorld): void {
     const dt = Time.deltaTime;
 
-    // Pre-build a snapshot of room oxygen levels indexed by pixel bounds
-    // so we can look up O2 for any pixel position without nested queries.
-    const roomData = this.collectRoomData(world);
-
     const crewEntities = world.query([Crew, Position]);
     const toDestroy: number[] = [];
 
@@ -36,8 +32,11 @@ export class CrewSystem {
       const pos  = world.get(entity, Position);
       if (crew === undefined || pos === undefined) continue;
 
-      const room = this.getRoomAtPosition(pos.x, pos.y, roomData);
-      if (room === null) continue;
+      const roomEntity = roomAtPoint(world, pos.x, pos.y);
+      const roomComp   = roomEntity === null ? undefined : world.get(roomEntity, Room);
+      const oxygen     = roomEntity === null ? undefined : world.get(roomEntity, Oxygen);
+      if (roomComp === undefined || oxygen === undefined) continue;
+      const room = { o2: oxygen.level, hasFire: roomComp.hasFire };
 
       // ── Suffocation (low O2) ──────────────────────────────────────────────
       if (room.o2 < SUFFOCATION_THRESHOLD) {
@@ -60,42 +59,5 @@ export class CrewSystem {
     for (const entity of toDestroy) {
       world.destroyEntity(entity);
     }
-  }
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  private collectRoomData(
-    world: IWorld,
-  ): Array<{ left: number; top: number; right: number; bottom: number; o2: number; hasFire: boolean }> {
-    const result: Array<{ left: number; top: number; right: number; bottom: number; o2: number; hasFire: boolean }> = [];
-    const entities = world.query([Room, Oxygen, Position]);
-    for (const entity of entities) {
-      const pos    = world.get(entity, Position);
-      const room   = world.get(entity, Room);
-      const oxygen = world.get(entity, Oxygen);
-      if (pos === undefined || room === undefined || oxygen === undefined) continue;
-      result.push({
-        left:    pos.x,
-        top:     pos.y,
-        right:   pos.x + room.width  * TILE_SIZE,
-        bottom:  pos.y + room.height * TILE_SIZE,
-        o2:      oxygen.level,
-        hasFire: room.hasFire,
-      });
-    }
-    return result;
-  }
-
-  private getRoomAtPosition(
-    x: number,
-    y: number,
-    rooms: Array<{ left: number; top: number; right: number; bottom: number; o2: number; hasFire: boolean }>,
-  ): { o2: number; hasFire: boolean } | null {
-    for (const room of rooms) {
-      if (x >= room.left && x < room.right && y >= room.top && y < room.bottom) {
-        return room;
-      }
-    }
-    return null; // not inside any known room
   }
 }

@@ -562,7 +562,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   original only START and EXIT/FLAGSHIP are named now; other beacons show just their tag and
   hazard (`ION STORM`, no underscore).
 
-### [x] P3-4 Hangar, Events, Tutorial
+### [x] P3-4 Hangar, Events, Tutorial — 4ef6fa0
 - Hangar: ship preview overflows its frame into title and stats; right half of the screen is empty.
 - Tutorial modal: fixed 300 px height, about twice the text; often covers what it explains → size to content, place away from the anchor.
 - **Done:** Hangar: the preview no longer overflows since P1-23 (`iconExtent`, flowing stats);
@@ -577,6 +577,11 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
 
 ## Housekeeping
 
-- [ ] README describes Sprint 6; `docs/api/ENGINE_API.md` lacks half of the renderer API; ARCHITECTURE.md names folders that do not exist (`src/ui`, `src/game/states`).
-- [ ] Empty/stray folders: `src/ui/`, `docs/sprints/docs/sprints/`.
-- [ ] Sprint numbering has gaps (31, 52, 55, 59, 66, 70, 71); add a one-line index so agents find the current state quickly.
+- [x] README describes Sprint 6; `docs/api/ENGINE_API.md` lacks half of the renderer API; ARCHITECTURE.md names folders that do not exist (`src/ui`, `src/game/states`).
+  Done: README rewritten for the current game (setup, controls, architecture in brief, where things stand); ENGINE_API sections 4–6 list the real `IRenderer`/`IInput` methods and point to the interface files as the source of truth (plus the viewport); ARCHITECTURE.md's directory map shows the folders that exist.
+- [x] Empty/stray folders: `src/ui/`, `docs/sprints/docs/sprints/`.
+  Done: removed, and the empty `src/game/states/` too (empty folders are not in git; this cleans working copies).
+- [x] Sprint numbering has gaps (31, 52, 55, 59, 66, 70, 71); add a one-line index so agents find the current state quickly.
+  Done: `docs/sprints/INDEX.md`, one line per sprint, names the gaps and points to this file for everything after Sprint 79.
+- [x] Room lookups by pixel were written five times (EnemyAI, Targeting, Crew, Repair, Zoltan; noted in P1-26).
+  Done: all use `logic/ShipRooms` (`roomAt` per ship, `roomAtPoint` for any ship, `roomContains`).

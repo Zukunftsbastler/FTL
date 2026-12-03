@@ -5,17 +5,22 @@ import { ownedBy } from './ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 
+/** True if pixel (x, y) lies inside the room. */
+export function roomContains(world: IWorld, roomEntity: Entity, x: number, y: number): boolean {
+  const pos  = world.get(roomEntity, Position);
+  const room = world.get(roomEntity, Room);
+  return pos !== undefined && room !== undefined
+    && x >= pos.x && x < pos.x + room.width * TILE_SIZE && y >= pos.y && y < pos.y + room.height * TILE_SIZE;
+}
+
 /** The room of a ship that contains pixel (x, y), or null if the point lies outside its rooms. */
 export function roomAt(world: IWorld, shipEntity: Entity, x: number, y: number): Entity | null {
-  for (const roomEntity of ownedBy(world, shipEntity, [Room, Position])) {
-    const pos  = world.get(roomEntity, Position);
-    const room = world.get(roomEntity, Room);
-    if (pos === undefined || room === undefined) continue;
-    if (x >= pos.x && x < pos.x + room.width * TILE_SIZE && y >= pos.y && y < pos.y + room.height * TILE_SIZE) {
-      return roomEntity;
-    }
-  }
-  return null;
+  return ownedBy(world, shipEntity, [Room, Position]).find((e) => roomContains(world, e, x, y)) ?? null;
+}
+
+/** The room of any ship that contains pixel (x, y) (ships never overlap), or null. */
+export function roomAtPoint(world: IWorld, x: number, y: number): Entity | null {
+  return world.query([Room, Position]).find((e) => roomContains(world, e, x, y)) ?? null;
 }
 
 /** Pixel centres of every tile of a room, row by row. */

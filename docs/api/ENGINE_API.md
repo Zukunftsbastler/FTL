@@ -127,67 +127,42 @@ globals. `main.ts` sets all of them at startup; tests use `createTestWorld()` (t
 | `Targeting` | `TargetingState` | session | weapon waiting for a target click |
 
 ## 4. Rendering API (Canvas 2D Wrapper)
-The Renderer is strictly for drawing. It should primarily be called by dedicated Render Systems or UI Systems, not by gameplay logic systems.
+The Renderer is strictly for drawing. Call it from render systems, screens and scenes, never
+from gameplay logic. The contract is `src/engine/IRenderer.ts` (the signatures and their doc
+comments are the source of truth); this table only says what is there.
 
-```typescript
+| Method | Purpose |
+|--------|---------|
+| `clear(color)` | Fill the canvas; once per frame |
+| `drawRect`, `drawCircle`, `drawEllipse`, `drawPolygon`, `drawLine` | Primitives (filled or stroked) |
+| `drawSprite(assetId, …)` | Image loaded by `AssetLoader`, optional rotation |
+| `drawCanvas(canvas, x, y)` | Pre-rendered canvas (WebGL hulls, planets, backgrounds) |
+| `drawText`, `drawTextWrapped` | Text; fonts always from `Theme.font()` |
+| `measureText`, `countWrappedLines` | Measure text before laying it out |
+| `drawTooltip`, `drawTooltipCard` | Tooltips that wrap and stay on screen; draw them last |
+| `getCanvasSize()` | Logical size of the screen (see below) |
+| `getContext()` | Raw 2D context, only for `engine/ui/UIRenderer` and world art |
 
-interface IRenderer {
-  /** Clears the screen. Called automatically at the start of the frame. */
-  clear(hexColor: string): void;
-  
-  /** Draws a primitive rectangle. Used for UI, health bars, or debugging. */
-  drawRect(x: number, y: number, width: number, height: number, color: string, filled?: boolean): void;
-  
-  /** Draws an image/sprite from the pre-loaded asset dictionary. */
-  drawSprite(assetId: string, x: number, y: number, width?: number, height?: number, rotation?: number): void;
-  
-  /** Draws text to the canvas. */
-  drawText(text: string, x: number, y: number, font: string, color: string, align?: 'left' | 'center' | 'right'): void;
-}
-declare const Renderer: IRenderer;
-```
+Coordinates are logical pixels. Windows smaller than `MIN_VIEW_W × MIN_VIEW_H`
+(`src/engine/Viewport.ts`, 1460 × 820) get a larger logical size that is shown scaled down;
+`Renderer.resize` and `Input.setViewScale` (called from `main.ts`) handle the mapping, so game
+code never sees window pixels. Colours, font sizes, spacing and panel styles come from
+`src/engine/ui/Theme.ts`; panels, pills and buttons are drawn with `engine/ui/UIRenderer`.
 
 ## 5. Input System
-The Input system polls the current state of the mouse and keyboard. It does not use event listeners directly in the game logic.
+The Input system is polled; game code never registers DOM listeners. The contract is
+`src/engine/IInput.ts`.
 
-```typescript
-interface IInput {
-  /** Returns true if the key is currently held down. (e.g., 'Space', 'KeyW') */
-  isKeyDown(keyCode: string): boolean;
-  
-  /** Returns true ONLY on the exact frame the key was pressed. */
-  isKeyJustPressed(keyCode: string): boolean;
-  
-  /** Returns the current mouse X and Y coordinates relative to the canvas. */
-  getMousePosition(): { x: number, y: number };
-  
-  /** Returns true if the left (0) or right (2) mouse button is held. */
-  isMouseDown(button: number): boolean;
-  
-  /** Returns true ONLY on the exact frame the mouse button was clicked. */
-  isMouseJustPressed(button: number): boolean;
-}
-declare const Input: IInput;
-```
+| Method | Purpose |
+|--------|---------|
+| `isKeyDown(code)`, `isKeyJustPressed(code)` | Held / pressed this frame (`'Space'`, `'KeyC'` …) |
+| `getMousePosition()` | Mouse in logical pixels |
+| `isMouseDown(button)`, `isMouseJustPressed(button)` | 0 = left, 2 = right |
+| `consumeMouse(button)` | Claim this frame's click so later systems ignore it (HUD buttons, modals) |
+| `setCursor(type)` | CSS cursor of the canvas; reset to `'default'` each frame |
+
+`input.update()` runs at the end of every frame and clears the "just pressed" sets.
 
 ## 6. Asset & Audio Management
-Assets are pre-loaded during the loading screen state. Gameplay systems only trigger them via IDs.
-
-```typescript
-interface IAudio {
-  /** Plays a pre-loaded sound effect once. */
-  playSound(assetId: string, volume?: number): void;
-
-  /** Plays a looping background track, stopping the previous one. */
-  playMusic(assetId: string, volume?: number): void;
-}
-declare const Audio: IAudio;
-
-## 7. Renderer Extension (added Sprint 4)
-The following method was added to `IRenderer` to support drawing crew circles:
-
-```typescript
-/** Draws a filled or stroked circle centred at (x, y). lineWidth only applies when filled=false. */
-drawCircle(x: number, y: number, radius: number, color: string, filled?: boolean, lineWidth?: number): void;
-```
-```
+`src/utils/AssetLoader.ts` pre-loads images (`loadImage` / `getImage`) and JSON
+(`loadJSON` / `getJSON`) in `main.ts` before the first frame. There is no audio yet.

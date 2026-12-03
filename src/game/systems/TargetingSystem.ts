@@ -1,11 +1,9 @@
-import { TILE_SIZE } from '../constants';
+import { roomAt } from '../logic/ShipRooms';
 import { WEAPON_BOX_H, WEAPON_BOX_MARGIN, WEAPON_BOX_W, computeWeaponBar } from '../logic/CombatLayout';
-import { Position } from '../components/PositionComponent';
-import { Room } from '../components/RoomComponent';
 import { WeaponPowerRequest } from '../intents/WeaponPowerRequest';
 import { WeaponTargetRequest } from '../intents/WeaponTargetRequest';
 import { canPowerWeapon, playerWeapons, type PlayerWeapon } from '../logic/PlayerWeapons';
-import { findEnemyShip, ownedBy } from '../logic/ShipQueries';
+import { findEnemyShip } from '../logic/ShipQueries';
 import { enqueueTutorial } from '../logic/Tutorials';
 import { Targeting } from '../resources/TargetingState';
 import type { Entity } from '../../engine/Entity';
@@ -112,16 +110,6 @@ export class TargetingSystem {
 
   private enemyRoomAt(world: IWorld, mx: number, my: number): Entity | null {
     const enemy = findEnemyShip(world);
-    if (enemy === null) return null;
-    for (const entity of ownedBy(world, enemy.entity, [Room, Position])) {
-      const pos  = world.get(entity, Position);
-      const room = world.get(entity, Room);
-      if (pos === undefined || room === undefined) continue;
-      if (mx >= pos.x && mx < pos.x + room.width * TILE_SIZE &&
-          my >= pos.y && my < pos.y + room.height * TILE_SIZE) {
-        return entity;
-      }
-    }
-    return null;
+    return enemy === null ? null : roomAt(world, enemy.entity, mx, my);
   }
 }

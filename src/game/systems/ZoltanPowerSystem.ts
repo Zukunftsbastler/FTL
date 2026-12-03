@@ -1,13 +1,12 @@
+import { roomAt } from '../logic/ShipRooms';
 import { isSubsystem } from '../logic/SystemPower';
-import { TILE_SIZE } from '../constants';
 import { deallocatePower } from '../logic/PowerMath';
 import { Boarder } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
 import { Reactor } from '../components/ReactorComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position } from '../components/PositionComponent';
-import { Room } from '../components/RoomComponent';
-import { System, type SystemComponent } from '../components/SystemComponent';
+import { System } from '../components/SystemComponent';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
@@ -32,10 +31,7 @@ export class ZoltanPowerSystem {
       if (sys !== undefined) sys.zoltanBonus = 0;
     }
 
-    // ── 2. Build room data snapshot (pixel bounds → SystemComponent) ──────────
-    const rooms = this.collectRoomData(world);
-
-    // ── 3. Apply +1 zoltanBonus for each Zoltan in a system room ─────────────
+    // ── 2. Apply +1 zoltanBonus for each Zoltan in a system room ─────────────
     for (const entity of world.query([Crew, Position, Owner])) {
       const crew = world.get(entity, Crew);
       if (crew?.race !== 'ZOLTAN') continue;
@@ -48,9 +44,9 @@ export class ZoltanPowerSystem {
       if (ownerComp === undefined) continue;
 
       // Find the room this Zoltan occupies (on their own ship).
-      const room = this.getRoomAt(pos.x, pos.y, ownerComp.shipEntity, rooms);
-      if (room?.system !== undefined && !isSubsystem(room.system.type)) {
-        const sys = room.system;
+      const roomEntity = roomAt(world, ownerComp.shipEntity, pos.x, pos.y);
+      const sys = roomEntity === null ? undefined : world.get(roomEntity, System);
+      if (sys !== undefined && !isSubsystem(sys.type)) {
         if (sys.currentPower + sys.zoltanBonus >= sys.maxCapacity) {
           // Full: hand one reactor bar back so the Zoltan bar can take its place.
           const reactor = world.get(ownerComp.shipEntity, Reactor);
@@ -59,57 +55,5 @@ export class ZoltanPowerSystem {
         sys.zoltanBonus += 1;
       }
     }
-  }
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  private collectRoomData(world: IWorld): Array<{
-    shipEntity: number;
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-    system: SystemComponent | undefined;
-  }> {
-    const result: Array<{
-      shipEntity: number;
-      left: number;
-      top: number;
-      right: number;
-      bottom: number;
-      system: SystemComponent | undefined;
-    }> = [];
-
-    for (const entity of world.query([Room, Position, Owner])) {
-      const pos     = world.get(entity, Position);
-      const room    = world.get(entity, Room);
-      const ownerComp = world.get(entity, Owner);
-      if (pos === undefined || room === undefined || ownerComp === undefined) continue;
-
-      result.push({
-        shipEntity: ownerComp.shipEntity,
-        left:   pos.x,
-        top:    pos.y,
-        right:  pos.x + room.width  * TILE_SIZE,
-        bottom: pos.y + room.height * TILE_SIZE,
-        system: world.get(entity, System),
-      });
-    }
-    return result;
-  }
-
-  private getRoomAt(
-    x: number,
-    y: number,
-    shipEntity: number,
-    rooms: ReturnType<ZoltanPowerSystem['collectRoomData']>,
-  ): { system: SystemComponent | undefined } | null {
-    for (const room of rooms) {
-      if (room.shipEntity !== shipEntity) continue;
-      if (x >= room.left && x < room.right && y >= room.top && y < room.bottom) {
-        return room;
-      }
-    }
-    return null;
   }
 }
