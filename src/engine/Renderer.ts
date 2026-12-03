@@ -279,8 +279,9 @@ export class Renderer implements IRenderer {
     }
   }
 
-  drawCanvas(canvas: HTMLCanvasElement, x: number, y: number): void {
-    this.ctx.drawImage(canvas, x, y);
+  drawCanvas(canvas: HTMLCanvasElement, x: number, y: number, width?: number, height?: number): void {
+    if (width === undefined || height === undefined) this.ctx.drawImage(canvas, x, y);
+    else this.ctx.drawImage(canvas, x, y, width, height);
   }
 
   getContext(): CanvasRenderingContext2D {

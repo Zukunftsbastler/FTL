@@ -604,12 +604,14 @@ canvases. Text stays canvas-drawn, because SVG-as-image cannot use the Barlow we
 Dev page: `/tools/svg-mockup.html` (combat screen) and `?view=gallery` (all ships, races and
 icons).
 
-### [ ] P4-0 Visual direction: mock-up for approval
+### [x] P4-0 Visual direction: mock-up for approval — ff8f42c
 - Art builders: `Svg.ts`, `ArtPalette`, `ShipArt`, `CrewArt`, `SystemIconArt`; mock-up page in `tools/`.
 - Wait for the user's go before porting.
+- **Done:** approved by the user ("Richtung passt").
 
-### [ ] P4-1 `SvgRaster` in the engine
+### [x] P4-1 `SvgRaster` in the engine
 - Async rasterizer: SVG string → `HTMLCanvasElement`, cached by key (id + size + params); preload step before the first frame; tests for the builders (well-formed output, mirrored layouts, every race/system has art).
+- **Done:** `engine/svg/SvgRaster` (backend interface, so the cache is tested without a DOM; `get` returns null while decoding, `preload`, `setScale` from `main.resizeCanvas` = dpr × view scale, rounded up to half steps, max 4). `engine/svg/DrawSvg.drawSvg(renderer, key, build, x, y, w?, h?)` is the one call render code uses; `IRenderer.drawCanvas` takes an optional target size. Tests: `SvgRaster.test.ts` (cache, preload, stale bitmaps after a scale change, Svg builders), `ArtBuilders.test.ts` (every race × faction × frame, every system icon distinct, every ship hull contains its grid).
 
 ### [ ] P4-2 Ships in combat
 - `ShipArt` replaces the WebGL hull (`ShipGenerator`) and `HullSilhouette` drawing; light room floors, doors, system icons in rooms (powered/unpowered/damaged); shields fit the new hull.

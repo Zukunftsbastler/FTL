@@ -5,6 +5,7 @@ import { AssetLoader } from './utils/AssetLoader';
 import { font } from './engine/ui/Theme';
 import { Input } from './engine/Input';
 import { fitViewport } from './engine/Viewport';
+import { svgRaster } from './engine/svg/SvgRaster';
 import { Renderer } from './engine/Renderer';
 import { Time } from './engine/Time';
 import { World } from './engine/World';
@@ -72,6 +73,7 @@ function resizeCanvas(): void {
   const view = fitViewport(window.innerWidth, window.innerHeight);
   renderer.resize(view.width, view.height, window.devicePixelRatio || 1, view.scale);
   input.setViewScale(view.scale);
+  svgRaster.setScale((window.devicePixelRatio || 1) * view.scale);
 }
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);

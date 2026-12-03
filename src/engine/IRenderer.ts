@@ -137,10 +137,11 @@ export interface IRenderer {
   ): void;
 
   /**
-   * Draws a pre-rendered HTMLCanvasElement (e.g. a WebGL offscreen canvas) at (x, y).
-   * Used to blit cached procedural backgrounds in a single GPU call per frame.
+   * Draws a pre-rendered HTMLCanvasElement (a cached background, a rasterized SVG picture)
+   * at (x, y). With width and height it is scaled to that logical size; rasterized art is
+   * stored at a higher pixel density and always drawn this way.
    */
-  drawCanvas(canvas: HTMLCanvasElement, x: number, y: number): void;
+  drawCanvas(canvas: HTMLCanvasElement, x: number, y: number, width?: number, height?: number): void;
 
   /**
    * Returns the underlying raw Canvas 2D context.
