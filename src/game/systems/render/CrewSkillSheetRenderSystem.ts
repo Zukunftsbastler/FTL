@@ -1,3 +1,4 @@
+import { COLOR, font, healthColor } from '../../../engine/ui/Theme';
 import { xpThresholdFor } from '../../logic/CrewXP';
 import { Crew, type CrewComponent } from '../../components/CrewComponent';
 import { Selectable } from '../../components/SelectableComponent';
@@ -8,12 +9,11 @@ const PANEL_X        = 12;
 const PANEL_Y        = 130;
 const PANEL_W        = 196;
 const PANEL_H        = 170;
-const PANEL_BG       = 'rgba(8,14,28,0.92)';
-const PANEL_BORDER   = '#334466';
-const PANEL_TITLE_F  = '12px monospace';
-const PANEL_TEXT_F   = '11px monospace';
-const PANEL_TEXT_COL = '#aabbcc';
-const PANEL_VAL_COL  = '#eef';
+const PANEL_TITLE_F  = font('sm', 'bold');
+const PANEL_TEXT_F   = font('xs');
+/** Skill dots start here, right of the longest skill name. */
+const DOTS_X         = 84;
+const SKILL_MAX      = 2;
 const SKILL_FULL     = '●';
 const SKILL_EMPTY    = '○';
 
@@ -47,29 +47,30 @@ export class CrewSkillSheetRenderSystem {
     const x = PANEL_X, y = PANEL_Y, w = PANEL_W, h = PANEL_H;
     const px = x + 8;
 
-    this.renderer.drawRect(x, y, w, h, PANEL_BG, true);
-    this.renderer.drawRect(x, y, w, h, PANEL_BORDER, false);
-    this.renderer.drawText(`${crew.name}  [${crew.crewClass}]`, px, y + 18, PANEL_TITLE_F, PANEL_VAL_COL, 'left');
-    this.renderer.drawText(`Race: ${crew.race}`, px, y + 34, PANEL_TEXT_F, PANEL_TEXT_COL, 'left');
+    this.renderer.drawRect(x, y, w, h, COLOR.panelBottom, true);
+    this.renderer.drawRect(x, y, w, h, COLOR.border, false);
+    this.renderer.drawText(`${crew.name}  [${crew.crewClass}]`, px, y + 18, PANEL_TITLE_F, COLOR.text, 'left');
+    this.renderer.drawText(`Race: ${crew.race}`, px, y + 34, PANEL_TEXT_F, COLOR.textMuted, 'left');
 
     const hpFrac = Math.max(0, crew.health / crew.maxHealth);
     const barW   = w - 16;
     const barY   = y + 44;
-    this.renderer.drawRect(px, barY, barW, 6, '#223344', true);
+    this.renderer.drawRect(px, barY, barW, 6, COLOR.powerEmpty, true);
     if (hpFrac > 0) {
-      const col = hpFrac > 0.5 ? '#44ee44' : hpFrac > 0.25 ? '#eeaa00' : '#ee3333';
-      this.renderer.drawRect(px, barY, Math.round(barW * hpFrac), 6, col, true);
+      this.renderer.drawRect(px, barY, Math.round(barW * hpFrac), 6, healthColor(hpFrac), true);
     }
-    this.renderer.drawText(`HP ${Math.round(crew.health)}/${crew.maxHealth}`, px, y + 63, PANEL_TEXT_F, PANEL_TEXT_COL, 'left');
-    this.renderer.drawLine(x + 4, y + 70, x + w - 4, y + 70, PANEL_BORDER, 1);
+    this.renderer.drawText(`HP ${Math.round(crew.health)}/${crew.maxHealth}`, px, y + 63, PANEL_TEXT_F, COLOR.textMuted, 'left');
+    this.renderer.drawLine(x + 4, y + 70, x + w - 4, y + 70, COLOR.divider, 1);
 
     let sy = y + 85;
     for (const [label, key] of SKILLS) {
       const level     = crew.skills[key];
       const threshold = xpThresholdFor(level);
-      const dots      = SKILL_FULL.repeat(level) + SKILL_EMPTY.repeat(2 - level);
+      const shown     = Math.min(level, SKILL_MAX);
+      const dots      = SKILL_FULL.repeat(shown) + SKILL_EMPTY.repeat(SKILL_MAX - shown);
       const xpSuffix  = threshold > 0 ? ` (${crew.xp[key]}/${threshold})` : '';
-      this.renderer.drawText(`${label.padEnd(11)} ${dots}${xpSuffix}`, px, sy, PANEL_TEXT_F, PANEL_TEXT_COL, 'left');
+      this.renderer.drawText(label, px, sy, PANEL_TEXT_F, COLOR.textMuted, 'left');
+      this.renderer.drawText(`${dots}${xpSuffix}`, px + DOTS_X, sy, PANEL_TEXT_F, COLOR.text, 'left');
       sy += 15;
     }
   }

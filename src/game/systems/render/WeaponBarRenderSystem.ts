@@ -1,4 +1,5 @@
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
+import { COLOR, PIP, font, withAlpha } from '../../../engine/ui/Theme';
 import {
   WEAPON_BOX_H,
   WEAPON_BOX_W,
@@ -13,14 +14,9 @@ import { UiAnchors } from '../../resources/UiAnchors';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-const NAME_FONT        = '11px monospace';
-const NAME_COLOR       = '#ccddff';
-const CHARGE_FILL      = '#33aaff';
-const CHARGE_EMPTY     = '#223344';
-const CHARGE_H         = 6;
-const POWERED_COLOR    = '#44ee44';
-const UNPOWERED_COLOR  = '#555566';
-const PAD              = 8;
+const NAME_FONT = font('sm', 'semibold');
+const CHARGE_H  = 6;
+const PAD       = 8;
 
 /**
  * Weapon boxes at the bottom centre (name, power, charge bar, selection highlight) and the
@@ -52,29 +48,32 @@ export class WeaponBarRenderSystem {
       const by = bar.y;
       world.resource(UiAnchors)[`weapon_${weapon.templateId}`] = { x: bx, y: by, w: WEAPON_BOX_W, h: WEAPON_BOX_H };
 
+      const isSelected = entity === selected;
+      const fill = isSelected ? COLOR.insetHover : COLOR.inset;
       UIRenderer.drawSciFiPanel(ctx, bx, by, WEAPON_BOX_W, WEAPON_BOX_H, {
-        lightBg:     weapon.isPowered,
-        borderColor: entity === selected ? '#00ddff' : '#ffffff',
-        alpha:       weapon.isPowered ? 0.95 : 0.80,
+        fillTop: fill, fillBottom: fill,
+        borderColor: isSelected ? COLOR.accent : weapon.isPowered ? COLOR.positive : COLOR.border,
       });
 
-      const textColor = weapon.isPowered ? '#001830' : NAME_COLOR;
-      this.renderer.drawText(weaponDisplayName(weapon.templateId), bx + PAD, by + 16, NAME_FONT, textColor, 'left');
+      const textColor = weapon.isPowered ? COLOR.text : COLOR.textDim;
+      this.renderer.drawText(weaponDisplayName(weapon.templateId), bx + PAD, by + 18, NAME_FONT, textColor, 'left');
 
       // Power toggle indicator, top-right.
       const pipSize = 10;
       const pipX = bx + WEAPON_BOX_W - PAD - pipSize;
       const pipY = by + PAD;
-      this.renderer.drawRect(pipX, pipY, pipSize, pipSize, weapon.userPowered ? POWERED_COLOR : '#442222', true);
-      this.renderer.drawRect(pipX, pipY, pipSize, pipSize, weapon.userPowered ? '#aaffaa' : '#664444', false);
+      const toggle = weapon.userPowered ? PIP.powered : PIP.empty;
+      this.renderer.drawRect(pipX, pipY, pipSize, pipSize, toggle.fill, true);
+      this.renderer.drawRect(pipX, pipY, pipSize, pipSize, toggle.border, false);
 
-      const powColor = weapon.isPowered ? POWERED_COLOR : UNPOWERED_COLOR;
-      this.renderer.drawText('●'.repeat(weapon.powerRequired), bx + PAD, by + 32, NAME_FONT, powColor, 'left');
+      const powColor = weapon.isPowered ? COLOR.power : COLOR.textDim;
+      this.renderer.drawText('●'.repeat(weapon.powerRequired), bx + PAD, by + 34, font('xs'), powColor, 'left');
 
-      this.renderer.drawRect(bx + PAD, chargeBarY, chargeBarW, CHARGE_H, CHARGE_EMPTY, true);
+      this.renderer.drawRect(bx + PAD, chargeBarY, chargeBarW, CHARGE_H, COLOR.powerEmpty, true);
       if (weapon.maxCharge > 0) {
-        const fillW = Math.round((weapon.charge / weapon.maxCharge) * chargeBarW);
-        if (fillW > 0) this.renderer.drawRect(bx + PAD, chargeBarY, fillW, CHARGE_H, CHARGE_FILL, true);
+        const fillW = Math.round(Math.min(1, weapon.charge / weapon.maxCharge) * chargeBarW);
+        const full  = weapon.charge >= weapon.maxCharge;
+        if (fillW > 0) this.renderer.drawRect(bx + PAD, chargeBarY, fillW, CHARGE_H, full ? COLOR.positive : COLOR.accent, true);
       }
     }
 
@@ -93,7 +92,7 @@ export class WeaponBarRenderSystem {
     for (let i = 0; i < powered.length; i++) {
       const boxCX = weaponBoxX(startX, i) + Math.round(WEAPON_BOX_W / 2);
       ctx.save();
-      ctx.strokeStyle = powered[i] ? 'rgba(51,255,20,0.75)' : 'rgba(30,60,30,0.5)';
+      ctx.strokeStyle = powered[i] ? withAlpha(COLOR.power, 0.75) : withAlpha(COLOR.power, 0.25);
       ctx.lineWidth   = powered[i] ? 2 : 1;
       ctx.setLineDash(powered[i] ? [] : [4, 4]);
       ctx.beginPath();

@@ -243,7 +243,7 @@ out of it. Each task is written so that one agent can take it on its own.
   at a storm beacon. HazardSystem applies it to both ships every combat frame, `jumpTo` after
   every jump. The power panel shows locked bars in blue. Test: `HazardSystem.test.ts`.
 
-### [x] P1-19 Crew walk through walls; boarders cannot be ordered (found during P2-6)
+### [x] P1-19 Crew walk through walls; boarders cannot be ordered (found during P2-6) — 9761404
 - The only `Pathfinder` was built from the player's template at run start. Enemy crew got one
   straight waypoint from `EnemyAISystem.sendCrewTo` and walked through walls; door states of both
   ships were merged by roomId (ids collide between ships); and any two adjacent rooms with a door
@@ -402,12 +402,26 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
 
 ## Phase 3 — Graphics & UI (after Phase 2)
 
-### [ ] P3-1 Theme tokens
+### [x] P3-1 Theme tokens
 - One `src/engine/ui/Theme.ts`: colour palette, 4–5 font sizes, spacing scale, panel styles.
   Today: ~290 hard-coded colours/fonts, 20+ font sizes.
 - Decide on one panel language. Today there are three: light translucent (Hangar, Ship Overview, map pills),
   dark glass (Event, Tutorial), plus pixel-art planets.
 - Monospace everywhere hurts readability; a self-hosted UI font works with the CSP (`font-src 'self'`).
+- Done: `Theme.ts` holds role colours (`COLOR`), a six-step type scale (`font('sm', 'bold')`, 11–44 px),
+  `SPACE`, `PANEL`, control states (`CONTROL`: idle/hover/selected/disabled/confirm/danger), power pips
+  (`PIP`) and beacon fills (`BEACON`). One panel language: dark glass with a thin blue border; the cyan
+  accent marks what is clickable or selected; the light panels are gone. UI font: Barlow (OFL), bundled via
+  `@fontsource/barlow` and loaded before the first frame (non-fatal on failure). Every screen, the
+  tutorial and the combat HUD use the tokens; `tests/engine/ThemeUsage.test.ts` fails on any font string
+  outside the Theme and on colour literals in UI code (rule added to ARCHITECTURE.md). World art keeps its
+  own palettes. Also from `REVIEW_EXTENDED_ANALYSIS.md` (E28/E29/E30), as far as they touch these files:
+  tooltips wrap (also on `\n`) and stay on screen, empty tooltips draw nothing, `drawRect` stroke resets
+  the line width, panels skip the gradient for flat fills and ignore negative sizes, the event modal sizes
+  to the measured text (new `IRenderer.countWrappedLines`/`measureText`), tooltips draw after the panels
+  on Hangar and Sector map, `+-1 fuel` → `-1 fuel`, the reward modal shows the weapon name, skill sheet and
+  charge bars clamp, the FTL charge bar no longer covers its tooltip, Lanius and Crystal have crew colours.
+  Power-panel labels are horizontal at 11 px (the rotated 8 px ones were unreadable).
 
 ### [ ] P3-2 Combat HUD
 - Left pillar is ~80 % empty; crew roster HP bars overlap the names.

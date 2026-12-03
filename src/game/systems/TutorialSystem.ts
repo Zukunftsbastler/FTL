@@ -1,4 +1,5 @@
 import { UIRenderer } from '../../engine/ui/UIRenderer';
+import { COLOR, font, lineHeight, withAlpha } from '../../engine/ui/Theme';
 import { dismissTutorial } from '../logic/Tutorials';
 import { Tutorial } from '../resources/TutorialState';
 import { UiAnchors } from '../resources/UiAnchors';
@@ -42,7 +43,7 @@ export class TutorialSystem {
       : null;
 
     // ── Darkening overlay with optional spotlight hole ─────────────────────
-    const OV = 'rgba(0,0,0,0.72)';
+    const OV = COLOR.scrimStrong;
     if (anchor !== null) {
       const PAD = 12;
       const ax = anchor.x - PAD, ay = anchor.y - PAD;
@@ -54,9 +55,9 @@ export class TutorialSystem {
       renderer.drawRect(ax + aw, ay, Math.max(0, width - ax - aw), ah, OV, true);
       // Glowing yellow highlight border.
       ctx.save();
-      ctx.strokeStyle  = '#ffdd00';
+      ctx.strokeStyle  = COLOR.warning;
       ctx.lineWidth    = 3;
-      ctx.shadowColor  = '#ffdd00';
+      ctx.shadowColor  = COLOR.warning;
       ctx.shadowBlur   = 14;
       ctx.strokeRect(ax, ay, aw, ah);
       ctx.restore();
@@ -76,7 +77,7 @@ export class TutorialSystem {
 
       ctx.save();
       ctx.setLineDash([8, 5]);
-      ctx.strokeStyle = 'rgba(255,221,0,0.55)';
+      ctx.strokeStyle = withAlpha(COLOR.warning, 0.55);
       ctx.lineWidth   = 2;
       ctx.beginPath();
       ctx.moveTo(modalCX, modalCY);
@@ -87,7 +88,7 @@ export class TutorialSystem {
       const angle = Math.atan2(anchorCY - modalCY, anchorCX - modalCX);
       const AL = 10; const AA = Math.PI / 6;
       ctx.setLineDash([]);
-      ctx.strokeStyle = '#ffdd00';
+      ctx.strokeStyle = COLOR.warning;
       ctx.beginPath();
       ctx.moveTo(anchorCX, anchorCY);
       ctx.lineTo(anchorCX - AL * Math.cos(angle - AA), anchorCY - AL * Math.sin(angle - AA));
@@ -101,26 +102,24 @@ export class TutorialSystem {
     if (modal.type === 'CRITICAL') {
       UIRenderer.drawHazardPanel(ctx, MX, MY, MW, MH);
     } else {
-      const borderColor = modal.type === 'WARNING' ? '#ff4444' : '#00ccdd';
-      UIRenderer.drawSciFiPanel(ctx, MX, MY, MW, MH, {
-        chamfer: 16, borderColor, alpha: 0.97,
-      });
+      const borderColor = modal.type === 'WARNING' ? COLOR.danger : COLOR.accent;
+      UIRenderer.drawSciFiPanel(ctx, MX, MY, MW, MH, { borderColor });
     }
 
     // ── Type badge ─────────────────────────────────────────────────────────
-    const typeColor = modal.type === 'CRITICAL' ? '#ffdd00'
-                    : modal.type === 'WARNING'  ? '#ff4444'
-                    :                             '#00ccdd';
-    renderer.drawText(modal.type, width / 2, MY + 28,
-      'bold 14px monospace', typeColor, 'center');
-    renderer.drawLine(MX + 16, MY + 38, MX + MW - 16, MY + 38, typeColor + '55', 1);
+    const typeColor = modal.type === 'CRITICAL' ? COLOR.warning
+                    : modal.type === 'WARNING'  ? COLOR.danger
+                    :                             COLOR.accent;
+    renderer.drawText(modal.type, width / 2, MY + 30,
+      font('md', 'bold'), typeColor, 'center');
+    renderer.drawLine(MX + 16, MY + 40, MX + MW - 16, MY + 40, withAlpha(typeColor, 0.35), 1);
 
     // ── Tutorial text (word-wrapped) ───────────────────────────────────────
     renderer.drawTextWrapped(
       modal.text,
       MX + 22, MY + 58,
-      MW - 44, 22,
-      '13px monospace', '#eeeeee',
+      MW - 44, lineHeight('md'),
+      font('md'), COLOR.text,
     );
 
     // ── "UNDERSTOOD" dismiss button (clicks are handled in handleInput) ───

@@ -1,3 +1,4 @@
+import { COLOR } from '../../engine/ui/Theme';
 import { startNewRun } from '../logic/RunSetup';
 import { Settings } from '../resources/Settings';
 import { HangarScreen } from '../ui/HangarScreen';
@@ -17,7 +18,7 @@ export class HangarScene implements Scene {
   update(): void {
     const { world, renderer, router, systems } = this.ctx;
     const settings = world.resource(Settings);
-    renderer.clear('#000814');
+    renderer.clear(COLOR.backdrop);
 
     const action = this.screen.draw(settings);
     if (action === null) return;

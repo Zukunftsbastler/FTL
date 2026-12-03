@@ -1,4 +1,5 @@
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
+import { COLOR, baselineOffset, font } from '../../../engine/ui/Theme';
 import { ENEMY_PANEL_W, TOP_BAR_H } from '../../logic/CombatLayout';
 import { Cloak, type CloakComponent } from '../../components/CloakComponent';
 import { Teleporter, type TeleporterComponent } from '../../components/TeleporterComponent';
@@ -9,7 +10,7 @@ import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 import type { CombatHudLayout } from './CombatHudLayout';
 
-const DASH_FONT = '13px monospace';
+const DASH_FONT = font('sm', 'semibold');
 const PILL_H    = 22;
 const PILL_PAD  = 8;
 const PILL_GAP  = 5;
@@ -50,15 +51,11 @@ export class TopBarRenderSystem {
       `MSL ${ship.missiles}`,
       `SCRAP ${ship.scrap}`,
     ];
-    ctx.font = DASH_FONT;
     for (let i = 0; i < resources.length; i++) {
       const label = resources[i];
-      const pw    = ctx.measureText(label).width + PILL_PAD * 2;
-      UIRenderer.drawPill(ctx, pillX, pillY, pw, PILL_H, '#00ccdd');
-      ctx.font      = DASH_FONT;
-      ctx.fillStyle = '#001820';
-      ctx.textAlign = 'left';
-      ctx.fillText(label, pillX + PILL_PAD, pillY + PILL_H / 2 + 5);
+      const pw    = this.renderer.measureText(label, DASH_FONT) + PILL_PAD * 2;
+      UIRenderer.drawPill(ctx, pillX, pillY, pw, PILL_H, COLOR.accentDim);
+      this.renderer.drawText(label, pillX + PILL_PAD, pillY + PILL_H / 2 + baselineOffset('sm'), DASH_FONT, COLOR.text, 'left');
       // Tutorial spotlight anchor for the missile counter.
       if (i === 2) world.resource(UiAnchors)['msl_counter'] = { x: pillX, y: pillY, w: pw, h: PILL_H };
       pillX += pw + PILL_GAP;
@@ -68,11 +65,11 @@ export class TopBarRenderSystem {
   /** Enemy hull centred in the right 'enemy-panel'; ship name at the centre of the bar. */
   private drawEnemy(ship: ShipComponent): void {
     const { width } = this.renderer.getCanvasSize();
-    const y      = Math.round(TOP_BAR_H / 2) + 6;
+    const y      = Math.round(TOP_BAR_H / 2) + baselineOffset('sm');
     const bounds = this.layout.getBounds('enemy-panel');
     const ex     = bounds !== undefined ? bounds.x + bounds.w / 2 : width - 150;
-    this.renderer.drawText(`ENEMY HULL ${Math.ceil(ship.currentHull)}/${ship.maxHull}`, ex, y, DASH_FONT, '#ff6644', 'center');
-    this.renderer.drawText(ship.name.toUpperCase(), width / 2, y, '13px monospace', '#ff9966', 'center');
+    this.renderer.drawText(`ENEMY HULL ${Math.ceil(ship.currentHull)}/${ship.maxHull}`, ex, y, DASH_FONT, COLOR.enemy, 'center');
+    this.renderer.drawText(ship.name.toUpperCase(), width / 2, y, font('sm', 'bold'), COLOR.enemy, 'center');
   }
 
   /** Cloak status, right-aligned just left of the FTL button. */
@@ -81,17 +78,17 @@ export class TopBarRenderSystem {
     let color: string;
     if (cloak.isActive) {
       label = `CLOAK: ACTIVE (${cloak.durationTimer.toFixed(1)}s)`;
-      color = '#44ddff';
+      color = COLOR.accent;
     } else if (cloak.cooldownTimer > 0) {
       label = `CLOAK: cooldown (${cloak.cooldownTimer.toFixed(1)}s)`;
-      color = '#556677';
+      color = COLOR.textDim;
     } else {
       label = 'CLOAK: ready  [C]';
-      color = '#88bbcc';
+      color = COLOR.textMuted;
     }
     const { width } = this.renderer.getCanvasSize();
     const x = width - ENEMY_PANEL_W - FTL_BUTTON_SPACE - 8;
-    this.renderer.drawText(label, x, Math.round(TOP_BAR_H / 2) + 6, DASH_FONT, color, 'right');
+    this.renderer.drawText(label, x, Math.round(TOP_BAR_H / 2) + baselineOffset('sm'), DASH_FONT, color, 'right');
   }
 
   /** Teleporter status; left of the cloak status when the ship has both. */
@@ -100,6 +97,6 @@ export class TopBarRenderSystem {
     const label = ready ? 'TELEPORT: ready  [T]' : `TELEPORT: ${tele.recharge.toFixed(1)}s`;
     const { width } = this.renderer.getCanvasSize();
     const x = width - ENEMY_PANEL_W - FTL_BUTTON_SPACE - 8 - (besideCloak ? 250 : 0);
-    this.renderer.drawText(label, x, Math.round(TOP_BAR_H / 2) + 6, DASH_FONT, ready ? '#88bbcc' : '#556677', 'right');
+    this.renderer.drawText(label, x, Math.round(TOP_BAR_H / 2) + baselineOffset('sm'), DASH_FONT, ready ? COLOR.textMuted : COLOR.textDim, 'right');
   }
 }

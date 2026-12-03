@@ -3,9 +3,6 @@ import { findComputedNodeById } from '../../../engine/ui/UITypes';
 import { BOTTOM_HUD_H, ENEMY_PANEL_W, LEFT_PANEL_W, TOP_BAR_H } from '../../logic/CombatLayout';
 import type { ComputedBounds, ComputedNode, UINode } from '../../../engine/ui/UITypes';
 
-/** Border colour shared by all anchored HUD panels. */
-export const UI_PANEL_BORDER = '#334455';
-
 /**
  * Declarative combat HUD frame. Solved by LayoutEngine each frame and drawn by
  * UIRenderer.renderTree; HUD content systems look up their panel bounds by id.
@@ -29,14 +26,14 @@ const COMBAT_HUD: UINode = {
           type:    'Panel',
           id:      'player-panel',
           width:   400,
-          content: { chamfer: 8, borderColor: UI_PANEL_BORDER, alpha: 0.92 },
+          content: { chamfer: 8 },
         },
         { type: 'Spacer', flexGrow: 1 },
         {
           type:    'Panel',
           id:      'enemy-panel',
           width:   ENEMY_PANEL_W,
-          content: { chamfer: 8, borderColor: UI_PANEL_BORDER, alpha: 0.92 },
+          content: { chamfer: 8 },
         },
       ],
     },
@@ -48,7 +45,7 @@ const COMBAT_HUD: UINode = {
           type:    'Panel',
           id:      'left-pillar',
           width:   LEFT_PANEL_W,
-          content: { chamfer: 10, borderColor: UI_PANEL_BORDER, alpha: 0.92 },
+          content: { chamfer: 10 },
         },
         { type: 'Spacer', id: 'safe-zone', flexGrow: 1 },
       ],
@@ -57,7 +54,7 @@ const COMBAT_HUD: UINode = {
       type:    'Panel',
       id:      'bottom-bar',
       height:  BOTTOM_HUD_H,
-      content: { chamfer: 8, borderColor: UI_PANEL_BORDER, alpha: 0.92 },
+      content: { chamfer: 8 },
     },
   ],
 };

@@ -1,3 +1,4 @@
+import { COLOR, font, healthColor } from '../../../engine/ui/Theme';
 import { TOP_BAR_H } from '../../logic/CombatLayout';
 import { findPlayerShip } from '../../logic/ShipQueries';
 import { SYSPANEL_X } from '../../logic/PowerPanel';
@@ -26,7 +27,7 @@ export class CrewRosterRenderSystem {
     const player = findPlayerShip(world);
     if (player === null) return;
 
-    this.renderer.drawText('CREW', SYSPANEL_X, ROSTER_HEADER_Y, '10px monospace', '#445566', 'left');
+    this.renderer.drawText('CREW', SYSPANEL_X, ROSTER_HEADER_Y, font('xs', 'bold'), COLOR.textDim, 'left');
 
     let row = 0;
     for (const entity of world.query([Crew, Owner])) {
@@ -38,15 +39,14 @@ export class CrewRosterRenderSystem {
       const ry = ROSTER_Y0 + row * ROSTER_ROW_H;
       this.renderer.drawText(
         `${crew.name} [${crew.crewClass[0]}]`,
-        SYSPANEL_X, ry, '11px monospace', CREW_RACE_COLOR[crew.race] ?? '#aaaaaa', 'left',
+        SYSPANEL_X, ry, font('xs', 'semibold'), CREW_RACE_COLOR[crew.race] ?? COLOR.textMuted, 'left',
       );
 
       const hpFrac = Math.max(0, crew.health / crew.maxHealth);
       const barY   = ry + 2;
-      this.renderer.drawRect(SYSPANEL_X, barY, ROSTER_BAR_W, ROSTER_BAR_H, '#1a2233', true);
+      this.renderer.drawRect(SYSPANEL_X, barY, ROSTER_BAR_W, ROSTER_BAR_H, COLOR.powerEmpty, true);
       if (hpFrac > 0) {
-        const hpCol = hpFrac > 0.5 ? '#44cc44' : hpFrac > 0.25 ? '#ccaa00' : '#cc3333';
-        this.renderer.drawRect(SYSPANEL_X, barY, Math.round(ROSTER_BAR_W * hpFrac), ROSTER_BAR_H, hpCol, true);
+        this.renderer.drawRect(SYSPANEL_X, barY, Math.round(ROSTER_BAR_W * hpFrac), ROSTER_BAR_H, healthColor(hpFrac), true);
       }
       row++;
     }

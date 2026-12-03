@@ -1,5 +1,9 @@
 import { AssetLoader } from '../utils/AssetLoader';
+import { COLOR, SPACE, font as themeFont, lineHeight as themeLineHeight } from './ui/Theme';
 import type { IRenderer } from './IRenderer';
+
+/** Tooltips wrap at this width (CSS px). */
+const TOOLTIP_MAX_W = 320;
 
 /** Canvas 2D implementation of IRenderer. Constructed once in main.ts and passed to UI/render systems. */
 export class Renderer implements IRenderer {
@@ -57,6 +61,7 @@ export class Renderer implements IRenderer {
       this.ctx.fillRect(x, y, width, height);
     } else {
       this.ctx.strokeStyle = color;
+      this.ctx.lineWidth   = 1;
       this.ctx.strokeRect(x, y, width, height);
     }
   }
@@ -187,6 +192,16 @@ export class Renderer implements IRenderer {
     }
   }
 
+  countWrappedLines(text: string, maxWidth: number, font: string): number {
+    this.ctx.font = font;
+    return this.wrapLines(text, maxWidth).length;
+  }
+
+  measureText(text: string, font: string): number {
+    this.ctx.font = font;
+    return this.ctx.measureText(text).width;
+  }
+
   drawTextWrapped(
     text: string,
     x: number,
@@ -201,89 +216,62 @@ export class Renderer implements IRenderer {
     this.ctx.fillStyle = color;
     this.ctx.textAlign = align;
 
-    const words: string[] = text.split(' ');
-    let   line            = '';
-    let   currentY        = y;
-
-    for (const word of words) {
-      const testLine  = line.length === 0 ? word : `${line} ${word}`;
-      const testWidth = this.ctx.measureText(testLine).width;
-
-      if (testWidth > maxWidth && line.length > 0) {
-        // Current line is full — flush it and start a new one with the current word.
-        this.ctx.fillText(line, x, currentY);
-        line     = word;
-        currentY += lineHeight;
-      } else {
-        line = testLine;
-      }
-    }
-
-    // Flush the last partial line.
-    if (line.length > 0) {
+    let currentY = y;
+    for (const line of this.wrapLines(text, maxWidth)) {
       this.ctx.fillText(line, x, currentY);
       currentY += lineHeight;
     }
-
     return currentY;
   }
 
   drawTooltipCard(x: number, y: number, title: string, lines: readonly string[]): void {
-    const TITLE_FONT = 'bold 12px monospace';
-    const LINE_FONT  = '11px monospace';
+    const TITLE_FONT = themeFont('sm', 'bold');
+    const LINE_FONT  = themeFont('sm');
     const PAD_X   = 10;
     const PAD_TOP = 8;
     const PAD_BOT = 8;
-    const TITLE_H = 16;
+    const TITLE_H = 18;
     const SEP_GAP = 4;
-    const LINE_H  = 15;
+    const LINE_H  = themeLineHeight('sm');
 
-    const boxH = PAD_TOP + TITLE_H + SEP_GAP + lines.length * LINE_H + PAD_BOT;
-
-    // Measure widest text to set box width.
-    this.ctx.font = TITLE_FONT;
-    let maxW = this.ctx.measureText(title).width;
+    // Long detail lines wrap at the tooltip width.
     this.ctx.font = LINE_FONT;
-    for (const line of lines) {
-      const w = this.ctx.measureText(line).width;
-      if (w > maxW) maxW = w;
-    }
+    const wrapped = lines.flatMap((line) => this.wrapLines(line, TOOLTIP_MAX_W));
+    let maxW = Math.max(0, ...wrapped.map((line) => this.ctx.measureText(line).width));
+    this.ctx.font = TITLE_FONT;
+    maxW = Math.max(maxW, this.ctx.measureText(title).width);
+    const boxH = PAD_TOP + TITLE_H + SEP_GAP + wrapped.length * LINE_H + PAD_BOT;
     const boxW = maxW + PAD_X * 2;
 
-    // Horizontal: right of cursor; flip left if overflow.
-    let bx = x + 14;
-    if (bx + boxW > this.cssWidth - 4) bx = x - boxW - 8;
-    // Vertical: above cursor; flip below if overflow.
-    let by = y - boxH - 4;
-    if (by < 4) by = y + 14;
+    const { bx, by } = this.placeTooltip(x, y, boxW, boxH);
 
     // Background.
-    this.ctx.fillStyle = 'rgba(6,10,20,0.94)';
+    this.ctx.fillStyle = COLOR.panelBottom;
     this.ctx.fillRect(bx, by, boxW, boxH);
     // Border.
-    this.ctx.strokeStyle = '#334466';
+    this.ctx.strokeStyle = COLOR.border;
     this.ctx.lineWidth   = 1;
     this.ctx.strokeRect(bx, by, boxW, boxH);
 
     // Title.
     this.ctx.font      = TITLE_FONT;
-    this.ctx.fillStyle = '#eef6ff';
+    this.ctx.fillStyle = COLOR.text;
     this.ctx.textAlign = 'left';
     this.ctx.fillText(title, bx + PAD_X, by + PAD_TOP + TITLE_H - 3);
 
     // Separator.
     const sepY = by + PAD_TOP + TITLE_H + 2;
     this.ctx.beginPath();
-    this.ctx.strokeStyle = '#2a3a55';
+    this.ctx.strokeStyle = COLOR.divider;
     this.ctx.moveTo(bx + 4, sepY);
     this.ctx.lineTo(bx + boxW - 4, sepY);
     this.ctx.stroke();
 
     // Detail lines.
     this.ctx.font      = LINE_FONT;
-    this.ctx.fillStyle = '#99aabb';
-    for (let i = 0; i < lines.length; i++) {
-      this.ctx.fillText(lines[i], bx + PAD_X, sepY + SEP_GAP + LINE_H * (i + 1) - 2);
+    this.ctx.fillStyle = COLOR.textMuted;
+    for (let i = 0; i < wrapped.length; i++) {
+      this.ctx.fillText(wrapped[i], bx + PAD_X, sepY + SEP_GAP + LINE_H * (i + 1) - 2);
     }
   }
 
@@ -296,30 +284,65 @@ export class Renderer implements IRenderer {
   }
 
   drawTooltip(x: number, y: number, text: string): void {
-    const FONT   = '12px monospace';
-    const PAD_X  = 8;
-    const PAD_Y  = 5;
-    const LINE_H = 14;
+    const PAD_X  = SPACE.sm;
+    const PAD_Y  = SPACE.xs + 2;
+    const LINE_H = themeLineHeight('sm');
 
-    this.ctx.font = FONT;
-    const textW = this.ctx.measureText(text).width;
+    this.ctx.font = themeFont('sm');
+    const lines = this.wrapLines(text, TOOLTIP_MAX_W);
+    if (lines.length === 0) return;
+    const textW = Math.max(...lines.map((l) => this.ctx.measureText(l).width));
     const boxW  = textW + PAD_X * 2;
-    const boxH  = LINE_H + PAD_Y * 2;
+    const boxH  = lines.length * LINE_H + PAD_Y * 2;
+    const { bx, by } = this.placeTooltip(x, y, boxW, boxH);
 
-    // Position right of cursor; flip left if too close to the right edge.
-    let bx = x + 14;
-    if (bx + boxW > this.cssWidth - 4) bx = x - boxW - 8;
-    const by = Math.max(4, y - boxH - 4);
-
-    this.ctx.fillStyle = 'rgba(8,12,24,0.92)';
+    this.ctx.fillStyle = COLOR.panelBottom;
     this.ctx.fillRect(bx, by, boxW, boxH);
-
-    this.ctx.strokeStyle = '#445566';
+    this.ctx.strokeStyle = COLOR.border;
     this.ctx.lineWidth   = 1;
     this.ctx.strokeRect(bx, by, boxW, boxH);
 
-    this.ctx.fillStyle = '#cceeff';
+    this.ctx.fillStyle = COLOR.text;
     this.ctx.textAlign = 'left';
-    this.ctx.fillText(text, bx + PAD_X, by + PAD_Y + LINE_H - 1);
+    lines.forEach((line, k) => {
+      this.ctx.fillText(line, bx + PAD_X, by + PAD_Y + LINE_H * (k + 1) - 5);
+    });
+  }
+
+  /**
+   * Places a tooltip box next to the cursor: right of it and above, flipped left or below when
+   * it would leave the canvas, and clamped inside the canvas.
+   */
+  private placeTooltip(x: number, y: number, boxW: number, boxH: number): { bx: number; by: number } {
+    const MARGIN = 4;
+    let bx = x + 14;
+    if (bx + boxW > this.cssWidth - MARGIN) bx = x - boxW - 8;
+    let by = y - boxH - MARGIN;
+    if (by < MARGIN) by = y + 18;
+    bx = Math.max(MARGIN, Math.min(bx, this.cssWidth  - boxW - MARGIN));
+    by = Math.max(MARGIN, Math.min(by, this.cssHeight - boxH - MARGIN));
+    return { bx, by };
+  }
+
+  /**
+   * Splits text into lines no wider than maxWidth in the context's current font. Explicit
+   * newlines always break.
+   */
+  private wrapLines(text: string, maxWidth: number): string[] {
+    const lines: string[] = [];
+    for (const paragraph of text.split('\n')) {
+      let line = '';
+      for (const word of paragraph.split(' ')) {
+        const testLine = line.length === 0 ? word : `${line} ${word}`;
+        if (this.ctx.measureText(testLine).width > maxWidth && line.length > 0) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line.length > 0) lines.push(line);
+    }
+    return lines;
   }
 }

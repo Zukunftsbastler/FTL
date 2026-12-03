@@ -1,3 +1,4 @@
+import { COLOR, font } from '../../engine/ui/Theme';
 import { startEncounter } from '../logic/EncounterSetup';
 import { stageEvent, stageRandomEvent } from '../logic/EventDeck';
 import { assignQuestNodes, enterSector, jumpTo, waitForRescue, type MapOutcome } from '../logic/StarMapNavigation';
@@ -28,9 +29,9 @@ export class StarMapScene implements Scene {
     if (run.starMap === null) enterSector(run, width, height);
     assignQuestNodes(run);
 
-    renderer.clear('#00000f');
-    renderer.drawText('STAR MAP', width / 2, 55, '28px monospace', '#aaccff', 'center');
-    renderer.drawText('Click a connected node to jump (costs 1 Fuel)', width / 2, 80, '12px monospace', '#445566', 'center');
+    renderer.clear(COLOR.backdrop);
+    renderer.drawText('STAR MAP', width / 2, 55, font('xl', 'bold'), COLOR.text, 'center');
+    renderer.drawText('Click a connected node to jump (costs 1 Fuel)', width / 2, 80, font('sm'), COLOR.textMuted, 'center');
     systems.tutorialTriggers.updateStarMap(world);
 
     const action = this.screen.draw(world, run, true);

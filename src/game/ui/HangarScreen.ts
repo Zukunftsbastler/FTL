@@ -1,5 +1,6 @@
 import { AssetLoader }         from '../../utils/AssetLoader';
 import { UIRenderer }          from '../../engine/ui/UIRenderer';
+import { COLOR, CONTROL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { drawShipIcon }        from '../world/ShipIconRenderer';
 import { TILE_SIZE }           from '../constants';
@@ -41,6 +42,8 @@ export class HangarScreen {
     const { width, height } = renderer.getCanvasSize();
     const ctx               = renderer.getContext();
     const hitboxes: Hitbox[] = [];
+    /** Drawn last, so no later panel paints over it. */
+    let tooltip: { x: number; y: number; text: string } | null = null;
 
     // ── Atmospheric background ─────────────────────────────────────────────
     if (this.bgCanvas === null ||
@@ -48,12 +51,12 @@ export class HangarScreen {
       this.bgCanvas = BackgroundGenerator.generate('STANDARD', width, height, 54321);
     }
     renderer.drawCanvas(this.bgCanvas, 0, 0);
-    renderer.drawRect(0, 0, width, height, 'rgba(0,0,0,0.55)', true);
+    renderer.drawRect(0, 0, width, height, COLOR.scrim, true);
 
     // ── Title ──────────────────────────────────────────────────────────────
-    renderer.drawText('THE  HANGAR', width / 2, 42, '28px monospace', '#ffffff', 'center');
+    renderer.drawText('THE HANGAR', width / 2, 42, font('xl', 'bold'), COLOR.text, 'center');
     renderer.drawText('Select your ship and begin the run.',
-      width / 2, 66, '12px monospace', '#556677', 'center');
+      width / 2, 66, font('sm'), COLOR.textMuted, 'center');
 
     // ── Collect player ships ───────────────────────────────────────────────
     const allShips    = AssetLoader.getJSON<ShipTemplate[]>('ships') ?? [];
@@ -83,12 +86,11 @@ export class HangarScreen {
       for (const lvl of levels) {
         const isActive = settings.difficulty === lvl;
         const pillColor = isActive
-          ? (lvl === 'EASY' ? '#00cc66' : lvl === 'HARD' ? '#cc3333' : '#00ccdd')
-          : 'rgba(60,70,90,0.7)';
+          ? (lvl === 'EASY' ? COLOR.positive : lvl === 'HARD' ? COLOR.danger : COLOR.accent)
+          : CONTROL.idle.fill;
         UIRenderer.drawPill(ctx, dx, dy, PILL_W, PILL_H, pillColor);
-        renderer.drawText(lvl, dx + PILL_W / 2, dy + PILL_H / 2 + 5,
-          isActive ? 'bold 12px monospace' : '11px monospace',
-          isActive ? '#001830' : '#556677', 'center');
+        renderer.drawText(lvl, dx + PILL_W / 2, dy + PILL_H / 2 + baselineOffset('sm'),
+          font('sm', 'bold'), isActive ? COLOR.textOnAccent : COLOR.textMuted, 'center');
         const capLvl = lvl;
         hitboxes.push({ x: dx, y: dy, w: PILL_W, h: PILL_H,
           action: { kind: 'SET_DIFFICULTY', difficulty: capLvl } });
@@ -96,7 +98,7 @@ export class HangarScreen {
         // Tooltip on hover.
         if (mouse.x >= dx && mouse.x <= dx + PILL_W &&
             mouse.y >= dy && mouse.y <= dy + PILL_H) {
-          renderer.drawTooltip(dx + PILL_W / 2, dy, diffTips[lvl]);
+          tooltip = { x: dx + PILL_W / 2, y: dy, text: diffTips[lvl] };
         }
 
         dx += PILL_W + GAP;
@@ -110,41 +112,37 @@ export class HangarScreen {
       const TY  = 118;
       const tutOn  = settings.tutorialEnabled;
       const tutMouse = input.getMousePosition();
-      UIRenderer.drawPill(ctx, TX, TY, TW, TH, tutOn ? '#00cc66' : 'rgba(60,70,90,0.7)');
+      UIRenderer.drawPill(ctx, TX, TY, TW, TH, tutOn ? COLOR.positive : CONTROL.idle.fill);
       renderer.drawText(`TUTORIAL: ${tutOn ? 'ON' : 'OFF'}`,
-        TX + TW / 2, TY + TH / 2 + 5,
-        tutOn ? 'bold 11px monospace' : '11px monospace',
-        tutOn ? '#001830' : '#556677', 'center');
+        TX + TW / 2, TY + TH / 2 + baselineOffset('sm'),
+        font('sm', 'bold'), tutOn ? COLOR.textOnAccent : COLOR.textMuted, 'center');
       hitboxes.push({ x: TX, y: TY, w: TW, h: TH,
         action: { kind: 'TOGGLE_TUTORIAL' } });
       if (tutMouse.x >= TX && tutMouse.x <= TX + TW && tutMouse.y >= TY && tutMouse.y <= TY + TH) {
-        renderer.drawTooltip(TX + TW / 2, TY,
-          tutOn ? 'Click to disable in-game tutorial pop-ups.'
-                : 'Click to enable in-game tutorial pop-ups.');
+        tooltip = { x: TX + TW / 2, y: TY, text: tutOn
+          ? 'Click to disable in-game tutorial pop-ups.'
+          : 'Click to enable in-game tutorial pop-ups.' };
       }
     }
 
     // ── Left panel: Ship list ──────────────────────────────────────────────
     const LP_X = 10; const LP_W = 260;
     const LP_Y = 155; const LP_H = height - LP_Y - 70;
-    UIRenderer.drawSciFiPanel(ctx, LP_X, LP_Y, LP_W, LP_H,
-      { lightBg: true, borderColor: '#ffffff', alpha: 0.93 });
-    renderer.drawText('SHIPS', LP_X + LP_W / 2, LP_Y + 18, '13px monospace', '#001830', 'center');
-    renderer.drawLine(LP_X + 8, LP_Y + 25, LP_X + LP_W - 8, LP_Y + 25, '#bbccdd', 1);
+    UIRenderer.drawSciFiPanel(ctx, LP_X, LP_Y, LP_W, LP_H, { title: 'Ships' });
 
-    let listY = LP_Y + 36;
+    let listY = LP_Y + 38;
     for (const ship of playerShips) {
       const isSelected = ship.id === this.selectedShipId;
       const rowH = 44;
-      const rowBorder = isSelected ? '#ffffff' : '#336688';
+      const row = isSelected ? CONTROL.selected : CONTROL.idle;
 
       UIRenderer.drawSciFiPanel(ctx, LP_X + 8, listY, LP_W - 16, rowH,
-        { lightBg: isSelected, borderColor: rowBorder, alpha: isSelected ? 0.95 : 0.5 });
+        { fillTop: row.fill, fillBottom: row.fill, borderColor: row.border });
 
-      renderer.drawText(ship.name, LP_X + 18, listY + 16,
-        'bold 12px monospace', isSelected ? '#001830' : '#aaccee', 'left');
-      renderer.drawText(`Hull: ${ship.maxHull}`, LP_X + 18, listY + 30,
-        '10px monospace', isSelected ? '#001830' : '#557788', 'left');
+      renderer.drawText(ship.name, LP_X + 18, listY + 19,
+        font('md', 'bold'), row.text, 'left');
+      renderer.drawText(`Hull: ${ship.maxHull}`, LP_X + 18, listY + 35,
+        font('xs'), isSelected ? row.text : COLOR.textMuted, 'left');
 
       const capturedId = ship.id;
       hitboxes.push({ x: LP_X + 8, y: listY, w: LP_W - 16, h: rowH,
@@ -158,13 +156,9 @@ export class HangarScreen {
     const RP_W = Math.min(500, width - RP_X - 10);
     const RP_Y = LP_Y; const RP_H = LP_H;
 
-    UIRenderer.drawSciFiPanel(ctx, RP_X, RP_Y, RP_W, RP_H,
-      { lightBg: true, borderColor: '#ffffff', alpha: 0.93 });
+    UIRenderer.drawSciFiPanel(ctx, RP_X, RP_Y, RP_W, RP_H, { title: selectedShip?.name ?? '' });
 
     if (selectedShip !== undefined) {
-      renderer.drawText(selectedShip.name.toUpperCase(),
-        RP_X + RP_W / 2, RP_Y + 20, 'bold 14px monospace', '#001830', 'center');
-      renderer.drawLine(RP_X + 8, RP_Y + 28, RP_X + RP_W - 8, RP_Y + 28, '#bbccdd', 1);
 
       // ── Ship preview (centred in upper portion of detail panel) ────────────
       const maxTX2 = selectedShip.rooms.reduce((m, r) => Math.max(m, r.x + r.width),  0);
@@ -173,27 +167,28 @@ export class HangarScreen {
       const availH  = Math.round(RP_H * 0.38) - 10;
       const scaleW  = availW / (maxTX2 * TILE_SIZE);
       const scaleH  = availH / (maxTY2 * TILE_SIZE);
-      const previewScale = Math.min(scaleW, scaleH, 0.85);
+      const previewScale = Math.max(0.1, Math.min(scaleW, scaleH, 0.85));
       const previewH     = maxTY2 * TILE_SIZE * previewScale;
       const previewCY    = RP_Y + 44 + previewH / 2;
-      drawShipIcon(ctx, selectedShip, RP_X + RP_W / 2, previewCY, previewScale, '#88aaff');
+      drawShipIcon(ctx, selectedShip, RP_X + RP_W / 2, previewCY, previewScale, COLOR.player);
       const statsStartY = RP_Y + 50 + previewH + 14;
-      renderer.drawLine(RP_X + 8, statsStartY - 8, RP_X + RP_W - 8, statsStartY - 8, '#bbccdd', 1);
+      renderer.drawLine(RP_X + 8, statsStartY - 8, RP_X + RP_W - 8, statsStartY - 8, COLOR.divider, 1);
 
       const allWeapons = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
-      const PILL_H = 22; const PILL_PAD = 8; const PILL_GAP = 4;
-      const FONT = '11px monospace';
+      const PILL_H = 22; const PILL_PAD = SPACE.sm; const PILL_GAP = SPACE.xs;
+      const FONT = font('sm');
+      const VALUE_FONT = font('sm', 'semibold');
+      const HEAD_FONT = font('xs', 'bold');
       const COL = RP_X + 14;
       let dy = statsStartY;
 
       const drawStat = (label: string, value: string): void => {
-        ctx.font = FONT;
-        const pw = ctx.measureText(value).width + PILL_PAD * 2;
-        UIRenderer.drawPill(ctx, COL, dy, pw, PILL_H, '#00ccdd');
-        ctx.font = FONT; ctx.fillStyle = '#001820'; ctx.textAlign = 'left';
-        ctx.fillText(value, COL + PILL_PAD, dy + PILL_H / 2 + 4);
-        renderer.drawText(label, COL + pw + 8, dy + PILL_H / 2 + 4,
-          FONT, '#334455', 'left');
+        const pw = renderer.measureText(value, VALUE_FONT) + PILL_PAD * 2;
+        UIRenderer.drawPill(ctx, COL, dy, pw, PILL_H, COLOR.accentDim);
+        renderer.drawText(value, COL + PILL_PAD, dy + PILL_H / 2 + baselineOffset('sm'),
+          VALUE_FONT, COLOR.text, 'left');
+        renderer.drawText(label, COL + pw + SPACE.sm, dy + PILL_H / 2 + baselineOffset('sm'),
+          FONT, COLOR.textMuted, 'left');
         dy += PILL_H + PILL_GAP;
       };
 
@@ -201,15 +196,15 @@ export class HangarScreen {
       drawStat('Reactor',    String(selectedShip.startingReactorPower) + ' power');
       dy += 4;
 
-      renderer.drawText('SYSTEMS', COL, dy + 10, FONT, '#556677', 'left'); dy += 20;
+      renderer.drawText('SYSTEMS', COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left'); dy += 20;
       for (const sys of selectedShip.systems) {
         drawStat(sys.type, `Lv ${sys.level}`);
       }
 
       dy += 4;
-      renderer.drawText('WEAPONS', COL, dy + 10, FONT, '#556677', 'left'); dy += 20;
+      renderer.drawText('WEAPONS', COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left'); dy += 20;
       if (selectedShip.startingWeapons.length === 0) {
-        renderer.drawText('(none)', COL, dy + 10, FONT, '#778899', 'left'); dy += 20;
+        renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left'); dy += 20;
       } else {
         for (const wId of selectedShip.startingWeapons) {
           const name = allWeapons.find((w) => w.id === wId)?.name ?? wId;
@@ -218,9 +213,9 @@ export class HangarScreen {
       }
 
       dy += 4;
-      renderer.drawText('CREW', COL, dy + 10, FONT, '#556677', 'left'); dy += 20;
+      renderer.drawText('CREW', COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left'); dy += 20;
       if (selectedShip.startingCrew.length === 0) {
-        renderer.drawText('(none)', COL, dy + 10, FONT, '#778899', 'left');
+        renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left');
       } else {
         for (const crew of selectedShip.startingCrew) {
           drawStat(crew.race, crew.name);
@@ -234,10 +229,13 @@ export class HangarScreen {
     const launchId  = this.selectedShipId;
     const canLaunch = launchId !== null;
 
+    const launch = canLaunch ? CONTROL.selected : CONTROL.disabled;
     UIRenderer.drawSciFiPanel(ctx, BX, BY, BW, BH,
-      { lightBg: canLaunch, borderColor: canLaunch ? '#00ffcc' : '#334455', alpha: 0.97 });
-    renderer.drawText('▶  LAUNCH', BX + BW / 2, BY + BH / 2 + 7,
-      'bold 16px monospace', canLaunch ? '#001830' : '#334455', 'center');
+      { fillTop: launch.fill, fillBottom: launch.fill, borderColor: launch.border });
+    renderer.drawText('▶  LAUNCH', BX + BW / 2, BY + BH / 2 + baselineOffset('lg'),
+      font('lg', 'bold'), launch.text, 'center');
+
+    if (tooltip !== null) renderer.drawTooltip(tooltip.x, tooltip.y, tooltip.text);
 
     if (launchId !== null) {
       hitboxes.push({ x: BX, y: BY, w: BW, h: BH, action: { kind: 'LAUNCH', shipId: launchId } });

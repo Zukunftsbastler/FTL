@@ -1,12 +1,10 @@
+import { COLOR, CONTROL, font } from '../../engine/ui/Theme';
+import { drawButton, inside } from './PanelWidgets';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 
-// ── Game-Over layout constants ─────────────────────────────────────────────────
 const GO_BTN_W = 180;
 const GO_BTN_H = 44;
-const GO_BTN_BG     = '#200000';
-const GO_BTN_BORDER = '#cc2222';
-const GO_BTN_TEXT   = '#ff4444';
 
 /** Game Over screen. Returns 'RESTART' when the button is clicked. */
 export class GameOverScreen {
@@ -22,33 +20,14 @@ export class GameOverScreen {
     const { renderer, input } = this;
     const { width, height } = renderer.getCanvasSize();
 
-    renderer.clear('#000000');
-    renderer.drawText(
-      'GAME OVER',
-      width / 2, height / 2 - 40,
-      '36px monospace', '#cc2222', 'center',
-    );
-    renderer.drawText(
-      'Your ship was destroyed.',
-      width / 2, height / 2,
-      '16px monospace', '#885555', 'center',
-    );
+    renderer.clear(COLOR.backdrop);
+    renderer.drawText('GAME OVER', width / 2, height / 2 - 40, font('xxl', 'bold'), COLOR.danger, 'center');
+    renderer.drawText('Your ship was destroyed.', width / 2, height / 2, font('md'), COLOR.textMuted, 'center');
 
-    const bx = width  / 2 - GO_BTN_W / 2;
-    const by = height / 2 + 30;
-    renderer.drawRect(bx, by, GO_BTN_W, GO_BTN_H, GO_BTN_BG, true);
-    renderer.drawRect(bx, by, GO_BTN_W, GO_BTN_H, GO_BTN_BORDER, false);
-    renderer.drawText('Restart', width / 2, by + GO_BTN_H / 2 + 6, '16px monospace', GO_BTN_TEXT, 'center');
+    const button = { x: width / 2 - GO_BTN_W / 2, y: height / 2 + 30, w: GO_BTN_W, h: GO_BTN_H };
+    const mouse  = input.getMousePosition();
+    drawButton(renderer, 'Restart', button, inside(mouse, button) ? CONTROL.hover : CONTROL.danger);
 
-    if (input.isMouseJustPressed(0)) {
-      const mouse = input.getMousePosition();
-      if (
-        mouse.x >= bx && mouse.x <= bx + GO_BTN_W &&
-        mouse.y >= by && mouse.y <= by + GO_BTN_H
-      ) {
-        return 'RESTART';
-      }
-    }
-    return null;
+    return input.isMouseJustPressed(0) && inside(mouse, button) ? 'RESTART' : null;
   }
 }

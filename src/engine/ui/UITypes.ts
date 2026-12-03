@@ -9,6 +9,21 @@
  */
 export type NodeType = 'Row' | 'Column' | 'Panel' | 'Spacer' | 'Text';
 
+/** How UIRenderer.drawSciFiPanel draws a panel (colours default to the Theme). */
+export interface SciFiPanelOptions {
+  /** Title text displayed in a header bar at the top of the panel. */
+  title?: string;
+  /** Size in px of the corner cuts. Default: PANEL.chamfer, less for small panels. */
+  chamfer?: number;
+  /** Border colour. Default: COLOR.border. */
+  borderColor?: string;
+  /** Fill colours (top and bottom of the gradient). Default: the panel gradient. */
+  fillTop?: string;
+  fillBottom?: string;
+  /** Straight left edge, for panels anchored to the left edge of the screen. */
+  noLeftChamfer?: boolean;
+}
+
 /**
  * A single node in the UI abstract syntax tree.
  *
@@ -56,10 +71,10 @@ export interface UINode {
 
   /**
    * Type-specific payload.
-   *   Panel → SciFiPanelOptions (chamfer, borderColor, alpha, title …)
-   *   Text  → string to render, or a TextContent descriptor
+   *   Panel → SciFiPanelOptions (chamfer, borderColor, title …)
+   *   Text  → string to render
    */
-  content?: unknown;
+  content?: SciFiPanelOptions | string;
 }
 
 // ── Computed output types ────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { COLOR, font } from '../../engine/ui/Theme';
 import { FtlJumpRequest } from '../intents/FtlJumpRequest';
 import { canFtlEscape } from '../systems/FtlDriveSystem';
 import type { Scene } from './Scene';
@@ -32,7 +33,7 @@ export class CombatScene implements Scene {
 
     // Systems set the cursor from their hover context; start from the default each frame.
     input.setCursor('default');
-    renderer.clear('#000000');
+    renderer.clear(COLOR.backdrop);
 
     // ── Input ── every system consumes the clicks it handles, so HUD and targeting come
     // first and the "click into the ship" systems only see clicks nobody else claimed.
@@ -91,8 +92,8 @@ export class CombatScene implements Scene {
   private drawPauseOverlay(): void {
     const { renderer } = this.ctx;
     const { width, height } = renderer.getCanvasSize();
-    renderer.drawRect(0, 0, width, height, 'rgba(0,0,0,0.45)', true);
-    renderer.drawText('PAUSED', width / 2, height / 2, '48px monospace', '#ffffff', 'center');
-    renderer.drawText('SPACE to resume', width / 2, height / 2 + 44, '16px monospace', '#aaaaaa', 'center');
+    renderer.drawRect(0, 0, width, height, COLOR.scrim, true);
+    renderer.drawText('PAUSED', width / 2, height / 2, font('xxl', 'bold'), COLOR.text, 'center');
+    renderer.drawText('SPACE to resume', width / 2, height / 2 + 40, font('md'), COLOR.textMuted, 'center');
   }
 }

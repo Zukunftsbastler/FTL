@@ -1,44 +1,41 @@
-import type { ComputedNode } from './UITypes';
+import { COLOR, CONTROL, PANEL, baselineOffset, font, type ControlStyle } from './Theme';
+import type { ComputedNode, SciFiPanelOptions } from './UITypes';
 
-/** Options for the sci-fi chamfered panel renderer. */
-export interface SciFiPanelOptions {
-  /** Title text displayed in a solid header bar at the top of the panel. */
-  title?: string;
-  /**
-   * Size in px of the bottom-right diagonal corner cut.
-   * Default: Math.floor(panelHeight * 2 / 3) — two-thirds of the height.
-   */
-  chamfer?: number;
-  /** Alpha (0–1) applied to the gradient fill. Default: 0.92. */
-  alpha?: number;
-  /** CSS colour string for the 3px border. Default: '#ffffff'. */
-  borderColor?: string;
-  /**
-   * When true the left edge is perfectly straight (no top-left bevel).
-   * Use this for panels anchored to the left edge of the screen (x = 0).
-   */
-  noLeftChamfer?: boolean;
-  /**
-   * When true uses a white/light gradient instead of the default dark one.
-   * Text drawn on top should use dark colours for contrast.
-   */
-  lightBg?: boolean;
-}
+export type { SciFiPanelOptions } from './UITypes';
 
 /**
- * Utility class for drawing polished sci-fi UI panels directly onto a
- * CanvasRenderingContext2D.  All methods are static — no instantiation needed.
+ * Draws the shared panel language (dark glass, see Theme.ts) onto a CanvasRenderingContext2D.
+ * All methods are static.
  *
  * Usage:
  *   UIRenderer.drawSciFiPanel(renderer.getContext(), x, y, w, h, { title: 'WEAPONS' });
  */
 export class UIRenderer {
+  /** Corner cut for a panel: PANEL.chamfer, less for small panels. */
+  private static chamferFor(width: number, height: number, requested?: number): number {
+    const shortSide = Math.max(0, Math.min(width, height));
+    const wanted    = requested ?? Math.min(PANEL.chamfer, Math.floor(shortSide * 0.2));
+    return Math.max(0, Math.min(wanted, Math.floor(shortSide / 2)));
+  }
+
+  /** Path of a panel with cut top-left (unless noLeft) and bottom-right corners. */
+  private static panelPath(
+    ctx: CanvasRenderingContext2D,
+    x: number, y: number, w: number, h: number, chamfer: number, noLeft: boolean,
+  ): void {
+    ctx.beginPath();
+    ctx.moveTo(noLeft ? x : x + chamfer, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h - chamfer);
+    ctx.lineTo(x + w - chamfer, y + h);
+    ctx.lineTo(x, y + h);
+    if (!noLeft) ctx.lineTo(x, y + chamfer);
+    ctx.closePath();
+  }
+
   /**
-   * Draws a sci-fi style panel with:
-   *   • Chamfered bottom-right corner (and optionally top-left).
-   *   • Vertical gradient fill (dark by default, white when lightBg = true).
-   *   • 3px coloured border.
-   *   • Optional solid header bar with a bold uppercase title.
+   * Draws a panel: dark gradient fill, thin border, chamfered corners and an optional header
+   * bar with the title.
    */
   static drawSciFiPanel(
     ctx: CanvasRenderingContext2D,
@@ -48,108 +45,56 @@ export class UIRenderer {
     height: number,
     options: SciFiPanelOptions = {},
   ): void {
-    const chamfer  = options.chamfer        ?? Math.min(Math.floor(width * 0.05), Math.floor(height * 0.05), 20);
-    const alpha    = options.alpha          ?? 0.92;
-    const border   = options.borderColor    ?? '#ffffff';
-    const noLeft   = options.noLeftChamfer  ?? false;
-    const lightBg  = options.lightBg        ?? false;
-    const w = width;
-    const h = height;
+    const chamfer = UIRenderer.chamferFor(width, height, options.chamfer);
+    const noLeft  = options.noLeftChamfer ?? false;
+    const border  = options.borderColor ?? COLOR.border;
 
-    // ── Build the polygon path ────────────────────────────────────────────────
-    const path = (): void => {
-      ctx.beginPath();
-      if (noLeft) {
-        ctx.moveTo(x,             y);               // top-left  (square)
-      } else {
-        ctx.moveTo(x + chamfer,   y);               // top edge, past top-left cut
-      }
-      ctx.lineTo(x + w,           y);               // top-right (square)
-      ctx.lineTo(x + w,           y + h - chamfer); // right edge
-      ctx.lineTo(x + w - chamfer, y + h);           // bottom-right cut
-      ctx.lineTo(x,               y + h);           // bottom-left (square)
-      if (!noLeft) {
-        ctx.lineTo(x,             y + chamfer);      // left edge, past top-left cut
-      }
-      ctx.closePath();
-    };
+    if (width <= 0 || height <= 0) return;
 
-    path();
-
-    // ── Vertical gradient fill ────────────────────────────────────────────────
-    const grad = ctx.createLinearGradient(x, y, x, y + h);
-    if (lightBg) {
-      grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
-      grad.addColorStop(1, `rgba(220,228,240,${alpha})`);
+    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
+    const top    = options.fillTop    ?? COLOR.panelTop;
+    const bottom = options.fillBottom ?? COLOR.panelBottom;
+    if (top === bottom) {
+      ctx.fillStyle = top;
     } else {
-      grad.addColorStop(0, `rgba(30,35,45,${alpha})`);
-      grad.addColorStop(1, `rgba(15,18,25,${alpha})`);
+      const grad = ctx.createLinearGradient(x, y, x, y + height);
+      grad.addColorStop(0, top);
+      grad.addColorStop(1, bottom);
+      ctx.fillStyle = grad;
     }
-    ctx.fillStyle = grad;
     ctx.fill();
 
-    // ── Border stroke ─────────────────────────────────────────────────────────
-    ctx.strokeStyle = border;
-    ctx.lineWidth   = 3;
-    ctx.stroke();
-
-    // ── Optional title header ─────────────────────────────────────────────────
     if (options.title !== undefined && options.title.length > 0) {
-      const HEADER_H = 28;
-
-      // Clip to header region so the fill stays inside the chamfered shape.
+      const headerH = PANEL.headerHeight;
       ctx.save();
-      ctx.beginPath();
-      if (noLeft) {
-        ctx.moveTo(x,           y);
-      } else {
-        ctx.moveTo(x + chamfer, y);
-      }
-      ctx.lineTo(x + w,   y);
-      ctx.lineTo(x + w,   y + HEADER_H);
-      ctx.lineTo(x,       y + HEADER_H);
-      if (!noLeft) ctx.lineTo(x, y + chamfer);
-      ctx.closePath();
+      UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
       ctx.clip();
-
-      ctx.fillStyle = lightBg ? 'rgba(190,210,235,0.97)' : 'rgba(40,50,65,0.95)';
-      ctx.fillRect(x, y, w, HEADER_H);
+      ctx.fillStyle = COLOR.panelHeader;
+      ctx.fillRect(x, y, width, headerH);
       ctx.restore();
 
-      // Re-stroke the main border on top of the header fill.
-      path();
-      ctx.strokeStyle = border;
-      ctx.lineWidth   = 3;
-      ctx.stroke();
-
-      // Separator beneath the header.
       ctx.beginPath();
-      ctx.moveTo(x + 4,     y + HEADER_H);
-      ctx.lineTo(x + w - 4, y + HEADER_H);
-      ctx.strokeStyle = border;
+      ctx.moveTo(x, y + headerH);
+      ctx.lineTo(x + width, y + headerH);
+      ctx.strokeStyle = COLOR.divider;
       ctx.lineWidth   = 1;
       ctx.stroke();
 
-      // Title text.
-      ctx.font      = 'bold 12px monospace';
-      ctx.fillStyle = lightBg ? '#001830' : '#b8c8d8';
+      ctx.font      = font('sm', 'bold');
+      ctx.fillStyle = COLOR.textMuted;
       ctx.textAlign = 'center';
-      ctx.fillText(options.title.toUpperCase(), x + w / 2, y + HEADER_H / 2 + 5);
+      ctx.fillText(options.title.toUpperCase(), x + width / 2, y + headerH / 2 + baselineOffset('sm'));
     }
+
+    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
+    ctx.strokeStyle = border;
+    ctx.lineWidth   = PANEL.borderWidth;
+    ctx.stroke();
   }
 
-  // ── Hazard-tape panel ────────────────────────────────────────────────────
-
   /**
-   * Draws a beveled panel with a construction-hazard "warning tape" border
-   * (thick diagonal yellow/black stripes) and a near-opaque dark background.
-   *
-   * Technique:
-   *   1. Fill the chamfered shape with a very dark translucent background.
-   *   2. Stroke the same path twice with a 12 px line:
-   *        pass 1 — solid #ffdd00 (yellow base)
-   *        pass 2 — dashed #000000 (black stripes on top)
-   *   The two passes together produce the classic hazard-tape appearance.
+   * Draws a warning panel: dark fill with a striped hazard border in the warning colour.
+   * Used for tutorial messages that warn about danger.
    */
   static drawHazardPanel(
     ctx:    CanvasRenderingContext2D,
@@ -159,56 +104,52 @@ export class UIRenderer {
     height: number,
     options: Pick<SciFiPanelOptions, 'chamfer' | 'noLeftChamfer'> = {},
   ): void {
-    const chamfer = options.chamfer        ?? Math.min(Math.floor(width * 0.05), Math.floor(height * 0.05), 20);
-    const noLeft  = options.noLeftChamfer  ?? false;
-    const w = width; const h = height;
+    const chamfer = UIRenderer.chamferFor(width, height, options.chamfer);
+    const noLeft  = options.noLeftChamfer ?? false;
+    const TAPE_W  = 8;
 
-    const path = (): void => {
-      ctx.beginPath();
-      if (noLeft) { ctx.moveTo(x, y); } else { ctx.moveTo(x + chamfer, y); }
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w, y + h - chamfer);
-      ctx.lineTo(x + w - chamfer, y + h);
-      ctx.lineTo(x, y + h);
-      if (!noLeft) ctx.lineTo(x, y + chamfer);
-      ctx.closePath();
-    };
-
-    // 1. Dark fill.
-    path();
-    ctx.fillStyle = 'rgba(8, 8, 8, 0.96)';
+    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
+    ctx.fillStyle = COLOR.panelBottom;
     ctx.fill();
 
-    const TAPE_W = 12;
-
-    // 2. Solid yellow base stroke.
-    path();
-    ctx.strokeStyle = '#ffdd00';
+    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
+    ctx.strokeStyle = COLOR.warning;
     ctx.lineWidth   = TAPE_W;
     ctx.setLineDash([]);
     ctx.stroke();
 
-    // 3. Black dashed stripes overlaid on the yellow — creates hazard tape.
-    path();
-    ctx.strokeStyle    = '#111111';
+    UIRenderer.panelPath(ctx, x, y, width, height, chamfer, noLeft);
+    ctx.strokeStyle    = COLOR.backdrop;
     ctx.lineWidth      = TAPE_W;
-    ctx.setLineDash([14, 14]);
+    ctx.setLineDash([12, 12]);
     ctx.lineDashOffset = 0;
     ctx.stroke();
 
-    ctx.setLineDash([]); // always reset dash after use
+    ctx.setLineDash([]);
   }
 
-  // ── Beveled button ────────────────────────────────────────────────────────
+  /** Draws a chamfered button in the given control style with a centred label. */
+  static drawControl(
+    ctx:    CanvasRenderingContext2D,
+    x:      number,
+    y:      number,
+    width:  number,
+    height: number,
+    text:   string,
+    style:  ControlStyle,
+  ): void {
+    UIRenderer.drawSciFiPanel(ctx, x, y, width, height, {
+      fillTop: style.fill, fillBottom: style.fill, borderColor: style.border,
+    });
+    ctx.font      = font('sm', 'bold');
+    ctx.fillStyle = style.text;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x + width / 2, y + height / 2 + baselineOffset('sm'));
+  }
 
   /**
-   * Draws a self-contained beveled button using the same angular panel style.
-   *
-   * Active / hovered state → cyan background (`#00ccdd`) with dark navy text.
-   * Inactive state         → dark transparent background with white text.
-   *
-   * Use this for any interactive button in the combat or map UI so every
-   * clickable element looks consistent with the beveled panel system.
+   * Draws a button: accent-filled when active, accent-bordered when hovered, plain otherwise.
+   * Use this for every clickable button so they all look alike.
    */
   static drawBeveledButton(
     ctx:       CanvasRenderingContext2D,
@@ -220,24 +161,11 @@ export class UIRenderer {
     isActive   = false,
     isHovered  = false,
   ): void {
-    const lit = isActive || isHovered;
-    UIRenderer.drawSciFiPanel(ctx, x, y, width, height, {
-      lightBg:     lit,
-      borderColor: lit ? '#00ccdd' : '#ffffff',
-      alpha:       lit ? 0.97 : 0.85,
-    });
-    ctx.font      = 'bold 13px monospace';
-    ctx.fillStyle = lit ? '#001830' : '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.fillText(text, x + width / 2, y + height / 2 + 5);
+    const style = isActive ? CONTROL.selected : isHovered ? CONTROL.hover : CONTROL.idle;
+    UIRenderer.drawControl(ctx, x, y, width, height, text, style);
   }
 
-  // ── Pill / tag renderer ───────────────────────────────────────────────────
-
-  /**
-   * Draws a rounded-rectangle "pill" filled with `fillColor`.
-   * Use this as a backdrop before rendering label text for high-contrast readability.
-   */
+  /** Draws a rounded rectangle filled with `fillColor`, as a backdrop for a label. */
   static drawPill(
     ctx:       CanvasRenderingContext2D,
     x:         number,
@@ -246,47 +174,31 @@ export class UIRenderer {
     h:         number,
     fillColor: string,
   ): void {
-    const r = Math.min(h / 2, 10);
+    if (w <= 0 || h <= 0) return;
+    const r = Math.min(h / 2, w / 2, PANEL.pillRadius);
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y,     x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h,     x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y,         x + r, y);
-    ctx.closePath();
+    ctx.roundRect(x, y, w, h, r);
     ctx.fillStyle = fillColor;
     ctx.fill();
   }
 
-  // ── Declarative tree renderer ─────────────────────────────────────────────
-
   /**
-   * Recursively traverses a fully-solved `ComputedNode` tree and renders
-   * each node to the canvas according to its type:
-   *
-   *   Panel  → drawSciFiPanel  (reads SciFiPanelOptions from node.content)
-   *   Text   → ctx.fillText    (reads string from node.content)
-   *   Row / Column / Spacer → invisible containers; only their children are rendered
+   * Recursively draws a solved `ComputedNode` tree:
+   *   Panel  → drawSciFiPanel with the node's SciFiPanelOptions
+   *   Text   → the node's string
+   *   Row / Column / Spacer → only their children
    */
   static renderTree(ctx: CanvasRenderingContext2D, node: ComputedNode): void {
-    const { type } = node.node;
+    const { type, content } = node.node;
     const { x, y, w, h } = node.bounds;
 
     if (type === 'Panel') {
-      const opts = (node.node.content ?? {}) as SciFiPanelOptions;
-      UIRenderer.drawSciFiPanel(ctx, x, y, w, h, opts);
-    } else if (type === 'Text') {
-      const text = typeof node.node.content === 'string' ? node.node.content : '';
-      if (text.length > 0) {
-        ctx.font      = '13px monospace';
-        ctx.fillStyle = '#aabbcc';
-        ctx.textAlign = 'left';
-        ctx.fillText(text, x, y + h / 2 + 5);
-      }
+      UIRenderer.drawSciFiPanel(ctx, x, y, w, h, typeof content === 'object' ? content : {});
+    } else if (type === 'Text' && typeof content === 'string' && content.length > 0) {
+      ctx.font      = font('sm');
+      ctx.fillStyle = COLOR.textMuted;
+      ctx.textAlign = 'left';
+      ctx.fillText(content, x, y + h / 2 + baselineOffset('sm'));
     }
 
     for (const child of node.children) {

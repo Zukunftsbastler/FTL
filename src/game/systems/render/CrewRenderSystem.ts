@@ -1,3 +1,4 @@
+import { COLOR, font } from '../../../engine/ui/Theme';
 import { CREW_CLASS_ICON, CREW_RACE_COLOR } from './CrewStyle';
 import { Crew } from '../../components/CrewComponent';
 import { Faction } from '../../components/FactionComponent';
@@ -8,7 +9,7 @@ import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
 const CREW_RADIUS      = 16;
-const CREW_SELECT_RING = '#ffffff';
+const CREW_SELECT_RING = COLOR.text;
 const CREW_SELECT_LW   = 2;
 
 /**
@@ -33,7 +34,7 @@ export class CrewRenderSystem {
       const crew       = world.get(entity, Crew);
       if (pos === undefined || selectable === undefined || crew === undefined) continue;
 
-      const color = CREW_RACE_COLOR[crew.race] ?? '#44cc44';
+      const color = CREW_RACE_COLOR[crew.race] ?? COLOR.positive;
       const icon  = CREW_CLASS_ICON[crew.crewClass] ?? '?';
 
       if (selectable.isSelected) {
@@ -53,7 +54,7 @@ export class CrewRenderSystem {
         this.renderer.drawCircle(pos.x, pos.y, r, color, true);
       }
 
-      this.renderer.drawText(icon, pos.x, pos.y + 4, '9px monospace', '#000000', 'center');
+      this.renderer.drawText(icon, pos.x, pos.y + 4, font('xs', 'bold'), COLOR.textOnAccent, 'center');
     }
   }
 }

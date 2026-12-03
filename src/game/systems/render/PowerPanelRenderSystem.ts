@@ -1,4 +1,5 @@
 import { UIRenderer } from '../../../engine/ui/UIRenderer';
+import { COLOR, PIP, font, withAlpha } from '../../../engine/ui/Theme';
 import { BOTTOM_HUD_H } from '../../logic/CombatLayout';
 import { findPlayerShip } from '../../logic/ShipQueries';
 import {
@@ -10,7 +11,6 @@ import {
   SYSTEM_COL_W,
   playerPanelSystems,
 } from '../../logic/PowerPanel';
-import { UI_PANEL_BORDER } from './CombatHudLayout';
 import { Reactor, type ReactorComponent } from '../../components/ReactorComponent';
 import { UiAnchors } from '../../resources/UiAnchors';
 import type { IInput } from '../../../engine/IInput';
@@ -59,7 +59,7 @@ export class PowerPanelRenderSystem {
     const mouse = this.input.getMousePosition();
 
     // Separator between crew roster and system panel.
-    this.renderer.drawLine(SYSPANEL_X, sysY0 - 14, SYSPANEL_X + SYSPANEL_W, sysY0 - 14, UI_PANEL_BORDER, 1);
+    this.renderer.drawLine(SYSPANEL_X, sysY0 - 14, SYSPANEL_X + SYSPANEL_W, sysY0 - 14, COLOR.divider, 1);
 
     const systems = playerPanelSystems(world).map(({ system }) => system);
     world.resource(UiAnchors)['systems'] = {
@@ -69,7 +69,6 @@ export class PowerPanelRenderSystem {
     };
 
     const pipStartY = sysY0 + 22; // below the abbreviation label
-    const ctx = this.renderer.getContext();
 
     for (let i = 0; i < systems.length; i++) {
       const sys   = systems[i];
@@ -79,22 +78,16 @@ export class PowerPanelRenderSystem {
       const hovered = mouse.x >= colX && mouse.x < colX + SYSTEM_COL_W
                    && mouse.y >= sysY0 && mouse.y < sysY0 + BOTTOM_HUD_H;
       if (hovered) {
-        this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, BOTTOM_HUD_H - 6, 'rgba(80,120,200,0.18)', true);
+        this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, BOTTOM_HUD_H - 6, COLOR.accentDim, true);
       }
 
-      // Abbreviated name, rotated 90° to fit the narrow column.
-      ctx.save();
-      ctx.translate(colCX, sysY0 + 14);
-      ctx.rotate(-Math.PI / 2);
-      ctx.font      = '8px monospace';
-      ctx.fillStyle = sys.currentPower > 0 ? '#aaccff' : '#446688';
-      ctx.textAlign = 'center';
-      ctx.fillText(SYS_ABBREV[sys.type] ?? sys.type.slice(0, 3), 0, 3);
-      ctx.restore();
+      // Abbreviated name above the pips (three letters fit the column at the smallest size).
+      this.renderer.drawText(SYS_ABBREV[sys.type] ?? sys.type.slice(0, 3), colCX, sysY0 + 14,
+        font('xs', 'semibold'), sys.currentPower > 0 ? COLOR.text : COLOR.textDim, 'center');
 
       if (sys.damageAmount > 0) {
         const dmgFrac = Math.min(1, sys.damageAmount / sys.level);
-        this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, 3, `rgba(255,50,50,${(dmgFrac * 0.8).toFixed(2)})`, true);
+        this.renderer.drawRect(colX, sysY0, SYSTEM_COL_W, 3, withAlpha(COLOR.danger, dmgFrac * 0.8), true);
       }
 
       // Power pips: green = powered, yellow = Zoltan bonus, blue = ion-locked, red = damaged,
@@ -107,10 +100,9 @@ export class PowerPanelRenderSystem {
         const zoltan  = !filled && p < sys.currentPower + sys.zoltanBonus;
         const ion     = !filled && !zoltan && p >= sys.maxCapacity && p < sys.maxCapacity + sys.ionDamage;
         const damaged = !filled && !zoltan && !ion && p >= sys.maxCapacity;
-        const bg  = filled ? '#39ff14' : zoltan ? '#eecc00' : ion ? '#3399ff' : damaged ? '#ff3333' : '#1a1d24';
-        const brd = filled ? '#88ffaa' : zoltan ? '#ffee66' : ion ? '#88ccff' : damaged ? '#ff5555' : '#4c5866';
-        this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, bg, true);
-        this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, brd, false);
+        const pip = filled ? PIP.powered : zoltan ? PIP.zoltan : ion ? PIP.ion : damaged ? PIP.damaged : PIP.empty;
+        this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, pip.fill, true);
+        this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, pip.border, false);
       }
     }
   }
@@ -128,10 +120,10 @@ export class PowerPanelRenderSystem {
     world.resource(UiAnchors)['reactor'] = { x: REACTOR_PANEL_X, y: panelY, w: REACTOR_PANEL_W, h: panelH };
 
     UIRenderer.drawSciFiPanel(ctx, REACTOR_PANEL_X, panelY, REACTOR_PANEL_W, panelH, {
-      chamfer: 6, borderColor: '#33aa33', alpha: 0.90,
+      chamfer: 6, borderColor: COLOR.power,
     });
-    ctx.font      = '9px monospace';
-    ctx.fillStyle = '#44cc44';
+    ctx.font      = font('xs', 'bold');
+    ctx.fillStyle = COLOR.power;
     ctx.textAlign = 'center';
     ctx.fillText('POWER', REACTOR_PANEL_X + REACTOR_PANEL_W / 2, panelY + 12);
 
@@ -144,15 +136,14 @@ export class PowerPanelRenderSystem {
     const usedP   = reactor.totalPower - reactor.currentPower - reactor.stormLocked;
     const freeEnd = usedP + reactor.currentPower;
 
-    for (let pip = 0; pip < reactor.totalPower; pip++) {
-      const px     = startX + (pip % COLS) * colStep;
-      const py     = startY + Math.floor(pip / COLS) * rowStep;
-      const used   = pip < usedP;
-      const locked = pip >= freeEnd;
-      const fill   = used ? '#224422' : locked ? '#1d3f73' : '#33ff33';
-      const border = used ? '#334433' : locked ? '#3399ff' : '#88ff88';
-      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, fill, true);
-      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, border, false);
+    for (let bar = 0; bar < reactor.totalPower; bar++) {
+      const px     = startX + (bar % COLS) * colStep;
+      const py     = startY + Math.floor(bar / COLS) * rowStep;
+      const used   = bar < usedP;
+      const locked = bar >= freeEnd;
+      const style  = used ? PIP.used : locked ? PIP.ion : PIP.powered;
+      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, style.fill, true);
+      this.renderer.drawRect(px, py, REACTOR_PIP_W, REACTOR_PIP_H, style.border, false);
     }
   }
 
@@ -164,7 +155,7 @@ export class PowerPanelRenderSystem {
     ctx.beginPath();
     ctx.moveTo(REACTOR_PANEL_X + REACTOR_PANEL_W, midY);
     ctx.lineTo(SYSPANEL_X - 2, midY);
-    ctx.strokeStyle = '#226622';
+    ctx.strokeStyle = withAlpha(COLOR.power, 0.4);
     ctx.lineWidth   = 2;
     ctx.setLineDash([6, 4]);
     ctx.stroke();

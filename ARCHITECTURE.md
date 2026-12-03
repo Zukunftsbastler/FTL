@@ -30,6 +30,7 @@ Game content is never hardcoded. All ships, weapons, crew stats, and text events
 The User Interface (Canvas drawing, button clicks) must be completely decoupled from the game logic. 
 * The UI reads Component data to draw the screen (e.g., reading a `RoomComponent` to draw an oxygen bar).
 * The UI sends generic actions (e.g., `Action.FIRE_WEAPON`) to an Event Bus or Input Queue. It never calls `CombatSystem.fire()` directly.
+* All interface colours, font sizes, spacing and panel styles come from `src/engine/ui/Theme.ts` (`COLOR`, `font()`, `SPACE`, `PANEL`, `CONTROL`). Never write a font string or a UI colour literal; `tests/engine/ThemeUsage.test.ts` fails the build if you do. World art (hulls, planets, crew bodies, explosions) may keep its own palettes.
 
 ## 4. Directory Structure
 ```text

@@ -1,3 +1,4 @@
+import { COLOR } from '../../engine/ui/Theme';
 import { startEncounter } from '../logic/EncounterSetup';
 import { resolveEventChoice } from '../logic/EventChoices';
 import { stageEvent } from '../logic/EventDeck';
@@ -24,7 +25,7 @@ export class EventScene implements Scene {
     const event = run.currentEvent;
     if (event === null) { router.goTo('STAR_MAP'); return; }
 
-    renderer.clear('#020810');
+    renderer.clear(COLOR.backdrop);
     const choice = this.screen.draw(world, event);
     if (choice === null) return;
 

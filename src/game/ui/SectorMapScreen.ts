@@ -1,4 +1,5 @@
 import { UIRenderer }    from '../../engine/ui/UIRenderer';
+import { COLOR, baselineOffset, font } from '../../engine/ui/Theme';
 import { AssetLoader }   from '../../utils/AssetLoader';
 import { drawShipIcon }  from '../world/ShipIconRenderer';
 import type { IInput }          from '../../engine/IInput';
@@ -16,11 +17,15 @@ const MARGIN_BOT = 80;
 const NODE_R     = 22;
 
 const TYPE_COLORS: Record<string, string> = {
-  CIVILIAN: '#44ff44',
-  HOSTILE:  '#ff4444',
-  NEBULA:   '#aa44ff',
-  BOSS:     '#ff2222',
+  CIVILIAN: COLOR.positive,
+  HOSTILE:  COLOR.enemy,
+  NEBULA:   COLOR.nebula,
+  BOSS:     COLOR.danger,
 };
+
+const LEGEND: ReadonlyArray<readonly [string, string]> = [
+  ['CIVILIAN', 'Civilian'], ['HOSTILE', 'Hostile'], ['NEBULA', 'Nebula'], ['BOSS', 'Boss'],
+];
 
 /** The sector the player picked at a sector exit. */
 export interface SectorChoice {
@@ -53,13 +58,10 @@ export class SectorMapScreen {
     const reachable  = new Set(curNode?.nextNodeIds ?? []);
     const templates  = AssetLoader.getJSON<SectorTemplate[]>('sectors') ?? [];
 
-    renderer.clear('#000a18');
+    renderer.clear(COLOR.backdrop);
 
     // ── Title panel ──────────────────────────────────────────────────────────
-    UIRenderer.drawSciFiPanel(ctx, width / 2 - 200, 8, 400, 52,
-      { chamfer: 10, borderColor: '#44aaff', alpha: 0.96 });
-    renderer.drawText('SECTOR MAP', width / 2, 42,
-      'bold 18px monospace', '#88ddff', 'center');
+    renderer.drawText('SECTOR MAP', width / 2, 44, font('xl', 'bold'), COLOR.text, 'center');
 
     // ── Compute node screen positions ─────────────────────────────────────────
     const usableW = width  - MARGIN_X * 2;
@@ -89,7 +91,7 @@ export class SectorMapScreen {
         if (to === undefined) continue;
         const isLive = node.id === curId && reachable.has(nextId);
         renderer.drawLine(from.x, from.y, to.x, to.y,
-          isLive ? '#4488ff' : '#1c3a55', isLive ? 2 : 1);
+          isLive ? COLOR.accent : COLOR.divider, isLive ? 2 : 1);
       }
     }
 
@@ -104,80 +106,46 @@ export class SectorMapScreen {
       const isReachable = reachable.has(node.id);
       const isPast      = node.level < (curNode?.level ?? 1);
       const tmpl        = templates.find((t) => t.id === node.sectorTemplateId);
-      const typeColor   = TYPE_COLORS[tmpl?.type ?? 'CIVILIAN'] ?? '#44aacc';
+      const typeColor   = TYPE_COLORS[tmpl?.type ?? 'CIVILIAN'] ?? COLOR.accent;
 
       const dx = mouse.x - pos.x;
       const dy = mouse.y - pos.y;
       const isHovered = dx * dx + dy * dy <= NODE_R * NODE_R;
       if (isHovered) hoveredNode = node;
 
-      const fillColor = isCurrent   ? '#1a4466'
-        : isPast       ? '#0d1520'
+      const fillColor = isCurrent   ? COLOR.panelHeader
         : isReachable  ? typeColor
-        :                '#0d1520';
+        :                COLOR.inset;
 
-      const borderColor = isCurrent   ? '#ffffff'
-        : isReachable   ? '#88bbff'
-        : isHovered     ? '#557799'
-        :                 '#1c3a55';
+      const borderColor = isCurrent   ? COLOR.text
+        : isReachable   ? COLOR.accentHover
+        : isHovered     ? COLOR.borderStrong
+        :                 COLOR.border;
 
       // Shadow.
-      renderer.drawCircle(pos.x + 3, pos.y + 4, NODE_R, 'rgba(0,0,0,0.55)', true);
+      renderer.drawCircle(pos.x + 3, pos.y + 4, NODE_R, COLOR.scrim, true);
       // Fill.
       renderer.drawCircle(pos.x, pos.y, NODE_R, fillColor, true);
       // Border.
       renderer.drawCircle(pos.x, pos.y, NODE_R, borderColor, false, isCurrent ? 2.5 : 1.5);
       // Level label.
-      renderer.drawText(String(node.level), pos.x, pos.y + 5,
-        'bold 12px monospace', isCurrent ? '#ffffff' : (isPast ? '#334455' : '#aaccee'), 'center');
-    }
-
-    // ── Hover tooltip ─────────────────────────────────────────────────────────
-    if (hoveredNode !== null) {
-      const tmpl    = templates.find((t) => t.id === hoveredNode!.sectorTemplateId);
-      const ttLines: string[] = [
-        `Level ${hoveredNode.level}  ·  ${tmpl?.type ?? ''}`,
-        tmpl?.description?.slice(0, 48) ?? '',
-      ].filter((l) => l.length > 0);
-
-      const TTW = 280;
-      const TTH = ttLines.length * 20 + 28;
-      let ttx = mouse.x + 16;
-      let tty = mouse.y - TTH - 8;
-      if (ttx + TTW > width  - 8) ttx = mouse.x - TTW - 8;
-      if (tty < 8)                tty = mouse.y + 16;
-
-      UIRenderer.drawSciFiPanel(ctx, ttx, tty, TTW, TTH,
-        { chamfer: 8, borderColor: '#44aaff', alpha: 0.97 });
-      renderer.drawText(
-        (tmpl?.name ?? hoveredNode.sectorTemplateId).toUpperCase(),
-        ttx + TTW / 2, tty + 18,
-        'bold 11px monospace', '#88ddff', 'center',
-      );
-      for (let i = 0; i < ttLines.length; i++) {
-        renderer.drawText(ttLines[i], ttx + 12, tty + 34 + i * 20,
-          '10px monospace', '#99aabb', 'left');
-      }
+      const labelColor = isCurrent ? COLOR.text
+        : isReachable ? COLOR.textOnAccent
+        : isPast      ? COLOR.textDim
+        :               COLOR.textMuted;
+      renderer.drawText(String(node.level), pos.x, pos.y + baselineOffset('md'),
+        font('md', 'bold'), labelColor, 'center');
     }
 
     // ── Legend (bottom-right) ─────────────────────────────────────────────────
     {
-      const LW = 180; const LH = 88; const LX = width - LW - 10; const LY = height - LH - 10;
-      UIRenderer.drawSciFiPanel(ctx, LX, LY, LW, LH,
-        { chamfer: 8, lightBg: true, borderColor: '#ffffff', alpha: 0.92 });
-      renderer.drawText('SECTOR TYPES', LX + LW / 2, LY + 14, '9px monospace', '#001830', 'center');
-      const legendEntries: Array<[string, string]> = [
-        ['#44ff44', 'Civilian'],
-        ['#ff4444', 'Hostile'],
-        ['#aa44ff', 'Nebula'],
-        ['#ff2222', 'Boss'],
-      ];
-      legendEntries.forEach(([color, label], i) => {
-        const ey = LY + 26 + i * 16;
-        ctx.fillStyle = color;
-        ctx.fillRect(LX + 10, ey, 10, 10);
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.5; ctx.strokeRect(LX + 10, ey, 10, 10);
-        renderer.drawText(label, LX + 26, ey + 9, '10px monospace', '#001830', 'left');
+      const LW = 150; const LH = 104; const LX = width - LW - 10; const LY = height - LH - 10;
+      UIRenderer.drawSciFiPanel(ctx, LX, LY, LW, LH, { chamfer: 8 });
+      renderer.drawText('SECTOR TYPES', LX + 12, LY + 20, font('xs', 'bold'), COLOR.textDim, 'left');
+      LEGEND.forEach(([type, label], i) => {
+        const ey = LY + 32 + i * 17;
+        renderer.drawRect(LX + 12, ey, 10, 10, TYPE_COLORS[type], true);
+        renderer.drawText(label, LX + 30, ey + 10, font('sm'), COLOR.text, 'left');
       });
     }
 
@@ -189,14 +157,23 @@ export class SectorMapScreen {
       if (shipTpl !== undefined && curNode !== undefined) {
         const pos = positions.get(curNode.id);
         if (pos !== undefined) {
-          drawShipIcon(ctx, shipTpl, pos.x, pos.y - NODE_R - 20, 0.09, '#00ffcc');
+          drawShipIcon(ctx, shipTpl, pos.x, pos.y - NODE_R - 20, 0.09, COLOR.accent);
         }
       }
     }
 
     // ── Bottom hint ───────────────────────────────────────────────────────────
     renderer.drawText('Click a highlighted sector to jump there.',
-      width / 2, height - 18, '11px monospace', '#445566', 'center');
+      width / 2, height - 18, font('sm'), COLOR.textMuted, 'center');
+
+    // ── Hover tooltip (last, above the legend) ───────────────────────────────
+    if (hoveredNode !== null) {
+      const node = hoveredNode;
+      const tmpl = templates.find((t) => t.id === node.sectorTemplateId);
+      const lines = [`Level ${node.level}  ·  ${tmpl?.type ?? ''}`, tmpl?.description ?? '']
+        .filter((l) => l.length > 0);
+      renderer.drawTooltipCard(mouse.x, mouse.y, (tmpl?.name ?? node.sectorTemplateId).toUpperCase(), lines);
+    }
 
     // ── Click handling ────────────────────────────────────────────────────────
     if (!input.isMouseJustPressed(0)) return null;

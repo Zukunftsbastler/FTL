@@ -1,3 +1,4 @@
+import { COLOR, font } from '../../../engine/ui/Theme';
 import { Drone, type DroneComponent } from '../../components/DroneComponent';
 import { Position } from '../../components/PositionComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
@@ -28,7 +29,7 @@ export class DroneRenderSystem {
       const pos   = world.get(entity, Position);
       if (drone === undefined || pos === undefined) continue;
 
-      const color = drone.ownerFaction === 'PLAYER' ? '#00ffee' : '#ff8800';
+      const color = drone.ownerFaction === 'PLAYER' ? COLOR.accent : COLOR.enemy;
       const S = DRONE_SIZE;
       const pts = [
         { x: pos.x,     y: pos.y - S },
@@ -37,8 +38,8 @@ export class DroneRenderSystem {
         { x: pos.x - S, y: pos.y     },
       ];
       this.renderer.drawPolygon(pts, color, true);
-      this.renderer.drawPolygon(pts, '#ffffff', false, 1);
-      this.renderer.drawText(DRONE_ICON[drone.droneType], pos.x, pos.y + 4, '9px monospace', '#000000', 'center');
+      this.renderer.drawPolygon(pts, COLOR.text, false, 1);
+      this.renderer.drawText(DRONE_ICON[drone.droneType], pos.x, pos.y + 4, font('xs', 'bold'), COLOR.textOnAccent, 'center');
     }
   }
 }

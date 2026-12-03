@@ -1,3 +1,4 @@
+import { COLOR } from '../../engine/ui/Theme';
 import { applyCombatReward } from '../logic/RewardApplier';
 import { VictoryScreen } from '../ui/VictoryScreen';
 import type { Scene } from './Scene';
@@ -15,7 +16,7 @@ export class VictoryScene implements Scene {
 
   update(): void {
     const { world, renderer, router, systems } = this.ctx;
-    renderer.clear('#000000');
+    renderer.clear(COLOR.backdrop);
     systems.render.update(world);
 
     const reward = systems.victory.getReward();

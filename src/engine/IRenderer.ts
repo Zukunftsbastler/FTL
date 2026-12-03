@@ -79,7 +79,7 @@ export interface IRenderer {
    * @param y          Baseline of the first line.
    * @param maxWidth   Maximum pixel width before a line break is forced.
    * @param lineHeight Pixel distance between successive baselines.
-   * @param font       CSS font string, e.g. '14px monospace'.
+   * @param font       CSS font string, e.g. font('sm') from ui/Theme.
    * @param color      CSS colour string.
    * @param align      Text alignment within each line.
    * @returns          The y-coordinate of the baseline immediately after the last line drawn.
@@ -95,6 +95,12 @@ export interface IRenderer {
     color: string,
     align?: 'left' | 'center' | 'right',
   ): number;
+
+  /** Number of lines `drawTextWrapped` would use for this text, width and font. */
+  countWrappedLines(text: string, maxWidth: number, font: string): number;
+
+  /** Width of a single line of text in the given font. */
+  measureText(text: string, font: string): number;
 
   /**
    * Draws a filled or stroked ellipse centred at (cx, cy).

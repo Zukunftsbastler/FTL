@@ -1,5 +1,6 @@
 import { ENEMY_PANEL_W } from '../logic/CombatLayout';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
+import { COLOR, withAlpha } from '../../engine/ui/Theme';
 import { FtlJumpRequest } from '../intents/FtlJumpRequest';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { UiAnchors } from '../resources/UiAnchors';
@@ -59,6 +60,12 @@ export class FtlButton {
     // Beveled button — cyan when ready, dark when charging.
     UIRenderer.drawBeveledButton(ctx, bx, by, FTL_BTN_W, FTL_BTN_H, label, isReady);
 
+    // Charge bar inside the button, below the tooltip.
+    if (ftlCharge > 0 && !isReady) {
+      this.renderer.drawRect(bx, by,
+        Math.round(FTL_BTN_W * ftlCharge), FTL_BTN_H, withAlpha(COLOR.warning, 0.25), true);
+    }
+
     // Tooltip on hover.
     if (this.isHovered()) {
       const mouse = this.input.getMousePosition();
@@ -66,13 +73,6 @@ export class FtlButton {
         ? 'Click to escape combat via FTL jump.'
         : `FTL drive charging. Requires crew in Piloting room and engine power. ${Math.round(ftlCharge * 100)}% charged.`;
       this.renderer.drawTooltip(mouse.x, mouse.y, tip);
-    }
-
-    // Yellow charge bar drawn inside the button over the panel (semi-transparent).
-    if (ftlCharge > 0 && !isReady) {
-      const fillColor = '#886600';
-      this.renderer.drawRect(bx, by,
-        Math.round(FTL_BTN_W * ftlCharge), FTL_BTN_H, fillColor + '44', true);
     }
   }
 }

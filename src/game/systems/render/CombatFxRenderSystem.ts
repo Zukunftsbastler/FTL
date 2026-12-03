@@ -1,3 +1,4 @@
+import { COLOR, font } from '../../../engine/ui/Theme';
 import { Time } from '../../../engine/Time';
 import { TILE_SIZE } from '../../constants';
 import { Position } from '../../components/PositionComponent';
@@ -13,7 +14,7 @@ const BEAM_LW         = 3;
 const BEAM_DURATION   = 0.45;
 const BEAM_COLOR_PLAYER = '#00ff88';
 const BEAM_COLOR_ENEMY  = '#ff6600';
-const CROSSHAIR_COLOR = '#ff3333';
+const CROSSHAIR_COLOR = COLOR.danger;
 const CROSSHAIR_LW    = 2;
 const CROSSHAIR_GAP   = 6;
 const CROSSHAIR_LEN   = 14;
@@ -35,8 +36,8 @@ export class CombatFxRenderSystem {
     for (const entity of world.query([Projectile])) {
       const mp = world.get(entity, Projectile)?.missMarker;
       if (mp === undefined || mp === null) continue;
-      this.renderer.drawText('MISS', mp.x, mp.y - 14, '13px monospace', '#ff4444', 'center');
-      this.renderer.drawLine(mp.x - 16, mp.y - 4, mp.x + 16, mp.y + 4, '#ff4444', 1);
+      this.renderer.drawText('MISS', mp.x, mp.y - 14, font('sm', 'bold'), COLOR.danger, 'center');
+      this.renderer.drawLine(mp.x - 16, mp.y - 4, mp.x + 16, mp.y + 4, COLOR.danger, 1);
     }
 
     for (const entity of world.query([Weapon])) {

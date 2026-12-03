@@ -1,4 +1,8 @@
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
 import { AssetLoader } from './utils/AssetLoader';
+import { font } from './engine/ui/Theme';
 import { Input } from './engine/Input';
 import { Renderer } from './engine/Renderer';
 import { Time } from './engine/Time';
@@ -90,6 +94,18 @@ function generatePlaceholderAssets(): Promise<void> {
   return AssetLoader.loadImage('cursor-sprite', tmpCanvas.toDataURL());
 }
 
+/**
+ * Loads the self-hosted UI font before the first frame, so canvas text never flashes a fallback.
+ * Not fatal: if it fails, the Theme's fallback fonts are used.
+ */
+async function loadUiFont(): Promise<void> {
+  try {
+    await Promise.all([font('sm'), font('sm', 'semibold'), font('sm', 'bold')].map((f) => document.fonts.load(f)));
+  } catch (err: unknown) {
+    console.warn('[main] UI font failed to load, using fallback fonts:', err);
+  }
+}
+
 async function loadAssets(): Promise<void> {
   await Promise.all([
     generatePlaceholderAssets(),
@@ -101,6 +117,7 @@ async function loadAssets(): Promise<void> {
     AssetLoader.loadJSON<DroneTemplate[]>('drones',     '/data/drones.json'),
     AssetLoader.loadJSON<SectorTemplate[]>('sectors',   '/data/sectors.json'),
     ...STORY_IDS.map((id) => AssetLoader.loadJSON<StoryTemplate>(id, `/data/stories/${id}.json`)),
+    loadUiFont(),
   ]);
   // Pre-render explosion spritesheets and shield textures once (WebGL → cached canvases).
   pregenerateExplosions();

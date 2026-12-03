@@ -1,17 +1,23 @@
 import { UIRenderer } from '../../engine/ui/UIRenderer';
+import {
+  COLOR, CONTROL, PANEL, SPACE, baselineOffset, font, type ControlStyle,
+} from '../../engine/ui/Theme';
 import type { IRenderer } from '../../engine/IRenderer';
 
-/** Shared widgets of the light "floating panel" screens (Store, Ship Overview). */
+/** Shared widgets of the full-screen panels (Store, Ship Overview, Star Map). */
 
-export const PILL_H   = 24;
-export const PILL_GAP = 5;
-const PILL_PAD = 9;
-const PILL_FONT = '12px monospace';
+export const PILL_H   = PANEL.pillHeight;
+export const PILL_GAP = SPACE.xs + 1;
+const PILL_PAD  = SPACE.sm + 1;
+const PILL_FONT = font('sm', 'semibold');
 
-export const TITLE_F  = '20px monospace';
-export const HEADER_F = '13px monospace';
-export const ROW_F    = '12px monospace';
-export const DIM_COLOR = '#445566';
+/** Accent pills mark values and items; muted ones mark sold or unavailable things. */
+export type PillTone = 'accent' | 'muted';
+
+const PILL_COLORS: Record<PillTone, { fill: string; text: string }> = {
+  accent: { fill: COLOR.accentDim, text: COLOR.text },
+  muted:  { fill: COLOR.inset,     text: COLOR.textDim },
+};
 
 export interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
@@ -19,48 +25,57 @@ export function inside(p: { x: number; y: number }, r: Rect): boolean {
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
+/** Width of the pill `drawPill` draws for this label. */
+export function pillWidth(r: IRenderer, label: string): number {
+  return r.measureText(label, PILL_FONT) + PILL_PAD * 2;
+}
+
 /** Label in a rounded pill, at most `maxW` wide. Returns the pill width. */
-export function drawPill(r: IRenderer, label: string, x: number, y: number, maxW = 9999, color = '#00ccdd'): number {
+export function drawPill(
+  r: IRenderer, label: string, x: number, y: number, maxW = 9999, tone: PillTone = 'accent',
+): number {
   const ctx = r.getContext();
-  ctx.font = PILL_FONT;
-  const pw = Math.min(ctx.measureText(label).width + PILL_PAD * 2, maxW);
-  UIRenderer.drawPill(ctx, x, y, pw, PILL_H, color);
-  ctx.font = PILL_FONT; ctx.fillStyle = '#001820'; ctx.textAlign = 'left';
-  ctx.fillText(label, x + PILL_PAD, y + PILL_H / 2 + 5);
+  const pw = Math.min(pillWidth(r, label), maxW);
+  const colors = PILL_COLORS[tone];
+  UIRenderer.drawPill(ctx, x, y, pw, PILL_H, colors.fill);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, pw - PILL_PAD / 2, PILL_H);
+  ctx.clip();
+  ctx.font = PILL_FONT; ctx.fillStyle = colors.text; ctx.textAlign = 'left';
+  ctx.fillText(label, x + PILL_PAD, y + PILL_H / 2 + baselineOffset('sm'));
+  ctx.restore();
   return pw;
 }
 
 /** Row of pills ending at the right edge `right`, at height `y`. */
 export function drawPillsRightAligned(r: IRenderer, labels: string[], right: number, y: number): void {
-  const ctx = r.getContext();
-  ctx.font = PILL_FONT;
-  const widths = labels.map((t) => ctx.measureText(t).width + PILL_PAD * 2);
+  const widths = labels.map((t) => pillWidth(r, t));
   let x = right - widths.reduce((s, w) => s + w, 0) - (labels.length - 1) * PILL_GAP;
   labels.forEach((label, i) => { drawPill(r, label, x, y); x += widths[i] + PILL_GAP; });
 }
 
-export interface ButtonStyle { readonly bg: string; readonly border: string; readonly text: string }
-
-export const BUTTON_DISABLED: ButtonStyle = { bg: '#141414', border: '#2a2a2a', text: '#444444' };
-
-export function drawButton(r: IRenderer, label: string, rect: Rect, style: ButtonStyle): void {
-  r.drawRect(rect.x, rect.y, rect.w, rect.h, style.bg, true);
-  r.drawRect(rect.x, rect.y, rect.w, rect.h, style.border, false);
-  r.drawText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 5, '12px monospace', style.text, 'center');
+/** Button in one of the Theme's control styles. */
+export function drawButton(r: IRenderer, label: string, rect: Rect, style: ControlStyle): void {
+  UIRenderer.drawControl(r.getContext(), rect.x, rect.y, rect.w, rect.h, label, style);
 }
 
-/** Light panel with a centred header and divider. */
+/** Panel with a title header. Content starts at `y + PANEL.headerHeight`. */
 export function drawPanel(r: IRenderer, title: string, x: number, y: number, w: number, h: number): void {
-  UIRenderer.drawSciFiPanel(r.getContext(), x, y, w, h, { lightBg: true, borderColor: '#ffffff', alpha: 0.93 });
-  r.drawText(title, x + w / 2, y + 18, HEADER_F, '#001830', 'center');
-  r.drawLine(x + 6, y + 25, x + w - 6, y + 25, '#bbccdd', 1);
+  UIRenderer.drawSciFiPanel(r.getContext(), x, y, w, h, { title });
 }
 
-/** Big floating button at the bottom centre ("← Back to Map"). */
-export function drawFooterButton(r: IRenderer, label: string): Rect {
+/** Screen title and optional subtitle, centred at the top. */
+export function drawScreenTitle(r: IRenderer, title: string, subtitle?: string): void {
+  const { width } = r.getCanvasSize();
+  r.drawText(title, width / 2, 36, font('xl', 'bold'), COLOR.text, 'center');
+  if (subtitle !== undefined) r.drawText(subtitle, width / 2, 60, font('sm'), COLOR.textMuted, 'center');
+}
+
+/** Big button at the bottom centre ("← Back to Map"), lit while the mouse is over it. */
+export function drawFooterButton(r: IRenderer, label: string, mouse: { x: number; y: number }): Rect {
   const { width, height } = r.getCanvasSize();
-  const rect = { x: width / 2 - 90, y: height - 48, w: 180, h: 38 };
-  UIRenderer.drawSciFiPanel(r.getContext(), rect.x, rect.y, rect.w, rect.h, { lightBg: true, borderColor: '#ffffff', alpha: 0.95 });
-  r.drawText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 6, 'bold 12px monospace', '#001830', 'center');
+  const rect = { x: width / 2 - 100, y: height - 52, w: 200, h: 40 };
+  drawButton(r, label, rect, inside(mouse, rect) ? CONTROL.hover : CONTROL.idle);
   return rect;
 }
