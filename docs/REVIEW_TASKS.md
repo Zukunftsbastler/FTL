@@ -196,6 +196,11 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   draw, read input and mutate the world in one method. UI should emit intents, and logic systems
   should execute them. Example: the map writes a `JumpRequest`, `JumpSystem` executes it.
 - Pure logic becomes unit-testable without a canvas.
+- Done (step 1, combat orders): intents in `src/game/intents/` (`SystemPowerRequest`,
+  `WeaponPowerRequest`, `WeaponTargetRequest`). `PowerSystem` became `PowerPanelInputSystem`
+  (emits only); `PowerAllocationSystem` and `WeaponCommandSystem` execute and validate.
+  Panel/weapon queries moved to `logic/PowerPanel.ts` and `logic/PlayerWeapons.ts`; the
+  targeting mode is the `Targeting` resource, so render layers no longer hold system references.
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.

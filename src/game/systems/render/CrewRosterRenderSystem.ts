@@ -1,6 +1,6 @@
 import { TOP_BAR_H } from '../../logic/CombatLayout';
 import { findPlayerShip } from '../../logic/ShipQueries';
-import { SYSPANEL_X } from '../PowerSystem';
+import { SYSPANEL_X } from '../../logic/PowerPanel';
 import { CREW_RACE_COLOR } from './CrewStyle';
 import { Crew } from '../../components/CrewComponent';
 import { Owner } from '../../components/OwnerComponent';

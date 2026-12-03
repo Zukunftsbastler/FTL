@@ -19,6 +19,7 @@ import { StoreScene } from './game/scenes/StoreScene';
 import { isTutorialOpen } from './game/logic/Tutorials';
 import { Run, createRunState } from './game/resources/RunState';
 import { Settings, createSettings } from './game/resources/Settings';
+import { Targeting, createTargetingState } from './game/resources/TargetingState';
 import { Tutorial, createTutorialState } from './game/resources/TutorialState';
 import { UiAnchors } from './game/resources/UiAnchors';
 import type { SceneContext } from './game/scenes/SceneContext';
@@ -55,6 +56,7 @@ world.setResource(Run, createRunState());
 world.setResource(Settings, createSettings());
 world.setResource(Tutorial, createTutorialState());
 world.setResource(UiAnchors, {});
+world.setResource(Targeting, createTargetingState());
 const input    = new Input(canvas);
 
 /** Fits the canvas to the window at the screen's pixel density (sharp on Retina). */

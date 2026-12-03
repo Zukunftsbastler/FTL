@@ -8,14 +8,14 @@ import {
   SYSPANEL_W,
   SYSPANEL_X,
   SYSTEM_COL_W,
-} from '../PowerSystem';
+  playerPanelSystems,
+} from '../../logic/PowerPanel';
 import { UI_PANEL_BORDER } from './CombatHudLayout';
 import { Reactor, type ReactorComponent } from '../../components/ReactorComponent';
 import { UiAnchors } from '../../resources/UiAnchors';
 import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { PowerSystem } from '../PowerSystem';
 
 const REACTOR_PANEL_X = 4;
 const REACTOR_PANEL_W = 58;
@@ -36,12 +36,10 @@ const SYS_ABBREV: Record<string, string> = {
 export class PowerPanelRenderSystem {
   private readonly renderer: IRenderer;
   private readonly input: IInput;
-  private readonly powerSystem: PowerSystem;
 
-  constructor(renderer: IRenderer, input: IInput, powerSystem: PowerSystem) {
-    this.renderer    = renderer;
-    this.input       = input;
-    this.powerSystem = powerSystem;
+  constructor(renderer: IRenderer, input: IInput) {
+    this.renderer = renderer;
+    this.input    = input;
   }
 
   update(world: IWorld): void {
@@ -50,12 +48,12 @@ export class PowerPanelRenderSystem {
     const reactor = world.get(player.entity, Reactor);
     if (reactor === undefined) return;
 
-    this.drawSystemColumns(world, player.entity);
+    this.drawSystemColumns(world);
     this.drawReactor(world, reactor);
     this.drawEnergyFlowLine();
   }
 
-  private drawSystemColumns(world: IWorld, playerShip: number): void {
+  private drawSystemColumns(world: IWorld): void {
     const { height: canvasH } = this.renderer.getCanvasSize();
     const sysY0 = canvasH - BOTTOM_HUD_H + 6;
     const mouse = this.input.getMousePosition();
@@ -63,7 +61,7 @@ export class PowerPanelRenderSystem {
     // Separator between crew roster and system panel.
     this.renderer.drawLine(SYSPANEL_X, sysY0 - 14, SYSPANEL_X + SYSPANEL_W, sysY0 - 14, UI_PANEL_BORDER, 1);
 
-    const systems = this.powerSystem.getPlayerSystems(world, playerShip);
+    const systems = playerPanelSystems(world).map(({ system }) => system);
     world.resource(UiAnchors)['systems'] = {
       x: SYSPANEL_X, y: sysY0,
       w: Math.max(SYSTEM_COL_W, systems.length * SYSTEM_COL_W),

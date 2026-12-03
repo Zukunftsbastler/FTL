@@ -17,8 +17,6 @@ import { WeaponBarRenderSystem } from './render/WeaponBarRenderSystem';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
-import type { PowerSystem } from './PowerSystem';
-import type { TargetingSystem } from './TargetingSystem';
 
 /**
  * Draws the combat scene by running the render layers in a fixed order (back to front).
@@ -49,8 +47,6 @@ export class RenderSystem {
   constructor(
     renderer: IRenderer,
     input: IInput,
-    targeting: TargetingSystem,
-    power: PowerSystem,
   ) {
     this.renderer   = renderer;
     this.background = new BackgroundRenderSystem(renderer);
@@ -63,10 +59,10 @@ export class RenderSystem {
     this.shields    = new ShieldRenderSystem(renderer);
     this.topBar     = new TopBarRenderSystem(renderer, this.hudLayout);
     this.roster     = new CrewRosterRenderSystem(renderer);
-    this.powerPanel = new PowerPanelRenderSystem(renderer, input, power);
+    this.powerPanel = new PowerPanelRenderSystem(renderer, input);
     this.skillSheet = new CrewSkillSheetRenderSystem(renderer);
-    this.weaponBar  = new WeaponBarRenderSystem(renderer, targeting, power);
-    this.tooltips   = new TooltipRenderSystem(renderer, input, targeting, power);
+    this.weaponBar  = new WeaponBarRenderSystem(renderer);
+    this.tooltips   = new TooltipRenderSystem(renderer, input);
   }
 
   update(world: IWorld): void {

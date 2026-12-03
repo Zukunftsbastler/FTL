@@ -34,13 +34,17 @@ export class CombatScene implements Scene {
 
     // ── Input ── every system consumes the clicks it handles, so HUD and targeting come
     // first and the "click into the ship" systems only see clicks nobody else claimed.
-    s.targeting.update(world);    // weapon boxes + targeting mode (left/right-click)
-    s.power.update(world);        // power panel (left/right-click)
+    s.targeting.update(world);    // weapon boxes + targeting mode (→ WeaponPower/TargetRequest)
+    s.power.update(world);        // power panel (left/right-click → SystemPowerRequest)
     s.doors.update(world);        // toggle own doors (left-click)
     s.selection.update(world);    // crew selection (left-click)
     s.movement.update(world);     // crew movement (right-click + A*)
     s.teleport.update(world);     // teleport selected crew ('T')
     s.drones.update(world);       // deploy drones ('D') + drone AI
+
+    // ── Player orders: intents emitted last frame by the input systems above ──
+    s.powerAllocation.update(world);
+    s.weaponCommands.update(world);
 
     // ── Simulation ──
     s.zoltan.update(world);       // Zoltan +1 free power to the occupied room's system

@@ -77,6 +77,20 @@ Events live in `src/game/events/`, one per file (interface + key):
 | `RoomHit` | ProjectileSystem | ExplosionSystem, RoomRenderSystem (flash), TutorialTriggerSystem |
 | `BeamFired` | CombatSystem | CombatFxRenderSystem (beam line) |
 
+### Intents: input asks, logic decides
+Input systems do not change game state. They emit an intent (`src/game/intents/`, same
+mechanism as events) and a logic system executes it during the next frame, checking whether
+it is allowed. The same path works for AI and tests: emit the intent, run the logic system.
+
+| Intent | Emitted by (input) | Executed by (logic) |
+|--------|--------------------|---------------------|
+| `SystemPowerRequest` | PowerPanelInputSystem | PowerAllocationSystem |
+| `WeaponPowerRequest` | TargetingSystem | WeaponCommandSystem |
+| `WeaponTargetRequest` | TargetingSystem | WeaponCommandSystem |
+
+Pure UI state (which weapon is waiting for a target) lives in a resource (`Targeting`), so
+render layers read it without a reference to the input system.
+
 The one-frame delay keeps the result independent of system order. State that must persist
 (e.g. a shot's MISS marker) belongs in a component, not in an event.
 
@@ -90,6 +104,7 @@ globals. `main.ts` sets all of them at startup; tests use `createTestWorld()` (t
 | `Settings` | `GameSettings` | session | difficulty, tutorials on/off |
 | `Tutorial` | `TutorialState` | session | shown ids, open modal, queue — change via `logic/Tutorials.ts` |
 | `UiAnchors` | `UiAnchorMap` | rewritten each frame | screen rects tutorials point at |
+| `Targeting` | `TargetingState` | session | weapon waiting for a target click |
 
 ## 4. Rendering API (Canvas 2D Wrapper)
 The Renderer is strictly for drawing. It should primarily be called by dedicated Render Systems or UI Systems, not by gameplay logic systems.

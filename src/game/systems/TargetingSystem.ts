@@ -1,221 +1,124 @@
-import { TILE_SIZE }      from '../constants';
+import { TILE_SIZE } from '../constants';
 import { WEAPON_BOX_H, WEAPON_BOX_MARGIN, WEAPON_BOX_W, computeWeaponBar } from '../logic/CombatLayout';
 import { Position } from '../components/PositionComponent';
 import { Room } from '../components/RoomComponent';
-import { System } from '../components/SystemComponent';
-import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
-import { findPlayerShip, findEnemyShip, ownedBy } from '../logic/ShipQueries';
-import { enqueueTutorial, showTutorial } from '../logic/Tutorials';
+import { WeaponPowerRequest } from '../intents/WeaponPowerRequest';
+import { WeaponTargetRequest } from '../intents/WeaponTargetRequest';
+import { canPowerWeapon, playerWeapons, type PlayerWeapon } from '../logic/PlayerWeapons';
+import { findEnemyShip, ownedBy } from '../logic/ShipQueries';
+import { enqueueTutorial } from '../logic/Tutorials';
+import { Targeting } from '../resources/TargetingState';
 import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 
 /**
- * Manages the two-step weapon targeting interaction:
- *   Step 1. Left-click a weapon box at the bottom of the screen → enter targeting mode.
- *   Step 2. Left-click an enemy room → set weapon.targetRoomEntity; exit targeting mode.
- *           Left-click anywhere else (or right-click) → cancel targeting.
+ * Weapon bar input and the two-step targeting interaction:
+ *   - Left-click an unpowered weapon box → WeaponPowerRequest(on).
+ *   - Left-click a powered weapon box → enter (or leave) targeting mode.
+ *   - In targeting mode, left-click an enemy room → WeaponTargetRequest; any click ends the mode.
+ *   - Right-click a weapon box → WeaponPowerRequest(off); right-click elsewhere cancels targeting.
  *
- * The "selected weapon entity" state is kept here (not in a component) because it is
- * purely UI state that does not need to participate in ECS queries.
+ * Orders are executed by WeaponCommandSystem. The targeting mode itself is UI state in the
+ * `Targeting` resource (WeaponBarRenderSystem highlights the selected box).
  */
 export class TargetingSystem {
   private readonly input: IInput;
   private readonly renderer: IRenderer;
-
-  /** The weapon entity currently awaiting a target click, or null if idle. */
-  private selectedWeaponEntity: Entity | null = null;
 
   constructor(input: IInput, renderer: IRenderer) {
     this.input    = input;
     this.renderer = renderer;
   }
 
-  /** Exposed so WeaponBarRenderSystem can highlight the selected weapon box. */
-  getSelectedWeaponEntity(): Entity | null {
-    return this.selectedWeaponEntity;
-  }
-
   update(world: IWorld): void {
-    const leftClick  = this.input.isMouseJustPressed(0);
-    const rightClick = this.input.isMouseJustPressed(2);
-    const mouse      = this.input.getMousePosition();
+    const targeting = world.resource(Targeting);
+    const weapons   = playerWeapons(world);
+    // A weapon that was sold, destroyed or unequipped cannot stay selected.
+    if (targeting.selectedWeapon !== null && !weapons.some((w) => w.entity === targeting.selectedWeapon)) {
+      targeting.selectedWeapon = null;
+    }
+    const hovered = this.weaponUnderMouse(weapons);
 
-    const { width: canvasW, height: canvasH } = this.renderer.getCanvasSize();
-    const playerWeapons = this.getPlayerWeapons(world);
-    const bar           = computeWeaponBar(playerWeapons.length, canvasW, canvasH);
-    const boxBaseY      = bar.y;
-    const weaponStartX  = bar.startX;
+    this.updateCursor(world, hovered, targeting.selectedWeapon !== null);
 
-    // ── Cursor (runs every frame before any click guard) ─────────────────────
-    this.updateCursor(world, playerWeapons, boxBaseY, weaponStartX, mouse);
-
-    // ── Right-click on weapon box: power it OFF ───────────────────────────────
-    if (rightClick) {
-      for (let i = 0; i < playerWeapons.length; i++) {
-        const bx = weaponStartX + i * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
-        if (
-          mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W &&
-          mouse.y >= boxBaseY && mouse.y <= boxBaseY + WEAPON_BOX_H
-        ) {
-          const [entity, weapon] = playerWeapons[i];
-          // Right-click always powers OFF and cancels targeting for this weapon.
-          weapon.userPowered = false;
-          if (this.selectedWeaponEntity === entity) {
-            this.selectedWeaponEntity = null;
-          }
-          this.input.consumeMouse(2);
-          return;
-        }
-      }
-      // Right-click elsewhere: cancel active targeting mode. If targeting was active, the click
-      // was meant as "cancel" and must not also send the selected crew somewhere.
-      if (this.selectedWeaponEntity !== null) {
-        this.selectedWeaponEntity = null;
+    if (this.input.isMouseJustPressed(2)) {
+      if (hovered !== null) {
+        world.emit(WeaponPowerRequest, { weaponEntity: hovered.entity, on: false });
+        if (targeting.selectedWeapon === hovered.entity) targeting.selectedWeapon = null;
+        this.input.consumeMouse(2);
+      } else if (targeting.selectedWeapon !== null) {
+        // The right-click meant "cancel" and must not also send the selected crew somewhere.
+        targeting.selectedWeapon = null;
         this.input.consumeMouse(2);
       }
       return;
     }
 
-    if (!leftClick) return;
+    if (!this.input.isMouseJustPressed(0)) return;
 
-    // ── Left-click on a weapon UI box ─────────────────────────────────────────
-    for (let i = 0; i < playerWeapons.length; i++) {
-      const bx = weaponStartX + i * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
-      if (
-        mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W &&
-        mouse.y >= boxBaseY && mouse.y <= boxBaseY + WEAPON_BOX_H
-      ) {
-        const [entity, weapon] = playerWeapons[i];
-
-        if (!weapon.userPowered) {
-          // Unpowered: attempt to power ON by drawing from the WEAPONS pool.
-          const pool = this.getWeaponSystemPower(world);
-          const usedByOthers = playerWeapons.reduce(
-            (sum, [, w]) => sum + (w.userPowered ? w.powerRequired : 0), 0,
-          );
-          if (weapon.powerRequired <= pool - usedByOthers) {
-            weapon.userPowered = true;
-            enqueueTutorial(world, 'tut_weapon_activate',
-              'Weapon powered on! Click it again (LMB) to activate its targeting system and select an enemy room to fire at.',
-              'INFO', 'weapons');
-          }
-          // Do not enter targeting mode on the power-on click.
-        } else {
-          // Already powered: Left-click enters / toggles targeting mode.
-          const wasIdle = this.selectedWeaponEntity === null;
-          this.selectedWeaponEntity = this.selectedWeaponEntity === entity ? null : entity;
-          if (wasIdle && this.selectedWeaponEntity === entity) {
-            enqueueTutorial(world, 'tut_target_select',
-              'Targeting active! Click on a room inside the enemy ship to set it as the target.',
-              'INFO');
-          }
-        }
-        this.input.consumeMouse(0);
-        return;
-      }
-    }
-
-    // ── Step 2: when in targeting mode, click an enemy room ──────────────────
-    if (this.selectedWeaponEntity !== null) {
-      const targetEntity = this.getEnemyRoomAtMouse(world, mouse.x, mouse.y);
-      if (targetEntity !== null) {
-        const weapon = world.get(this.selectedWeaponEntity, Weapon);
-        if (weapon !== undefined) {
-          weapon.targetRoomEntity = targetEntity;
-          showTutorial(world, 'tut_sensors',
-            'Room targeted. Upgrading your Sensors system reveals enemy crew positions so you can target occupied rooms for maximum crew damage.',
+    if (hovered !== null) {
+      if (!hovered.weapon.userPowered) {
+        // The power-on click does not enter targeting mode.
+        world.emit(WeaponPowerRequest, { weaponEntity: hovered.entity, on: true });
+      } else {
+        const wasIdle = targeting.selectedWeapon === null;
+        targeting.selectedWeapon = targeting.selectedWeapon === hovered.entity ? null : hovered.entity;
+        if (wasIdle && targeting.selectedWeapon !== null) {
+          enqueueTutorial(world, 'tut_target_select',
+            'Targeting active! Click on a room inside the enemy ship to set it as the target.',
             'INFO');
         }
       }
-      // Regardless of hit or miss, exit targeting mode after the click.
-      // The click belonged to targeting, so crew selection must not react to it.
-      this.selectedWeaponEntity = null;
+      this.input.consumeMouse(0);
+      return;
+    }
+
+    if (targeting.selectedWeapon !== null) {
+      const mouse = this.input.getMousePosition();
+      const room  = this.enemyRoomAt(world, mouse.x, mouse.y);
+      if (room !== null) {
+        world.emit(WeaponTargetRequest, { weaponEntity: targeting.selectedWeapon, roomEntity: room });
+      }
+      // Hit or miss, the click belonged to targeting: leave the mode, crew selection must not react.
+      targeting.selectedWeapon = null;
       this.input.consumeMouse(0);
     }
   }
 
-  // ── Cursor management ─────────────────────────────────────────────────────
-
-  private updateCursor(
-    world: IWorld,
-    playerWeapons: Array<[Entity, WeaponComponent]>,
-    boxBaseY: number,
-    weaponStartX: number,
-    mouse: { x: number; y: number },
-  ): void {
-    // In targeting mode the entire canvas becomes a crosshair.
-    if (this.selectedWeaponEntity !== null) {
+  private updateCursor(world: IWorld, hovered: PlayerWeapon | null, targetingActive: boolean): void {
+    if (targetingActive) {
       this.input.setCursor('crosshair');
-      return;
+    } else if (hovered !== null) {
+      const usable = hovered.weapon.userPowered || canPowerWeapon(world, hovered.weapon);
+      this.input.setCursor(usable ? 'pointer' : 'not-allowed');
     }
+  }
 
-    // Hovering a weapon box?
-    for (let i = 0; i < playerWeapons.length; i++) {
-      const bx = weaponStartX + i * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
-      if (
-        mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W &&
-        mouse.y >= boxBaseY && mouse.y <= boxBaseY + WEAPON_BOX_H
-      ) {
-        const [, weapon] = playerWeapons[i];
-        if (weapon.userPowered) {
-          // Powered → left-click will enter targeting mode.
-          this.input.setCursor('pointer');
-        } else {
-          // Can we afford to power this weapon on?
-          const pool = this.getWeaponSystemPower(world);
-          const used = playerWeapons.reduce(
-            (s, [, w]) => s + (w.userPowered ? w.powerRequired : 0), 0,
-          );
-          this.input.setCursor(weapon.powerRequired <= pool - used ? 'pointer' : 'not-allowed');
-        }
-        return;
+  private weaponUnderMouse(weapons: PlayerWeapon[]): PlayerWeapon | null {
+    const { width, height } = this.renderer.getCanvasSize();
+    const bar   = computeWeaponBar(weapons.length, width, height);
+    const mouse = this.input.getMousePosition();
+    for (let i = 0; i < weapons.length; i++) {
+      const bx = bar.startX + i * (WEAPON_BOX_W + WEAPON_BOX_MARGIN);
+      if (mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W &&
+          mouse.y >= bar.y && mouse.y <= bar.y + WEAPON_BOX_H) {
+        return weapons[i];
       }
     }
+    return null;
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  /** Returns [entity, WeaponComponent] pairs for all player-owned weapons, in entity-ID order. */
-  getPlayerWeapons(world: IWorld): Array<[Entity, WeaponComponent]> {
-    const playerEntity = findPlayerShip(world)?.entity ?? null;
-    if (playerEntity === null) return [];
-
-    const result: Array<[Entity, WeaponComponent]> = [];
-    for (const entity of ownedBy(world, playerEntity, [Weapon])) {
-      const weapon = world.get(entity, Weapon);
-      if (weapon !== undefined) result.push([entity, weapon]);
-    }
-    // Stable insertion-order (entity IDs are assigned sequentially).
-    result.sort(([a], [b]) => a - b);
-    return result;
-  }
-
-  /** Returns the current power allocated to the player's WEAPONS system, or 0 if absent. */
-  private getWeaponSystemPower(world: IWorld): number {
-    const playerEntity = findPlayerShip(world)?.entity ?? null;
-    if (playerEntity === null) return 0;
-    for (const entity of ownedBy(world, playerEntity, [System])) {
-      const sys = world.get(entity, System);
-      if (sys?.type === 'WEAPONS') return sys.currentPower;
-    }
-    return 0;
-  }
-
-  private getEnemyRoomAtMouse(world: IWorld, mx: number, my: number): Entity | null {
-    const enemyShipEntity = findEnemyShip(world)?.entity ?? null;
-    if (enemyShipEntity === null) return null;
-
-    for (const entity of ownedBy(world, enemyShipEntity, [Room, Position])) {
+  private enemyRoomAt(world: IWorld, mx: number, my: number): Entity | null {
+    const enemy = findEnemyShip(world);
+    if (enemy === null) return null;
+    for (const entity of ownedBy(world, enemy.entity, [Room, Position])) {
       const pos  = world.get(entity, Position);
       const room = world.get(entity, Room);
       if (pos === undefined || room === undefined) continue;
-
-      const right  = pos.x + room.width  * TILE_SIZE;
-      const bottom = pos.y + room.height * TILE_SIZE;
-
-      if (mx >= pos.x && mx < right && my >= pos.y && my < bottom) {
+      if (mx >= pos.x && mx < pos.x + room.width * TILE_SIZE &&
+          my >= pos.y && my < pos.y + room.height * TILE_SIZE) {
         return entity;
       }
     }

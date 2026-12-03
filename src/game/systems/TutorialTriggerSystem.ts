@@ -8,6 +8,8 @@ import { System } from '../components/SystemComponent';
 import { Weapon } from '../components/WeaponComponent';
 import { RoomHit } from '../events/RoomHitEvent';
 import { ShieldHit } from '../events/ShieldHitEvent';
+import { WeaponPowerRequest } from '../intents/WeaponPowerRequest';
+import { WeaponTargetRequest } from '../intents/WeaponTargetRequest';
 import { Run } from '../resources/RunState';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
@@ -17,7 +19,7 @@ import type { WeaponType } from '../data/WeaponType';
 /**
  * Decides WHEN a tutorial modal appears; TutorialSystem decides how it is shown.
  * All tutorial texts that react to game situations live here, one method per scene.
- * (TargetingSystem still triggers its own weapon-activation steps.)
+ * (TargetingSystem still opens the targeting-mode hint, which is pure UI state.)
  */
 export class TutorialTriggerSystem {
   /** Player system entities that were damaged last frame — detects "just repaired". */
@@ -49,6 +51,7 @@ export class TutorialTriggerSystem {
 
   /** Per-frame combat triggers. Run after the simulation systems. */
   updateCombat(world: IWorld): void {
+    this.orderTriggers(world);
     this.weaponTriggers(world);
     this.hazardTriggers(world);
     this.systemTriggers(world);
@@ -90,6 +93,22 @@ export class TutorialTriggerSystem {
   }
 
   // ── Combat helpers ──────────────────────────────────────────────────────────
+
+  /** Reactions to the player's weapon orders (run after WeaponCommandSystem executed them). */
+  private orderTriggers(world: IWorld): void {
+    const poweredOn = world.read(WeaponPowerRequest)
+      .some((req) => req.on && world.get(req.weaponEntity, Weapon)?.userPowered === true);
+    if (poweredOn) {
+      enqueueTutorial(world, 'tut_weapon_activate',
+        'Weapon powered on! Click it again (LMB) to activate its targeting system and select an enemy room to fire at.',
+        'INFO', 'weapons');
+    }
+    if (world.read(WeaponTargetRequest).length > 0) {
+      showTutorial(world, 'tut_sensors',
+        'Room targeted. Upgrading your Sensors system reveals enemy crew positions so you can target occupied rooms for maximum crew damage.',
+        'INFO');
+    }
+  }
 
   /** Shield/missile lessons. Weapon names and anchors come from what is actually equipped. */
   private weaponTriggers(world: IWorld): void {

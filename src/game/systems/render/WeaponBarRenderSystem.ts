@@ -5,14 +5,13 @@ import {
   computeWeaponBar,
   weaponBoxX,
 } from '../../logic/CombatLayout';
-import { findPlayerShip } from '../../logic/ShipQueries';
-import { SYSPANEL_X, SYSTEM_COL_W } from '../PowerSystem';
+import { playerWeapons } from '../../logic/PlayerWeapons';
+import { SYSPANEL_X, SYSTEM_COL_W, playerPanelSystems } from '../../logic/PowerPanel';
+import { Targeting } from '../../resources/TargetingState';
 import { weaponDisplayName } from './WeaponName';
 import { UiAnchors } from '../../resources/UiAnchors';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
-import type { PowerSystem } from '../PowerSystem';
-import type { TargetingSystem } from '../TargetingSystem';
 
 const NAME_FONT        = '11px monospace';
 const NAME_COLOR       = '#ccddff';
@@ -29,24 +28,20 @@ const PAD              = 8;
  */
 export class WeaponBarRenderSystem {
   private readonly renderer: IRenderer;
-  private readonly targetingSystem: TargetingSystem;
-  private readonly powerSystem: PowerSystem;
 
-  constructor(renderer: IRenderer, targetingSystem: TargetingSystem, powerSystem: PowerSystem) {
-    this.renderer        = renderer;
-    this.targetingSystem = targetingSystem;
-    this.powerSystem     = powerSystem;
+  constructor(renderer: IRenderer) {
+    this.renderer = renderer;
   }
 
   update(world: IWorld): void {
-    const weapons = this.targetingSystem.getPlayerWeapons(world);
+    const weapons = playerWeapons(world).map(({ entity, weapon }) => [entity, weapon] as const);
     if (weapons.length === 0) return;
 
     const { width, height } = this.renderer.getCanvasSize();
     const bar = computeWeaponBar(weapons.length, width, height);
     world.resource(UiAnchors)['weapons'] = { x: bar.startX, y: bar.y, w: bar.totalW, h: WEAPON_BOX_H };
 
-    const selected   = this.targetingSystem.getSelectedWeaponEntity();
+    const selected   = world.resource(Targeting).selectedWeapon;
     const chargeBarY = bar.y + WEAPON_BOX_H - PAD - CHARGE_H;
     const chargeBarW = WEAPON_BOX_W - PAD * 2;
     const ctx        = this.renderer.getContext();
@@ -88,9 +83,7 @@ export class WeaponBarRenderSystem {
 
   /** Lines from the bottom of the WEAPONS system column to each weapon box. */
   private drawPowerLines(world: IWorld, powered: boolean[], startX: number, boxY: number, canvasH: number): void {
-    const player = findPlayerShip(world);
-    if (player === null) return;
-    const wSysIdx = this.powerSystem.getPlayerSystems(world, player.entity).findIndex((s) => s.type === 'WEAPONS');
+    const wSysIdx = playerPanelSystems(world).findIndex(({ system }) => system.type === 'WEAPONS');
     if (wSysIdx < 0) return;
 
     const colX   = SYSPANEL_X + wSysIdx * SYSTEM_COL_W + Math.round(SYSTEM_COL_W / 2);

@@ -19,7 +19,8 @@ import { MapSystem } from '../systems/MapSystem';
 import { MovementSystem } from '../systems/MovementSystem';
 import { OxygenSystem } from '../systems/OxygenSystem';
 import { ParticleSystem } from '../systems/ParticleSystem';
-import { PowerSystem } from '../systems/PowerSystem';
+import { PowerAllocationSystem } from '../systems/PowerAllocationSystem';
+import { PowerPanelInputSystem } from '../systems/PowerPanelInputSystem';
 import { ProjectileRenderSystem } from '../systems/ProjectileRenderSystem';
 import { ProjectileSystem } from '../systems/ProjectileSystem';
 import { RenderSystem } from '../systems/RenderSystem';
@@ -34,6 +35,7 @@ import { TutorialSystem } from '../systems/TutorialSystem';
 import { TutorialTriggerSystem } from '../systems/TutorialTriggerSystem';
 import { UpgradeSystem } from '../systems/UpgradeSystem';
 import { VictorySystem } from '../systems/VictorySystem';
+import { WeaponCommandSystem } from '../systems/WeaponCommandSystem';
 import { ZoltanPowerSystem } from '../systems/ZoltanPowerSystem';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
@@ -47,13 +49,16 @@ import type { SceneRouter } from './SceneRouter';
 export interface GameSystems {
   // ── Input-driven combat systems ──
   readonly targeting:  TargetingSystem;
-  readonly power:      PowerSystem;
+  readonly power:      PowerPanelInputSystem;
   readonly doors:      DoorSystem;
   readonly selection:  SelectionSystem;
   readonly movement:   MovementSystem;
   readonly teleport:   TeleportSystem;
   readonly drones:     DroneControlSystem;
   readonly cloaking:   CloakingSystem;
+  // ── Player orders (execute the intents the input systems emitted) ──
+  readonly powerAllocation: PowerAllocationSystem;
+  readonly weaponCommands:  WeaponCommandSystem;
   // ── Simulation ──
   readonly shipLayout: ShipLayoutSystem;
   readonly zoltan:     ZoltanPowerSystem;
@@ -101,12 +106,12 @@ export function createGameSystems(
   const targeting   = new TargetingSystem(input, renderer);
   const projectiles = new ProjectileSystem();
   const combat      = new CombatSystem();
-  const power       = new PowerSystem(input, renderer);
+  const power       = new PowerPanelInputSystem(input, renderer);
   const drones      = new DroneControlSystem(input);
   const map         = new MapSystem();
   const particles   = new ParticleSystem(renderer);
   const explosions  = new ExplosionSystem();
-  const render      = new RenderSystem(renderer, input, targeting, power);
+  const render      = new RenderSystem(renderer, input);
 
   return {
     targeting,
@@ -117,6 +122,8 @@ export function createGameSystems(
     teleport:   new TeleportSystem(input),
     drones,
     cloaking:   new CloakingSystem(input),
+    powerAllocation: new PowerAllocationSystem(),
+    weaponCommands:  new WeaponCommandSystem(),
     shipLayout: new ShipLayoutSystem(),
     zoltan:     new ZoltanPowerSystem(),
     evasion:    new EvasionSystem(),

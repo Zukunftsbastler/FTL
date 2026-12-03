@@ -7,7 +7,8 @@ import {
   weaponBoxX,
 } from '../../logic/CombatLayout';
 import { findPlayerShip, ownedBy } from '../../logic/ShipQueries';
-import { SYSPANEL_X, SYSTEM_COL_W } from '../PowerSystem';
+import { playerWeapons } from '../../logic/PlayerWeapons';
+import { SYSPANEL_X, SYSTEM_COL_W, playerPanelSystems } from '../../logic/PowerPanel';
 import { findWeaponTemplate } from './WeaponName';
 import { Crew } from '../../components/CrewComponent';
 import { Position } from '../../components/PositionComponent';
@@ -17,8 +18,6 @@ import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 import type { WeaponComponent } from '../../components/WeaponComponent';
-import type { PowerSystem } from '../PowerSystem';
-import type { TargetingSystem } from '../TargetingSystem';
 
 const CREW_HOVER_RADIUS = 14;
 
@@ -44,14 +43,10 @@ const SYSTEM_DESCRIPTION: Record<string, string> = {
 export class TooltipRenderSystem {
   private readonly renderer: IRenderer;
   private readonly input: IInput;
-  private readonly targetingSystem: TargetingSystem;
-  private readonly powerSystem: PowerSystem;
 
-  constructor(renderer: IRenderer, input: IInput, targetingSystem: TargetingSystem, powerSystem: PowerSystem) {
-    this.renderer        = renderer;
-    this.input           = input;
-    this.targetingSystem = targetingSystem;
-    this.powerSystem     = powerSystem;
+  constructor(renderer: IRenderer, input: IInput) {
+    this.renderer = renderer;
+    this.input    = input;
   }
 
   update(world: IWorld): void {
@@ -65,22 +60,20 @@ export class TooltipRenderSystem {
 
   private weaponCard(world: IWorld, mouse: Point): Card | null {
     const { width, height } = this.renderer.getCanvasSize();
-    const weapons = this.targetingSystem.getPlayerWeapons(world);
+    const weapons = playerWeapons(world);
     const bar     = computeWeaponBar(weapons.length, width, height);
     for (let i = 0; i < weapons.length; i++) {
       const bx = weaponBoxX(bar.startX, i);
       if (mouse.x >= bx && mouse.x <= bx + WEAPON_BOX_W && mouse.y >= bar.y && mouse.y <= bar.y + WEAPON_BOX_H) {
-        return this.buildWeaponCard(weapons[i][1]);
+        return this.buildWeaponCard(weapons[i].weapon);
       }
     }
     return null;
   }
 
   private systemColumnCard(world: IWorld, mouse: Point): Card | null {
-    const player = findPlayerShip(world);
-    if (player === null) return null;
     const sysY0   = this.renderer.getCanvasSize().height - BOTTOM_HUD_H + 6;
-    const systems = this.powerSystem.getPlayerSystems(world, player.entity);
+    const systems = playerPanelSystems(world).map(({ system }) => system);
     for (let i = 0; i < systems.length; i++) {
       const colX = SYSPANEL_X + i * SYSTEM_COL_W;
       if (mouse.x >= colX && mouse.x < colX + SYSTEM_COL_W && mouse.y >= sysY0 && mouse.y < sysY0 + BOTTOM_HUD_H) {
