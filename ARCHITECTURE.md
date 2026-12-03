@@ -30,14 +30,17 @@ Game content is never hardcoded. All ships, weapons, crew stats, and text events
 The User Interface (Canvas drawing, button clicks) must be completely decoupled from the game logic. 
 * The UI reads Component data to draw the screen (e.g., reading a `RoomComponent` to draw an oxygen bar).
 * The UI sends generic actions (e.g., `Action.FIRE_WEAPON`) to an Event Bus or Input Queue. It never calls `CombatSystem.fire()` directly.
-* All interface colours, font sizes, spacing and panel styles come from `src/engine/ui/Theme.ts` (`COLOR`, `font()`, `SPACE`, `PANEL`, `CONTROL`). Never write a font string or a UI colour literal; `tests/engine/ThemeUsage.test.ts` fails the build if you do. World art (hulls, planets, crew bodies, explosions) may keep its own palettes.
+* All interface colours, font sizes, spacing and panel styles come from `src/engine/ui/Theme.ts` (`COLOR`, `font()`, `SPACE`, `PANEL`, `CONTROL`). Never write a font string or a UI colour literal; `tests/engine/ThemeUsage.test.ts` fails the build if you do. World art (`src/game/art`, planets, explosions) may keep its own palettes (`art/ArtPalette.ts`).
+* Pictures are SVG: builders in `src/game/art` return markup, `engine/svg/SvgRaster` turns it into cached bitmaps. Text and values that change every frame (bars, pips, charge) stay canvas-drawn on top.
 
 ## 4. Directory Structure
 ```text
 /src
   /engine        # The generic game framework: ECS (World, typed keys, events, resources),
                  # Renderer, Input, Time, Viewport.
-    /ui          # Theme tokens, UIRenderer (panels, pills, buttons), LayoutEngine.
+    /svg         # SVG string builders, SvgRaster (SVG → cached bitmaps), drawSvg.
+    /ui          # Theme tokens, SvgPlate (the panel plates), UIRenderer (panels, pills,
+                 # buttons), LayoutEngine.
   /game          # FTL-specific logic.
     /components  # Pure data (e.g., Crew, Shield, Room).
     /resources   # World-wide state (Run, Settings, Tutorial, Targeting, UiAnchors).
@@ -47,8 +50,10 @@ The User Interface (Canvas drawing, button clicks) must be completely decoupled 
     /systems     # Per-frame logic (CombatSystem, OxygenSystem …); /render draws the combat view.
     /scenes      # One scene per game state; the router switches between them.
     /ui          # Screens (Hangar, Star map, Store, Event …): draw and return an action.
-    /world       # Factories and generators (ShipFactory, hull, planets, backgrounds).
-    /vfx         # Shader effects (explosions, shields).
+    /art         # Pictures as pure SVG builders (ships, crew, icons, beacons, shots, drones,
+                 # HUD pictograms) and ArtSprites, which draws them through SvgRaster.
+    /world       # Factories and generators (ShipFactory, planets, backgrounds, sectors).
+    /vfx         # Shader effects (explosions).
     /data        # TypeScript types mirroring the JSON schemas.
   /utils         # AssetLoader, Pathfinder (A* for crew).
 /data            # JSON files (ships.json, weapons.json, events.json …).

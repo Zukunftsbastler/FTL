@@ -136,7 +136,8 @@ comments are the source of truth); this table only says what is there.
 | `clear(color)` | Fill the canvas; once per frame |
 | `drawRect`, `drawCircle`, `drawEllipse`, `drawPolygon`, `drawLine` | Primitives (filled or stroked) |
 | `drawSprite(assetId, …)` | Image loaded by `AssetLoader`, optional rotation |
-| `drawCanvas(canvas, x, y)` | Pre-rendered canvas (WebGL hulls, planets, backgrounds) |
+| `drawCanvas(canvas, x, y, w?, h?)` | Pre-rendered canvas (SVG art from `SvgRaster`, planets, backgrounds) |
+| `drawCanvasRotated(canvas, cx, cy, w, h, angle)` | The same, centred and rotated (shots, drones) |
 | `drawText`, `drawTextWrapped` | Text; fonts always from `Theme.font()` |
 | `measureText`, `countWrappedLines` | Measure text before laying it out |
 | `drawTooltip`, `drawTooltipCard` | Tooltips that wrap and stay on screen; draw them last |
@@ -147,7 +148,16 @@ Coordinates are logical pixels. Windows smaller than `MIN_VIEW_W × MIN_VIEW_H`
 (`src/engine/Viewport.ts`, 1460 × 820) get a larger logical size that is shown scaled down;
 `Renderer.resize` and `Input.setViewScale` (called from `main.ts`) handle the mapping, so game
 code never sees window pixels. Colours, font sizes, spacing and panel styles come from
-`src/engine/ui/Theme.ts`; panels, pills and buttons are drawn with `engine/ui/UIRenderer`.
+`src/engine/ui/Theme.ts`; panels, pills and buttons are drawn with `engine/ui/UIRenderer`,
+which draws them as SVG plates (`engine/ui/SvgPlate`).
+
+### SVG art
+`engine/svg/Svg.ts` builds SVG markup as strings (pure, testable without a DOM).
+`engine/svg/SvgRaster.ts` decodes markup into bitmaps once per key, at the screen's pixel density
+(`setScale(dpr × view scale)` from `main.ts`), and keeps up to 600 of them (least recently used
+go first). `get(key, build)` returns `null` while a picture decodes, so callers draw a stand-in
+or nothing for that frame; `preload(entries)` decodes a list up front. `drawSvg(renderer, key,
+build, x, y, w?, h?)` combines both.
 
 ## 5. Input System
 The Input system is polled; game code never registers DOM listeners. The contract is
