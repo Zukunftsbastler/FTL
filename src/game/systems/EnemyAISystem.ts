@@ -9,7 +9,7 @@ import { Position, type PositionComponent } from '../components/PositionComponen
 import { Room } from '../components/RoomComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
-import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
+import { crewFaction, ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import { findCrewPath } from '../logic/ShipPaths';
 import type { IWorld } from '../../engine/IWorld';
 import type { GridCoord } from '../data/GridCoord';
@@ -188,10 +188,11 @@ export class EnemyAISystem {
   // ── Crew AI ───────────────────────────────────────────────────────────────
 
   /**
-   * Runs three-priority AI for each enemy crew member:
+   * Runs four-priority AI for each enemy crew member:
    *   P1 (Self-Preservation) — HP < 25% → walk to MEDBAY (if powered).
-   *   P2 (Repair)            — one crew member walks to the most damaged room nobody is in.
-   *   P3 (Manning)           — stay at a station, else walk to the first unmanned one
+   *   P2 (Intruders)         — player boarders aboard → everyone else goes to fight them.
+   *   P3 (Repair)            — one crew member walks to the most damaged room nobody is in.
+   *   P4 (Manning)           — stay at a station, else walk to the first unmanned one
    *                            (MANNING_ORDER: PILOTING, ENGINES, WEAPONS).
    */
   private runCrewAI(world: IWorld, enemyShipEntity: number): void {
@@ -201,6 +202,7 @@ export class EnemyAISystem {
       .map((type) => this.findSystemRoom(world, enemyShipEntity, type))
       .filter((room): room is number => room !== null);
     const repairTarget = this.findMostDamagedRoom(world, enemyShipEntity);
+    const intruderRoom = this.findIntruderRoom(world, enemyShipEntity);
 
     // Determine which rooms are currently manned.
     const mannedRooms = this.getMannedRooms(world, enemyShipEntity);
@@ -226,9 +228,16 @@ export class EnemyAISystem {
         }
       }
 
-      // ── Priority 2: Repair ────────────────────────────────────────────────
-      // One crew member goes to the most damaged room if nobody is in it yet.
+      // ── Priority 2: Intruders ─────────────────────────────────────────────
+      // As in the original, the crew leave their stations to fight boarders.
       const here = this.roomAt(world, enemyShipEntity, pos);
+      if (intruderRoom !== null) {
+        if (here !== intruderRoom) this.sendCrewTo(world, enemyShipEntity, pathfinding, pos, intruderRoom);
+        continue;
+      }
+
+      // ── Priority 3: Repair ────────────────────────────────────────────────
+      // One crew member goes to the most damaged room if nobody is in it yet.
       if (repairTarget !== null && !mannedRooms.has(repairTarget)) {
         this.sendCrewTo(world, enemyShipEntity, pathfinding, pos, repairTarget);
         mannedRooms.add(repairTarget);
@@ -236,7 +245,7 @@ export class EnemyAISystem {
       }
       if (here !== null && here === repairTarget) continue; // keep repairing
 
-      // ── Priority 3: Manning ───────────────────────────────────────────────
+      // ── Priority 4: Manning ───────────────────────────────────────────────
       // Crew already at a station keep manning it; the others fill the first free one.
       if (here !== null && stationRooms.includes(here)) continue;
       const freeStation = stationRooms.find((room) => !mannedRooms.has(room));
@@ -272,6 +281,17 @@ export class EnemyAISystem {
   }
 
   // ── Room queries ──────────────────────────────────────────────────────────
+
+  /** A room of the ship where player boarders stand, or null if there are none. */
+  private findIntruderRoom(world: IWorld, shipEntity: number): number | null {
+    for (const crewEntity of ownedBy(world, shipEntity, [Crew, Position])) {
+      if (crewFaction(world, crewEntity) !== 'PLAYER') continue;
+      const pos = world.get(crewEntity, Position);
+      const room = pos === undefined ? null : this.roomAt(world, shipEntity, pos);
+      if (room !== null) return room;
+    }
+    return null;
+  }
 
   private findSystemRoom(
     world: IWorld,

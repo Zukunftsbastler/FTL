@@ -322,7 +322,7 @@ out of it. Each task is written so that one agent can take it on its own.
   previews drone parts and random weapons. Test: `EventData.test.ts` (schema keys, ids, ships,
   weapons, chances, pools only stand-alone), `EventChoices.test.ts`, `RewardApplier.test.ts`.
 
-### [x] P1-25 WebGL contexts leak (found in REVIEW_EXTENDED_ANALYSIS.md, E6)
+### [x] P1-25 WebGL contexts leak (found in REVIEW_EXTENDED_ANALYSIS.md, E6) — 37e7ac0
 - Background, Planet and Ship generators create a WebGL2 context per image and never release it;
   the Hangar regenerates its background on every resize frame. Browsers keep ~16 contexts and
   then drop the oldest, so ships and planets go blank.
@@ -334,7 +334,7 @@ out of it. Each task is written so that one agent can take it on its own.
   (`engine/ui/ResizeSettle`) and draws the old one stretched meanwhile. Checked in the browser:
   40 backgrounds in a row all keep their pixels. Test: `ResizeSettle.test.ts`.
 
-### [ ] P1-26 Boarding is incomplete (found in REVIEW_EXTENDED_ANALYSIS.md, E7)
+### [x] P1-26 Boarding is incomplete (found in REVIEW_EXTENDED_ANALYSIS.md, E7)
 - Our boarders on the enemy ship are not drawn (`CrewRenderSystem` skips crew standing on the
   enemy ship). Roster and repair bars go by `Owner` (where crew stand) instead of
   `crewFaction`: our boarders vanish from the roster, enemy boarders appear in it.
@@ -342,6 +342,18 @@ out of it. Each task is written so that one agent can take it on its own.
   teleporter cannot bring boarders back and scatters them over random rooms.
 - Fix as in the original: draw and list crew by faction; melee between crews in one room;
   undisturbed boarders damage the room's system; teleporter return and one target room.
+- **Done:** `logic/CrewVisibility` (`isCrewVisible`: our crew everywhere, enemy crew on our ship
+  or in a room with our boarders; `playerCrew` for the roster); the repair bars count only our
+  crew on our ship. New `CrewCombatSystem` (before CrewSystem): crews of both sides in one room
+  hit the weakest opponent for 6 HP/s × race combatDamage × (1 + 10 % per combat level) and
+  gain combat XP (1 per 10 damage); boarders alone in a system room break one bar per
+  5 s ÷ combatDamage. Enemy crew AI leaves its stations to fight boarders (priority after
+  self-preservation). Teleporter: 'T' sends the selected crew in the pad to the enemy room under
+  the cursor (random if none), one tile each, and brings selected boarders back once recharged.
+  `logic/ShipRooms` (`roomAt`, `roomTileCentres`) for the new code; the three older private
+  room lookups stay for the Housekeeping pass. In one browser run a return press did not
+  bring the boarder home and could not be reproduced afterwards (two later runs and the unit
+  test work). Enemy boarding parties are not part of this task. Test: `Boarding.test.ts`.
 
 ---
 

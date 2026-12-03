@@ -1,3 +1,4 @@
+import { crewFaction } from '../../logic/ShipQueries';
 import { TILE_SIZE } from '../../constants';
 import { COLOR, font, withAlpha } from '../../../engine/ui/Theme';
 import { Crew } from '../../components/CrewComponent';
@@ -115,9 +116,10 @@ export class RoomRenderSystem {
 
   /** Room entities of the player ship that contain at least one player crew member. */
   private buildPlayerRoomsWithCrew(world: IWorld): Set<Entity> {
+    // Our crew standing on our ship (enemy boarders do not repair it).
     const isPlayerOwned = (e: Entity): boolean => {
       const owner = world.get(e, Owner);
-      return owner !== undefined
+      return owner !== undefined && crewFaction(world, e) === 'PLAYER'
         && world.get(owner.shipEntity, Faction)?.id === 'PLAYER';
     };
 

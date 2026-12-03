@@ -63,7 +63,8 @@ export class CombatScene implements Scene {
     s.projectiles.update(world);  // flight, shield check, damage
     s.explosions.update(world);   // explosion lifetime
     s.oxygen.update(world);       // O2 regen / decay / equalisation
-    s.crew.update(world);         // suffocation
+    s.crewCombat.update(world);   // melee between crews, boarders sabotage systems
+    s.crew.update(world);         // suffocation, fire, deaths
     s.repair.update(world);       // system repair + medbay healing
     s.ftlDrive.update(world);     // FTL charge
     s.tutorialTriggers.updateCombat(world);

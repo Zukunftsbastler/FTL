@@ -1,4 +1,4 @@
-import { TILE_SIZE } from '../constants';
+import { Boarder, type BoarderComponent } from '../components/BoarderComponent';
 import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Pathfinding } from '../components/PathfindingComponent';
@@ -9,25 +9,19 @@ import { System } from '../components/SystemComponent';
 import { Teleporter, type TeleporterComponent } from '../components/TeleporterComponent';
 import { systemPower } from '../logic/SystemPower';
 import { Time } from '../../engine/Time';
-import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
+import { crewFaction, ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
+import { roomAt, roomTileCentres } from '../logic/ShipRooms';
 import type { IInput } from '../../engine/IInput';
 import type { IWorld } from '../../engine/IWorld';
-import type { BoarderComponent } from '../components/BoarderComponent';
 
 /**
- * Handles crew teleportation from the player TELEPORTER room to a random enemy room.
+ * The player's teleporter, as in the original. Key 'T' (teleporter powered and recharged):
+ *   - selected crew standing on the enemy ship (our boarders) come back to the TELEPORTER room;
+ *   - otherwise every selected crew member in the TELEPORTER room goes to the enemy room under
+ *     the mouse cursor (a random room if the cursor is not over one), each on its own tile.
  *
- * Key binding: 'T' — teleports all currently-selected player crew that are
- * inside the powered TELEPORTER room.
- *
- * The teleporter then recharges: 20 / 14 / 9 s at 1 / 2 / 3 power (it does not charge
- * while unpowered).
- *
- * After teleportation:
- *   - The crew's PositionComponent is moved to the center of a random enemy room.
- *   - The crew's OwnerComponent.shipEntity is updated to the enemy ship.
- *   - Pathfinding is cleared so they do not attempt to navigate on the old ship.
- *   - The crew is deselected.
+ * Boarders keep their allegiance in BoarderComponent; `Owner.shipEntity` is the ship they stand
+ * on. The teleporter then recharges: 20 / 14 / 9 s at 1 / 2 / 3 power (not while unpowered).
  */
 /** Recharge seconds after a teleport, by TELEPORTER power 1–3. */
 const TELEPORT_RECHARGE = [20, 14, 9] as const;
@@ -45,119 +39,85 @@ export class TeleportSystem {
 
     if (!this.input.isKeyJustPressed('KeyT')) return;
     const enemyShipEntity = findEnemyShip(world)?.entity;
-    if (enemyShipEntity === undefined || power <= 0 || teleporter.recharge > 0) return;
-    if (this.teleportSelectedCrew(world, playerShipEntity, enemyShipEntity)) {
-      teleporter.recharge = TELEPORT_RECHARGE[Math.min(power, TELEPORT_RECHARGE.length) - 1];
-    }
+    const padRoom         = this.teleporterRoom(world, playerShipEntity);
+    if (enemyShipEntity === undefined || padRoom === null || power <= 0 || teleporter.recharge > 0) return;
+
+    const returning = this.selectedCrewOn(world, enemyShipEntity).filter((e) => crewFaction(world, e) === 'PLAYER');
+    const sent = returning.length > 0
+      ? this.moveCrew(world, returning, padRoom, playerShipEntity)
+      : this.moveCrew(world, this.selectedCrewIn(world, playerShipEntity, padRoom),
+          this.targetRoom(world, enemyShipEntity), enemyShipEntity);
+    if (sent) teleporter.recharge = TELEPORT_RECHARGE[Math.min(power, TELEPORT_RECHARGE.length) - 1];
   }
 
   /** The ship's teleporter state, created on first use; null if it has no TELEPORTER system. */
   private teleporterOf(world: IWorld, shipEntity: number): TeleporterComponent | null {
     const existing = world.get(shipEntity, Teleporter);
     if (existing !== undefined) return existing;
-    const hasSystem = ownedBy(world, shipEntity, [System]).some((e) => world.get(e, System)?.type === 'TELEPORTER');
-    if (!hasSystem) return null;
+    if (this.teleporterRoom(world, shipEntity) === null) return null;
     const created: TeleporterComponent = { _type: 'Teleporter', recharge: 0 };
     world.addComponent(shipEntity, created);
     return created;
   }
 
-  /** Sends every selected player crew member in the TELEPORTER room. Returns true if anyone went. */
-  private teleportSelectedCrew(world: IWorld, playerShipEntity: number, enemyShipEntity: number): boolean {
+  private teleporterRoom(world: IWorld, shipEntity: number): number | null {
+    return ownedBy(world, shipEntity, [Room, System]).find((e) => world.get(e, System)?.type === 'TELEPORTER') ?? null;
+  }
 
-    // Get the TELEPORTER room bounding box.
-    const teleporterBounds = this.getTeleporterBounds(world, playerShipEntity);
-    if (teleporterBounds === null) return false;
+  /** The enemy room under the mouse cursor, else a random one. */
+  private targetRoom(world: IWorld, enemyShipEntity: number): number | null {
+    const mouse   = this.input.getMousePosition();
+    const hovered = roomAt(world, enemyShipEntity, mouse.x, mouse.y);
+    if (hovered !== null) return hovered;
+    const rooms = ownedBy(world, enemyShipEntity, [Room, Position]);
+    return rooms.length > 0 ? rooms[Math.floor(Math.random() * rooms.length)] : null;
+  }
 
-    // One random tile per enemy room as potential landing spots.
-    const landingTiles = this.getEnemyLandingTiles(world, enemyShipEntity);
-    if (landingTiles.length === 0) return false;
-    let sent = false;
+  /** Selected crew standing on a ship. */
+  private selectedCrewOn(world: IWorld, shipEntity: number): number[] {
+    return ownedBy(world, shipEntity, [Crew, Selectable, Position])
+      .filter((e) => world.get(e, Selectable)?.isSelected === true);
+  }
 
-    const { left, top, right, bottom } = teleporterBounds;
+  /** Our selected crew standing inside a given room of our ship. */
+  private selectedCrewIn(world: IWorld, shipEntity: number, roomEntity: number): number[] {
+    return this.selectedCrewOn(world, shipEntity).filter((e) => {
+      const pos = world.get(e, Position);
+      return pos !== undefined && crewFaction(world, e) === 'PLAYER' && roomAt(world, shipEntity, pos.x, pos.y) === roomEntity;
+    });
+  }
 
-    // Teleport every selected player crew member standing in the TELEPORTER room.
-    for (const crewEntity of world.query([Crew, Selectable, Position, Owner])) {
-      const selectable = world.get(crewEntity, Selectable);
-      if (selectable?.isSelected !== true) continue;
+  /**
+   * Teleports crew into a room of `shipEntity`, one tile each (sharing tiles only if the room is
+   * too small). Arriving on the enemy ship makes them boarders; coming home ends that.
+   * Returns true if anyone moved.
+   */
+  private moveCrew(world: IWorld, crew: number[], roomEntity: number | null, shipEntity: number): boolean {
+    if (roomEntity === null || crew.length === 0) return false;
+    const tiles = roomTileCentres(world, roomEntity);
+    if (tiles.length === 0) return false;
+    const home = findPlayerShip(world)?.entity;
 
+    crew.forEach((crewEntity, i) => {
+      const pos   = world.get(crewEntity, Position);
       const owner = world.get(crewEntity, Owner);
-      if (owner?.shipEntity !== playerShipEntity) continue;
-
-      const pos = world.get(crewEntity, Position);
-      if (pos === undefined) continue;
-
-      // Crew must be inside the TELEPORTER room.
-      if (pos.x < left || pos.x >= right || pos.y < top || pos.y >= bottom) continue;
-
-      // Pick a random landing tile.
-      const dest = landingTiles[Math.floor(Math.random() * landingTiles.length)];
-
-      // Move crew to enemy room.
-      pos.x = dest.x;
-      pos.y = dest.y;
-
-      // Owner = the ship the crew member stands on (room-based systems rely on it).
-      // Allegiance is kept in BoarderComponent so win/lose checks still count them as ours.
-      owner.shipEntity = enemyShipEntity;
-      const boarder: BoarderComponent = { _type: 'Boarder', homeShip: playerShipEntity };
-      world.addComponent(crewEntity, boarder);
-
-      // Clear pathfinding — the old ship's layout is no longer valid.
-      const pathComp = world.get(crewEntity, Pathfinding);
-      if (pathComp !== undefined) {
-        pathComp.path    = [];
-        pathComp.targetX = 0;
-        pathComp.targetY = 0;
+      if (pos === undefined || owner === undefined) return;
+      const tile = tiles[i % tiles.length];
+      pos.x = tile.x;
+      pos.y = tile.y;
+      owner.shipEntity = shipEntity;
+      if (shipEntity === home) {
+        world.removeComponent(crewEntity, Boarder);
+      } else if (home !== undefined) {
+        const boarder: BoarderComponent = { _type: 'Boarder', homeShip: home };
+        world.addComponent(crewEntity, boarder);
       }
-
-      // Deselect so the player doesn't accidentally redirect teleported crew.
-      selectable.isSelected = false;
-      sent = true;
-    }
-    return sent;
-  }
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  private getTeleporterBounds(
-    world: IWorld,
-    shipEntity: number,
-  ): { left: number; top: number; right: number; bottom: number } | null {
-    for (const roomEntity of ownedBy(world, shipEntity, [Room, Position, System])) {
-      const sys = world.get(roomEntity, System);
-      if (sys?.type !== 'TELEPORTER') continue;
-      const pos  = world.get(roomEntity, Position);
-      const room = world.get(roomEntity, Room);
-      if (pos === undefined || room === undefined) return null;
-      return {
-        left:   pos.x,
-        top:    pos.y,
-        right:  pos.x + room.width  * TILE_SIZE,
-        bottom: pos.y + room.height * TILE_SIZE,
-      };
-    }
-    return null;
-  }
-
-  private getEnemyLandingTiles(
-    world: IWorld,
-    enemyShipEntity: number,
-  ): Array<{ x: number; y: number }> {
-    const result: Array<{ x: number; y: number }> = [];
-    for (const roomEntity of ownedBy(world, enemyShipEntity, [Room, Position])) {
-      const pos  = world.get(roomEntity, Position);
-      const room = world.get(roomEntity, Room);
-      if (pos === undefined || room === undefined) continue;
-      // Land on the centre of a random tile. The room centre of a 2×2 room is a tile
-      // corner, which leaves the crew member between four tiles.
-      const tx = Math.floor(Math.random() * room.width);
-      const ty = Math.floor(Math.random() * room.height);
-      result.push({
-        x: pos.x + (tx + 0.5) * TILE_SIZE,
-        y: pos.y + (ty + 0.5) * TILE_SIZE,
-      });
-    }
-    return result;
+      // The old ship's path is meaningless on the new one.
+      const path = world.get(crewEntity, Pathfinding);
+      if (path !== undefined) { path.path = []; path.targetX = 0; path.targetY = 0; }
+      const selectable = world.get(crewEntity, Selectable);
+      if (selectable !== undefined) selectable.isSelected = false;
+    });
+    return true;
   }
 }

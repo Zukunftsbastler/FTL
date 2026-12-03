@@ -1,6 +1,7 @@
 import { AugmentSystem } from '../systems/AugmentSystem';
 import { CloakingSystem } from '../systems/CloakingSystem';
 import { CombatSystem } from '../systems/CombatSystem';
+import { CrewCombatSystem } from '../systems/CrewCombatSystem';
 import { CrewSystem } from '../systems/CrewSystem';
 import { DoorSystem } from '../systems/DoorSystem';
 import { DroneControlSystem } from '../systems/DroneControlSystem';
@@ -65,6 +66,7 @@ export interface GameSystems {
   readonly projectiles: ProjectileSystem;
   readonly explosions: ExplosionSystem;
   readonly oxygen:     OxygenSystem;
+  readonly crewCombat: CrewCombatSystem;
   readonly crew:       CrewSystem;
   readonly repair:     RepairSystem;
   readonly victory:    VictorySystem;
@@ -118,6 +120,7 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     projectiles,
     explosions,
     oxygen:     new OxygenSystem(),
+    crewCombat: new CrewCombatSystem(),
     crew:       new CrewSystem(),
     repair:     new RepairSystem(),
     victory:    new VictorySystem(),

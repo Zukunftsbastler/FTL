@@ -1,7 +1,7 @@
+import { isCrewVisible } from '../../logic/CrewVisibility';
 import { COLOR, font } from '../../../engine/ui/Theme';
 import { CREW_CLASS_ICON, CREW_RACE_COLOR } from './CrewStyle';
 import { Crew } from '../../components/CrewComponent';
-import { Faction } from '../../components/FactionComponent';
 import { Owner } from '../../components/OwnerComponent';
 import { Position } from '../../components/PositionComponent';
 import { Selectable } from '../../components/SelectableComponent';
@@ -25,9 +25,8 @@ export class CrewRenderSystem {
 
   update(world: IWorld): void {
     for (const entity of world.query([Crew, Selectable, Position, Owner])) {
-      const owner = world.get(entity, Owner);
-      if (owner === undefined) continue;
-      if (world.get(owner.shipEntity, Faction)?.id === 'ENEMY') continue;
+      // Our crew everywhere (boarders too); enemy crew only when aboard our ship.
+      if (!isCrewVisible(world, entity)) continue;
 
       const pos        = world.get(entity, Position);
       const selectable = world.get(entity, Selectable);

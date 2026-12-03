@@ -16,6 +16,8 @@ export class InputStub implements IInput {
     this.clicked.add(button);
     return this;
   }
+  /** Moves the mouse without clicking (hover). */
+  move(x: number, y: number): this { this.mouse = { x, y }; return this; }
   release(): void { this.pressed.clear(); this.clicked.clear(); }
 
   isKeyDown(code: string): boolean { return this.pressed.has(code); }

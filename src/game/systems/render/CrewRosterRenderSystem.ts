@@ -1,10 +1,10 @@
+import { playerCrew } from '../../logic/CrewVisibility';
 import { COLOR, font, healthColor } from '../../../engine/ui/Theme';
 import { TOP_BAR_H } from '../../logic/CombatLayout';
 import { findPlayerShip } from '../../logic/ShipQueries';
 import { SYSPANEL_X } from '../../logic/PowerPanel';
 import { CREW_RACE_COLOR } from './CrewStyle';
 import { Crew } from '../../components/CrewComponent';
-import { Owner } from '../../components/OwnerComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
@@ -30,9 +30,9 @@ export class CrewRosterRenderSystem {
     this.renderer.drawText('CREW', SYSPANEL_X, ROSTER_HEADER_Y, font('xs', 'bold'), COLOR.textDim, 'left');
 
     let row = 0;
-    for (const entity of world.query([Crew, Owner])) {
+    // Our crew, boarders on the enemy ship included; enemy boarders on our ship are not ours.
+    for (const entity of playerCrew(world)) {
       if (row >= ROSTER_MAX_ROWS) break;
-      if (world.get(entity, Owner)?.shipEntity !== player.entity) continue;
       const crew = world.get(entity, Crew);
       if (crew === undefined) continue;
 
