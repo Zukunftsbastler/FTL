@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../../src/engine/World.ts';
 import { ShipLayoutSystem } from '../../src/game/systems/ShipLayoutSystem.ts';
-import { computeSafeZone, computeShipOrigin } from '../../src/game/logic/CombatLayout.ts';
+import { computeSafeZone, computeShipOrigin, shipFootprint } from '../../src/game/logic/CombatLayout.ts';
+import { hullSpecOf } from '../../src/game/art/HullStyle.ts';
 import { TILE_SIZE } from '../../src/game/constants.ts';
 import { Position } from '../../src/game/components/PositionComponent';
 import type { Entity } from '../../src/engine/Entity.ts';
@@ -71,8 +72,9 @@ describe('ShipLayoutSystem', () => {
     layout.update(world, 1600, 900);
 
     const safe = computeSafeZone(1600, 900);
-    const pOrigin = computeShipOrigin('PLAYER', { w: 4, h: 3 }, safe);
-    const eOrigin = computeShipOrigin('ENEMY', { w: 3, h: 2 }, safe);
+    // The ship has no blueprint id: the enemy gets the default (fighter) hull.
+    const pOrigin = computeShipOrigin('PLAYER', shipFootprint([{ x: 0, y: 0, width: 4, height: 3 }], hullSpecOf('', 'PLAYER')), safe);
+    const eOrigin = computeShipOrigin('ENEMY', shipFootprint([{ x: 1, y: 0, width: 2, height: 2 }], hullSpecOf('', 'ENEMY')), safe);
     expect(pos(world, pRoom)).toMatchObject({ x: pOrigin.x, y: pOrigin.y });
     expect(pos(world, eRoom)).toMatchObject({ x: eOrigin.x + TILE_SIZE, y: eOrigin.y });
   });

@@ -3,7 +3,8 @@ import { Run, createRunState } from '../resources/RunState';
 import { ShipFactory } from '../world/ShipFactory';
 import { SectorGenerator } from '../world/SectorGenerator';
 import { rollRandomPlanet } from '../world/RandomPlanet';
-import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
+import { computeSafeZone, computeShipOrigin, shipFootprint } from './CombatLayout';
+import { hullSpecOf } from '../art/HullStyle';
 import { findPlayerShip } from './ShipQueries';
 import { stageEvent } from './EventDeck';
 import { enterSector } from './StarMapNavigation';
@@ -77,7 +78,7 @@ export function startNewRun(
   const shipTpl = (AssetLoader.getJSON<ShipTemplate[]>('ships') ?? []).find((s) => s.id === shipId);
   const origin = computeShipOrigin(
     'PLAYER',
-    computeGridSize(shipTpl?.rooms ?? []),
+    shipFootprint(shipTpl?.rooms ?? [], hullSpecOf(shipId, 'PLAYER')),
     computeSafeZone(canvasSize.width, canvasSize.height),
   );
   ShipFactory.spawnShip(world, shipId, origin.x, origin.y, 'PLAYER');

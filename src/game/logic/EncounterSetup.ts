@@ -1,6 +1,7 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { ShipFactory } from '../world/ShipFactory';
-import { computeGridSize, computeSafeZone, computeShipOrigin } from './CombatLayout';
+import { computeSafeZone, computeShipOrigin, shipFootprint } from './CombatLayout';
+import { hullSpecOf } from '../art/HullStyle';
 import { EnemyScaler } from './EnemyScaler';
 import { findPlayerShip, ownedBy } from './ShipQueries';
 import { Weapon } from '../components/WeaponComponent';
@@ -46,7 +47,7 @@ export function startEncounter(
     : undefined;
   const origin = computeShipOrigin(
     'ENEMY',
-    computeGridSize(scaled?.rooms ?? []),
+    shipFootprint(scaled?.rooms ?? [], hullSpecOf(enemyTemplateId, 'ENEMY')),
     computeSafeZone(canvasSize.width, canvasSize.height),
   );
   ShipFactory.spawnShip(world, enemyTemplateId, origin.x, origin.y, 'ENEMY', scaled);

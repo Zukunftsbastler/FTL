@@ -35,8 +35,8 @@ const ICONS: Record<SystemType, IconBody> = {
 };
 
 /** Icon of a system as an SVG document in one colour (state colours come from the caller). */
-export function buildSystemIcon(type: SystemType, color: string): string {
-  return svgDoc(ICON_SIZE, ICON_SIZE, g({}, ICONS[type](color)));
+export function buildSystemIcon(type: SystemType, color: string, size: number = ICON_SIZE): string {
+  return svgDoc(size, size, g({ transform: `scale(${size / ICON_SIZE})` }, ICONS[type](color)));
 }
 
 /** Icon body only (for composing into a larger picture), placed at (x, y) with the given size. */

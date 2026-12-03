@@ -1,5 +1,6 @@
 import { TILE_SIZE } from '../constants';
-import { hullMargins, type HullMargins } from '../world/HullSilhouette';
+import { hullMargins, type HullMargins, type HullRoom } from '../art/ShipHull';
+import type { HullSpec } from '../art/HullStyle';
 import type { FactionComponent } from '../components/FactionComponent';
 
 /**
@@ -69,6 +70,11 @@ export interface ShipFootprint {
   readonly margins: HullMargins;
 }
 
+/** Footprint of a ship from its rooms and hull style (what the drawn hull covers). */
+export function shipFootprint(rooms: readonly HullRoom[], spec: HullSpec): ShipFootprint {
+  return { grid: computeGridSize(rooms), margins: hullMargins(rooms, spec) };
+}
+
 /** Placed ship origins (pixel position of grid tile 0,0). */
 export interface ShipOrigins {
   readonly player: { x: number; y: number } | null;
@@ -123,10 +129,9 @@ export function computeShipOrigins(
  */
 export function computeShipOrigin(
   faction: FactionComponent['id'],
-  grid: GridSize,
+  footprint: ShipFootprint,
   safe: SafeZone,
 ): { x: number; y: number } {
-  const footprint: ShipFootprint = { grid, margins: hullMargins(faction) };
   const origins = faction === 'PLAYER'
     ? computeShipOrigins(footprint, null, safe)
     : computeShipOrigins(null, footprint, safe);

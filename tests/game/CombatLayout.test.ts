@@ -3,7 +3,8 @@ import shipsJson from '../../data/ships.json';
 import { TILE_SIZE } from '../../src/game/constants.ts';
 import { MIN_VIEW_H, MIN_VIEW_W } from '../../src/engine/Viewport.ts';
 import { computeGridSize, computeSafeZone, computeShipOrigins } from '../../src/game/logic/CombatLayout.ts';
-import { hullMargins } from '../../src/game/world/HullSilhouette.ts';
+import { hullMargins } from '../../src/game/art/ShipHull.ts';
+import { hullSpecOf } from '../../src/game/art/HullStyle.ts';
 import type { ShipTemplate } from '../../src/game/data/ShipTemplate.ts';
 
 const ships: ShipTemplate[] = shipsJson as ShipTemplate[];
@@ -16,8 +17,8 @@ type Box = { left: number; right: number; top: number; bottom: number };
 function hullBoxes(player: ShipTemplate, enemy: ShipTemplate, w: number, h: number): { p: Box; e: Box } {
   const pg = computeGridSize(player.rooms);
   const eg = computeGridSize(enemy.rooms);
-  const pm = hullMargins('PLAYER');
-  const em = hullMargins('ENEMY');
+  const pm = hullMargins(player.rooms, hullSpecOf(player.id, 'PLAYER'));
+  const em = hullMargins(enemy.rooms, hullSpecOf(enemy.id, 'ENEMY'));
   const o  = computeShipOrigins({ grid: pg, margins: pm }, { grid: eg, margins: em }, computeSafeZone(w, h));
   const box = (origin: { x: number; y: number } | null, grid: { w: number; h: number }, m: typeof pm): Box => {
     if (origin === null) throw new Error('not placed');

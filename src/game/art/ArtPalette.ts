@@ -42,6 +42,30 @@ export const ROOM = {
   doorEdge:  '#6b4a16',
 } as const;
 
+/** System icon colour in a room, by state (drawn on the light floor). */
+export const SYSTEM_STATE_ART = {
+  powered: '#2f8f4a',
+  off:     '#76818d',
+  damaged: '#c8352a',
+  ion:     '#2f7fd8',
+} as const;
+
+/** Fire and hull breach. */
+export const HAZARD_ART = {
+  flameOuter: '#ff7a1f',
+  flameMid:   '#ffb52e',
+  flameCore:  '#fff0a8',
+  breachRim:  '#3a3f46',
+  breachHole: '#05070c',
+  star:       '#cdd8ff',
+} as const;
+
+/** Shield bubble tint per faction. */
+export const SHIELD_ART: Record<FactionComponent['id'], string> = {
+  PLAYER: '#59b8ff',
+  ENEMY:  '#ff7a52',
+};
+
 /** Cockpit glass. */
 export const GLASS = {
   dark:  '#163844',

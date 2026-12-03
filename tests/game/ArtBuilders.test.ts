@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import shipsJson from '../../data/ships.json';
 import { TILE_SIZE } from '../../src/game/constants.ts';
 import { buildCrewArt } from '../../src/game/art/CrewArt.ts';
+import { hullSpecOf } from '../../src/game/art/HullStyle.ts';
 import { buildShipArt, mirrorRooms } from '../../src/game/art/ShipArt.ts';
 import { buildSystemIcon } from '../../src/game/art/SystemIconArt.ts';
 import type { CrewRace } from '../../src/game/data/CrewRace.ts';
@@ -46,7 +47,7 @@ describe('art builders', () => {
   it('every ship builds a hull that contains its whole grid', () => {
     for (const tpl of shipsJson as ShipTemplate[]) {
       for (const faction of ['PLAYER', 'ENEMY'] as const) {
-        const art = buildShipArt(tpl.rooms, faction);
+        const art = buildShipArt(tpl.rooms, hullSpecOf(tpl.id, faction));
         expect(balanced(art.svg), tpl.id).toBe(true);
         const gridW = Math.max(...tpl.rooms.map((r) => r.x + r.width)) * TILE_SIZE;
         const gridH = Math.max(...tpl.rooms.map((r) => r.y + r.height)) * TILE_SIZE;

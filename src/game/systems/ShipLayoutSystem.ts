@@ -1,13 +1,13 @@
 import { TILE_SIZE } from '../constants';
-import { computeSafeZone, computeShipOrigin, computeShipOrigins } from '../logic/CombatLayout';
-import { hullMargins } from '../world/HullSilhouette';
+import { computeSafeZone, computeShipOrigin, computeShipOrigins, shipFootprint, type ShipFootprint } from '../logic/CombatLayout';
+import { hullSpecOf } from '../art/HullStyle';
 import { Ship } from '../components/ShipComponent';
 import { Door } from '../components/DoorComponent';
 import { Crew } from '../components/CrewComponent';
 import { Faction } from '../components/FactionComponent';
 import { Position } from '../components/PositionComponent';
 import { Projectile } from '../components/ProjectileComponent';
-import { Room } from '../components/RoomComponent';
+import { Room, type RoomComponent } from '../components/RoomComponent';
 import { ownedBy } from '../logic/ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
@@ -17,7 +17,8 @@ import type { FactionComponent } from '../components/FactionComponent';
 interface ShipMeasure {
   readonly originX: number;
   readonly originY: number;
-  readonly grid: { w: number; h: number };
+  /** Grid size and drawn hull around it. */
+  readonly footprint: ShipFootprint;
 }
 
 /** Component types whose Position sits on a ship's grid and moves with the ship. */
@@ -43,21 +44,21 @@ export class ShipLayoutSystem {
     const measured: Array<{ entity: Entity; faction: FactionComponent['id']; m: ShipMeasure }> = [];
     for (const shipEntity of world.query([Ship, Faction])) {
       const faction = world.get(shipEntity, Faction);
-      const m = this.measureShip(world, shipEntity);
+      const m = this.measureShip(world, shipEntity, faction?.id ?? 'ENEMY');
       if (faction !== undefined && m !== null) measured.push({ entity: shipEntity, faction: faction.id, m });
     }
     const player = measured.find((s) => s.faction === 'PLAYER');
     const enemy  = measured.find((s) => s.faction !== 'PLAYER');
     const pair   = computeShipOrigins(
-      player === undefined ? null : { grid: player.m.grid, margins: hullMargins('PLAYER') },
-      enemy  === undefined ? null : { grid: enemy.m.grid,  margins: hullMargins(enemy.faction) },
+      player?.m.footprint ?? null,
+      enemy?.m.footprint ?? null,
       safe,
     );
 
     for (const ship of measured) {
       const target = ship === player ? pair.player
         : ship === enemy ? pair.enemy
-        : computeShipOrigin(ship.faction, ship.m.grid, safe);
+        : computeShipOrigin(ship.faction, ship.m.footprint, safe);
       if (target === null) continue;
       const dx = target.x - ship.m.originX;
       const dy = target.y - ship.m.originY;
@@ -65,12 +66,11 @@ export class ShipLayoutSystem {
     }
   }
 
-  /** Current origin (tile 0,0 in pixels) and grid size of a ship, from its rooms. */
-  private measureShip(world: IWorld, shipEntity: Entity): ShipMeasure | null {
+  /** Current origin (tile 0,0 in pixels) and footprint of a ship, from its rooms. */
+  private measureShip(world: IWorld, shipEntity: Entity, faction: FactionComponent['id']): ShipMeasure | null {
     let originX = Infinity;
     let originY = Infinity;
-    let w = 0;
-    let h = 0;
+    const rooms: RoomComponent[] = [];
 
     for (const e of ownedBy(world, shipEntity, [Room, Position])) {
       const room = world.get(e, Room);
@@ -79,12 +79,12 @@ export class ShipLayoutSystem {
 
       originX = Math.min(originX, pos.x - room.x * TILE_SIZE);
       originY = Math.min(originY, pos.y - room.y * TILE_SIZE);
-      w = Math.max(w, room.x + room.width);
-      h = Math.max(h, room.y + room.height);
+      rooms.push(room);
     }
 
     if (originX === Infinity) return null;
-    return { originX, originY, grid: { w, h } };
+    const shipId = world.get(shipEntity, Ship)?.id ?? '';
+    return { originX, originY, footprint: shipFootprint(rooms, hullSpecOf(shipId, faction)) };
   }
 
   private shiftShip(world: IWorld, shipEntity: Entity, dx: number, dy: number): void {

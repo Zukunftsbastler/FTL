@@ -10,27 +10,32 @@ import { Position, type PositionComponent } from '../../components/PositionCompo
 import { Room } from '../../components/RoomComponent';
 import { System, type SystemComponent } from '../../components/SystemComponent';
 import { RoomHit } from '../../events/RoomHitEvent';
-import { SYSTEM_ABBREV, SYSTEM_NAME } from './SystemLabels';
+import { Time } from '../../../engine/Time';
+import { SYSTEM_STATE_ART } from '../../art/ArtPalette';
+import { drawBreach, drawFlame, drawSystemIcon } from '../../art/ArtSprites';
 import { systemPipStyle } from './SystemPips';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-const LABEL_FONT  = font('xs', 'semibold');
-/** Space kept free between a room label (or its power bars) and the room's walls. */
+/** Space kept free between the power bars and the room's walls. */
 const LABEL_INSET = 4;
+const ICON_SIZE = 24;
 const PIP_W   = 6;
-const PIP_H   = 7;
+const PIP_H   = 6;
 const PIP_GAP = 2;
 const STATUS_FONT = font('xs', 'bold');
-/** Red overlay opacity at 0 % oxygen. */
-const O2_OVERLAY_MAX_ALPHA = 0.75;
+const TAG_H = 15;
+/** Red overlay opacity at 0 % oxygen (the floors are light, so less is needed than on dark ones). */
+const O2_OVERLAY_MAX_ALPHA = 0.55;
 const HIT_FLASH_COLOR = 'rgba(255,255,255,0.6)';
 const CLOAK_OVERLAY   = withAlpha(COLOR.ion, 0.28);
+/** Flame flicker frames per second. */
+const FLAME_FPS = 8;
 
 /**
- * Room contents: oxygen tint, hit flash, system label + power bars, damage and repair progress,
- * cloak tint, fire and breach overlays.
+ * Room contents on the light floors of the ship art: oxygen tint, hit flash, system icon +
+ * power bars, damage and repair progress, cloak tint, flames and breaches, status tags.
  */
 export class RoomRenderSystem {
   private readonly renderer: IRenderer;
@@ -69,12 +74,14 @@ export class RoomRenderSystem {
       }
 
       // An empty system slot (not bought yet) is drawn as a plain room, as in the original.
+      const tags: Array<{ text: string; color: string }> = [];
       const system = world.get(entity, System);
       if (system !== undefined) {
-        this.drawSystemLabel(pos, pw, ph, system);
         if (system.damageAmount > 0) {
           this.drawDamage(pos, pw, ph, system, playerRoomsWithCrew.has(entity));
+          tags.push({ text: 'DAMAGED', color: COLOR.danger });
         }
+        this.drawSystemBadge(pos, pw, ph, system);
       }
 
       const roomOwner = world.get(entity, Owner);
@@ -82,24 +89,49 @@ export class RoomRenderSystem {
         this.renderer.drawRect(pos.x, pos.y, pw, ph, CLOAK_OVERLAY, true);
       }
 
-      if (room.hasFire) {
-        this.renderer.drawRect(pos.x, pos.y, pw, ph, withAlpha(COLOR.enemy, 0.4), true);
-        this.renderer.drawText('FIRE', pos.x + pw / 2, pos.y + ph - 6, STATUS_FONT, COLOR.warning, 'center');
-      }
       if (room.hasBreach) {
-        this.renderer.drawRect(pos.x, pos.y, pw, ph, withAlpha(COLOR.accent, 0.3), true);
-        this.renderer.drawText('BREACH', pos.x + pw / 2, pos.y + ph - 6, STATUS_FONT, COLOR.accent, 'center');
+        drawBreach(this.renderer, pos.x + TILE_SIZE / 2, pos.y + ph - TILE_SIZE / 2);
+        tags.push({ text: 'BREACH', color: COLOR.accent });
+      }
+      if (room.hasFire) {
+        this.renderer.drawRect(pos.x, pos.y, pw, ph, withAlpha(COLOR.enemy, 0.22), true);
+        this.drawFlames(pos, room.width, room.height);
+        tags.push({ text: 'FIRE', color: COLOR.warning });
+      }
+      this.drawTags(pos, pw, ph, tags);
+    }
+  }
+
+  /** One flame per tile, each flickering out of step with its neighbours. */
+  private drawFlames(pos: PositionComponent, w: number, h: number): void {
+    const tick = Math.floor(Time.totalTime * FLAME_FPS);
+    for (let ty = 0; ty < h; ty++) {
+      for (let tx = 0; tx < w; tx++) {
+        const frame = ((tick + tx * 2 + ty) % 3) as 0 | 1 | 2;
+        drawFlame(this.renderer, frame, pos.x + (tx + 0.5) * TILE_SIZE + (ty % 2 === 0 ? -8 : 8), pos.y + (ty + 1) * TILE_SIZE - 4);
       }
     }
   }
 
-  /** Red tint + "DMG" label; green repair progress bar while player crew is in the room. */
+  /** Status words on dark tags along the bottom wall, so they read on the light floor. */
+  private drawTags(pos: PositionComponent, pw: number, ph: number, tags: ReadonlyArray<{ text: string; color: string }>): void {
+    let y = pos.y + ph - TAG_H - 3;
+    for (const tag of tags) {
+      const w = this.renderer.measureText(tag.text, STATUS_FONT) + 10;
+      const x = Math.round(pos.x + pw / 2 - w / 2);
+      this.renderer.drawRect(x, y, w, TAG_H, COLOR.inset, true);
+      this.renderer.drawRect(x, y, w, TAG_H, tag.color, false);
+      this.renderer.drawText(tag.text, x + w / 2, y + TAG_H - 4, STATUS_FONT, tag.color, 'center');
+      y -= TAG_H + 2;
+    }
+  }
+
+  /** Red tint; green repair progress bar while player crew is in the room. */
   private drawDamage(
     pos: PositionComponent, pw: number, ph: number, system: SystemComponent, beingRepaired: boolean,
   ): void {
-    const dmgAlpha = Math.min(0.6, system.damageAmount * 0.2);
+    const dmgAlpha = Math.min(0.4, system.damageAmount * 0.14);
     this.renderer.drawRect(pos.x, pos.y, pw, ph, withAlpha(COLOR.danger, dmgAlpha), true);
-    this.renderer.drawText('⚠ DMG', pos.x + pw / 2, pos.y + ph - 6, STATUS_FONT, COLOR.danger, 'center');
 
     if (!beingRepaired) return;
     const fracPart   = system.damageAmount - Math.floor(system.damageAmount);
@@ -113,21 +145,25 @@ export class RoomRenderSystem {
     this.renderer.drawRect(barX, barY, Math.max(1, Math.round(barW * repairFrac)), barH, COLOR.positive, true);
   }
 
-  /** System name (shortened when the room is too narrow) with its power bars underneath. */
-  private drawSystemLabel(pos: PositionComponent, pw: number, ph: number, system: SystemComponent): void {
-    const cx    = pos.x + pw / 2;
-    const cy    = pos.y + ph / 2;
-    const full  = SYSTEM_NAME[system.type];
-    const label = this.renderer.measureText(full, LABEL_FONT) <= pw - LABEL_INSET * 2 ? full : SYSTEM_ABBREV[system.type];
-    this.renderer.drawText(label, cx, cy - 2, LABEL_FONT, COLOR.textMuted, 'center');
+  /**
+   * System icon in the room, coloured by state (powered, off, damaged, ion-locked), with its
+   * power bars underneath, as in the power panel.
+   */
+  private drawSystemBadge(pos: PositionComponent, pw: number, ph: number, system: SystemComponent): void {
+    const cx = pos.x + pw / 2;
+    const cy = pos.y + ph / 2;
+    const color = system.ionDamage > 0 ? SYSTEM_STATE_ART.ion
+      : system.damageAmount > 0 ? SYSTEM_STATE_ART.damaged
+      : system.currentPower + system.zoltanBonus > 0 ? SYSTEM_STATE_ART.powered
+      : SYSTEM_STATE_ART.off;
+    drawSystemIcon(this.renderer, system.type, color, Math.round(cx - ICON_SIZE / 2), Math.round(cy - ICON_SIZE / 2 - 5), ICON_SIZE);
 
-    // One bar per level, as in the power panel; narrowed to fit small rooms.
-    const n    = system.level;
+    const n = system.level;
     if (n <= 0) return;
     const pipW = Math.max(2, Math.min(PIP_W, Math.floor((pw - LABEL_INSET * 2 - PIP_GAP * (n - 1)) / n)));
     const rowW = n * pipW + (n - 1) * PIP_GAP;
     const x0   = Math.round(cx - rowW / 2);
-    const y0   = Math.round(cy + 4);
+    const y0   = Math.round(cy + ICON_SIZE / 2 - 1);
     for (let i = 0; i < n; i++) {
       const pip = systemPipStyle(system, i);
       const px  = x0 + i * (pipW + PIP_GAP);

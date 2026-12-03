@@ -11,7 +11,8 @@ import { el, g, linearGradient, radialGradient, roundedD, svgDoc } from '../src/
 import { COLOR, PIP } from '../src/engine/ui/Theme';
 import { TILE_SIZE } from '../src/game/constants';
 import { SPACE_ART, ROOM } from '../src/game/art/ArtPalette';
-import { buildShipArt, mirrorRooms } from '../src/game/art/ShipArt';
+import { buildShipArt } from '../src/game/art/ShipArt';
+import { hullSpecOf } from '../src/game/art/HullStyle';
 import { buildCrewArt, CREW_ART_H, CREW_ART_W, type CrewFrame } from '../src/game/art/CrewArt';
 import { buildSystemIcon, systemIconGroup } from '../src/game/art/SystemIconArt';
 import type { ShipTemplate } from '../src/game/data/ShipTemplate';
@@ -52,7 +53,7 @@ function backdrop(): string {
 interface Placed { x: number; y: number; tpl: ShipTemplate; rooms: ShipTemplate['rooms'] }
 
 function shipLayer(p: Placed, faction: 'PLAYER' | 'ENEMY'): string {
-  const art = buildShipArt(p.rooms, faction);
+  const art = buildShipArt(p.rooms, hullSpecOf(p.tpl.id, faction));
   const gx = p.x - art.originX, gy = p.y - art.originY;
   const parts = [place(art.svg, gx, gy)];
   // System icons in the rooms (powered: green, unpowered: grey).
@@ -67,12 +68,9 @@ function shipLayer(p: Placed, faction: 'PLAYER' | 'ENEMY'): string {
   return g({}, ...parts);
 }
 
-function doorsLayer(p: Placed, mirrored: boolean): string {
-  const width = Math.max(...p.tpl.rooms.map((r) => r.x + r.width));
+function doorsLayer(p: Placed): string {
   return g({}, ...p.tpl.doors.map((d) => {
-    // Mirror door tiles like the rooms when the layout was turned around.
-    const x = mirrored ? (d.vertical ? width - d.x : width - 1 - d.x) : d.x;
-    const px = p.x + x * T, py = p.y + d.y * T;
+    const px = p.x + d.x * T, py = p.y + d.y * T;
     return d.vertical
       ? el('rect', { x: px - 3, y: py + 12, width: 6, height: T - 24, rx: 1.5, fill: ROOM.door, stroke: ROOM.doorEdge, 'stroke-width': 1 })
       : el('rect', { x: px + 12, y: py - 3, width: T - 24, height: 6, rx: 1.5, fill: ROOM.door, stroke: ROOM.doorEdge, 'stroke-width': 1 });
@@ -280,13 +278,13 @@ function combatView(): string {
   const kestrel = ships.find((s) => s.id === 'kestrel_a');
   const rebel   = ships.find((s) => s.id === 'rebel_a');
   if (kestrel === undefined || rebel === undefined) return '';
-  const player: Placed = { x: 300, y: 330, tpl: kestrel, rooms: mirrorRooms(kestrel.rooms) };
+  const player: Placed = { x: 300, y: 330, tpl: kestrel, rooms: kestrel.rooms };
   const enemy:  Placed = { x: 1000, y: 352, tpl: rebel, rooms: rebel.rooms };
   return svgDoc(W, H,
     backdrop(),
     shieldBubble(player, 'PLAYER'), shieldBubble(enemy, 'ENEMY'),
     shipLayer(player, 'PLAYER'), shipLayer(enemy, 'ENEMY'),
-    doorsLayer(player, true), doorsLayer(enemy, false),
+    doorsLayer(player), doorsLayer(enemy),
     crewAt(player, 0, 'HUMAN', 'PLAYER', 0), crewAt(player, 5, 'ENGI', 'PLAYER', 1, 1),
     crewAt(player, 2, 'MANTIS', 'PLAYER', 2, 0, true), crewAt(player, 3, 'HUMAN', 'PLAYER', 1, 2),
     crewAt(enemy, 4, 'HUMAN', 'ENEMY', 0), crewAt(enemy, 1, 'LANIUS', 'ENEMY', 1),
@@ -308,7 +306,7 @@ function gallery(): string {
   let y = 340;
   for (const s of ships) {
     const faction = s.playable ? 'PLAYER' : 'ENEMY';
-    const art = buildShipArt(s.playable ? mirrorRooms(s.rooms) : s.rooms, faction);
+    const art = buildShipArt(s.rooms, hullSpecOf(s.id, faction));
     const scale = Math.min(1, 640 / art.width);
     const col = ships.indexOf(s) % 2;
     parts.push(place(art.svg, 30 + col * 720, y, scale), text(30 + col * 720, y + art.height * scale + 16, s.id, 12, COLOR.textMuted));

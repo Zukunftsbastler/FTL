@@ -10,7 +10,6 @@ import { Renderer } from './engine/Renderer';
 import { Time } from './engine/Time';
 import { World } from './engine/World';
 import { pregenerateExplosions } from './game/vfx/ExplosionGenerator';
-import { pregenerateShields } from './game/vfx/ShieldGenerator';
 import { createGameSystems } from './game/scenes/GameSystems';
 import { SceneRouter } from './game/scenes/SceneRouter';
 import { HangarScene } from './game/scenes/HangarScene';
@@ -127,9 +126,8 @@ async function loadAssets(): Promise<void> {
     ...STORY_IDS.map((id) => AssetLoader.loadJSON<StoryTemplate>(id, `/data/stories/${id}.json`)),
     loadUiFont(),
   ]);
-  // Pre-render explosion spritesheets and shield textures once (WebGL → cached canvases).
+  // Pre-render explosion spritesheets once (WebGL → cached canvases).
   pregenerateExplosions();
-  pregenerateShields();
 }
 
 // ── Start ─────────────────────────────────────────────────────────────────────
