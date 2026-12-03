@@ -17,9 +17,6 @@ export const SYSPANEL_Y0 = 0;
 /** Height of each system row (px). */
 export const SYSPANEL_ROW_H = 22;
 
-/** Total clickable width of each row (px). */
-export const SYSPANEL_W = 185;
-
 /** Pixel offset from the left edge where the name label ends and pips begin. */
 export const SYSPANEL_LABEL_W = 86;
 

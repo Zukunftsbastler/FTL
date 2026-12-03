@@ -6,6 +6,8 @@ import type { IWorld } from '../../../engine/IWorld';
 /** Star scroll speed, pixels per second (leftward). */
 const STAR_SPEED = 10;
 const STAR_COUNT = 150;
+/** The planet is backdrop: dimmed so it never competes with the enemy ship in front of it. */
+const PLANET_ALPHA = 0.45;
 
 /** Combat backdrop: slowly drifting planet and a scrolling star field. */
 export class BackgroundRenderSystem {
@@ -52,7 +54,11 @@ export class BackgroundRenderSystem {
       this.planet.y = height * 0.10 + Math.random() * height * 0.80;
     }
 
-    this.renderer.getContext().drawImage(pc, this.planet.x - halfW, this.planet.y - halfH);
+    const ctx = this.renderer.getContext();
+    ctx.save();
+    ctx.globalAlpha = PLANET_ALPHA;
+    ctx.drawImage(pc, this.planet.x - halfW, this.planet.y - halfH);
+    ctx.restore();
   }
 
   private drawStarfield(): void {

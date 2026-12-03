@@ -9,7 +9,7 @@ import type { ComputedBounds, ComputedNode, UINode } from '../../../engine/ui/UI
  *
  *   Column (full canvas)
  *     ├── Row    — top bar: player-panel | spacer | enemy-panel
- *     ├── Row    — left-pillar | safe-zone (ships)
+ *     ├── Row    — crew-column | safe-zone (ships)
  *     └── Panel  — bottom-bar (reactor, systems, weapons)
  */
 const COMBAT_HUD: UINode = {
@@ -41,12 +41,8 @@ const COMBAT_HUD: UINode = {
       type:     'Row',
       flexGrow: 1,
       children: [
-        {
-          type:    'Panel',
-          id:      'left-pillar',
-          width:   LEFT_PANEL_W,
-          content: { chamfer: 10 },
-        },
+        // The crew list (CrewRosterRenderSystem) draws its own panel, as tall as the crew.
+        { type: 'Spacer', id: 'crew-column', width: LEFT_PANEL_W },
         { type: 'Spacer', id: 'safe-zone', flexGrow: 1 },
       ],
     },

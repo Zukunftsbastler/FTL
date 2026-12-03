@@ -8,7 +8,7 @@ const TOOLTIP_MAX_W = 320;
 /** Canvas 2D implementation of IRenderer. Constructed once in main.ts and passed to UI/render systems. */
 export class Renderer implements IRenderer {
   private readonly ctx: CanvasRenderingContext2D;
-  /** Logical (CSS-pixel) size of the canvas. All game coordinates use this space. */
+  /** Logical size of the canvas (CSS pixels at view scale 1). All game coordinates use this space. */
   private cssWidth: number;
   private cssHeight: number;
   /** Backing-store pixels per CSS pixel (2 on Retina screens). */
@@ -21,21 +21,25 @@ export class Renderer implements IRenderer {
   }
 
   /**
-   * Sizes the canvas for the display. The backing store gets `cssW × dpr` pixels so lines and
-   * text stay sharp on HiDPI screens, and a context transform maps CSS pixels onto it — game
-   * code keeps working in CSS pixels. Call on startup and on every window resize.
+   * Sizes the canvas for the display. Game code works in a logical size (`logicalW × logicalH`)
+   * that is shown at `viewScale` window CSS pixels per logical pixel (see engine/Viewport);
+   * the backing store gets `dpr` device pixels per CSS pixel, so lines and text stay sharp on
+   * HiDPI screens. Call on startup and on every window resize.
    * (Resizing a canvas resets its context state, so the transform is re-applied here.)
    */
-  resize(cssW: number, cssH: number, dpr: number): void {
+  resize(logicalW: number, logicalH: number, dpr: number, viewScale: number = 1): void {
     const canvas = this.ctx.canvas;
-    this.cssWidth   = cssW;
-    this.cssHeight  = cssH;
+    const cssW   = logicalW * viewScale;
+    const cssH   = logicalH * viewScale;
+    this.cssWidth   = logicalW;
+    this.cssHeight  = logicalH;
     this.pixelRatio = dpr;
     canvas.width        = Math.round(cssW * dpr);
     canvas.height       = Math.round(cssH * dpr);
     canvas.style.width  = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const k = dpr * viewScale;
+    this.ctx.setTransform(k, 0, 0, k, 0, 0);
   }
 
   /** Backing-store pixels per CSS pixel currently in use. */

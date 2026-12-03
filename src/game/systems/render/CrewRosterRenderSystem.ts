@@ -1,21 +1,19 @@
 import { playerCrew } from '../../logic/CrewVisibility';
-import { COLOR, font, healthColor } from '../../../engine/ui/Theme';
-import { TOP_BAR_H } from '../../logic/CombatLayout';
+import { UIRenderer } from '../../../engine/ui/UIRenderer';
+import { COLOR, SPACE, baselineOffset, font, healthColor } from '../../../engine/ui/Theme';
 import { findPlayerShip } from '../../logic/ShipQueries';
-import { SYSPANEL_X } from '../../logic/PowerPanel';
 import { CREW_RACE_COLOR } from './CrewStyle';
+import { ROSTER, rosterBottom } from './CrewRosterLayout';
 import { Crew } from '../../components/CrewComponent';
+import { Owner } from '../../components/OwnerComponent';
+import { Selectable } from '../../components/SelectableComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-const ROSTER_HEADER_Y = TOP_BAR_H + 10;
-const ROSTER_Y0       = TOP_BAR_H + 22;
-const ROSTER_ROW_H    = 14;
-const ROSTER_BAR_H    = 5;
-const ROSTER_BAR_W    = 220;
-const ROSTER_MAX_ROWS = 5;
+const { x: PANEL_X, y: PANEL_Y, w: PANEL_W, headerH: HEADER_H, rowH: ROW_H, rowGap: ROW_GAP,
+  rowPad: ROW_PAD, barH: BAR_H, maxRows: MAX_ROWS } = ROSTER;
 
-/** Crew list with HP bars in the left pillar (crew aboard the player ship). */
+/** Crew list in the top-left corner: name, role and HP of every crew member of ours. */
 export class CrewRosterRenderSystem {
   private readonly renderer: IRenderer;
 
@@ -27,28 +25,38 @@ export class CrewRosterRenderSystem {
     const player = findPlayerShip(world);
     if (player === null) return;
 
-    this.renderer.drawText('CREW', SYSPANEL_X, ROSTER_HEADER_Y, font('xs', 'bold'), COLOR.textDim, 'left');
-
-    let row = 0;
     // Our crew, boarders on the enemy ship included; enemy boarders on our ship are not ours.
-    for (const entity of playerCrew(world)) {
-      if (row >= ROSTER_MAX_ROWS) break;
-      const crew = world.get(entity, Crew);
-      if (crew === undefined) continue;
+    const crew = playerCrew(world).slice(0, MAX_ROWS);
+    const ctx  = this.renderer.getContext();
+    UIRenderer.drawSciFiPanel(ctx, PANEL_X, PANEL_Y, PANEL_W, rosterBottom(crew.length) - PANEL_Y, { chamfer: 8 });
+    this.renderer.drawText('CREW', PANEL_X + SPACE.md, PANEL_Y + HEADER_H / 2 + baselineOffset('xs'),
+      font('xs', 'bold'), COLOR.textDim, 'left');
 
-      const ry = ROSTER_Y0 + row * ROSTER_ROW_H;
-      this.renderer.drawText(
-        `${crew.name} [${crew.crewClass[0]}]`,
-        SYSPANEL_X, ry, font('xs', 'semibold'), CREW_RACE_COLOR[crew.race] ?? COLOR.textMuted, 'left',
-      );
+    const rowX = PANEL_X + SPACE.sm;
+    const rowW = PANEL_W - SPACE.sm * 2;
+    crew.forEach((entity, i) => {
+      const c = world.get(entity, Crew);
+      if (c === undefined) return;
+      const rowY     = PANEL_Y + HEADER_H + i * (ROW_H + ROW_GAP);
+      const selected = world.get(entity, Selectable)?.isSelected === true;
+      const aboard   = world.get(entity, Owner)?.shipEntity !== player.entity;
 
-      const hpFrac = Math.max(0, crew.health / crew.maxHealth);
-      const barY   = ry + 2;
-      this.renderer.drawRect(SYSPANEL_X, barY, ROSTER_BAR_W, ROSTER_BAR_H, COLOR.powerEmpty, true);
-      if (hpFrac > 0) {
-        this.renderer.drawRect(SYSPANEL_X, barY, Math.round(ROSTER_BAR_W * hpFrac), ROSTER_BAR_H, healthColor(hpFrac), true);
-      }
-      row++;
-    }
+      UIRenderer.drawSciFiPanel(ctx, rowX, rowY, rowW, ROW_H, {
+        chamfer: 4, fillTop: COLOR.inset, fillBottom: COLOR.inset,
+        borderColor: selected ? COLOR.accent : COLOR.divider,
+      });
+      const textY = rowY + ROW_PAD + baselineOffset('xs') + 4;
+      this.renderer.drawText(c.name, rowX + ROW_PAD, textY, font('xs', 'semibold'),
+        CREW_RACE_COLOR[c.race] ?? COLOR.textMuted, 'left');
+      this.renderer.drawText(aboard ? 'BOARDING' : c.crewClass, rowX + rowW - ROW_PAD, textY, font('xs'),
+        aboard ? COLOR.accent : COLOR.textDim, 'right');
+
+      const hpFrac = Math.max(0, Math.min(1, c.health / c.maxHealth));
+      const barX = rowX + ROW_PAD;
+      const barY = rowY + ROW_H - ROW_PAD - BAR_H;
+      const barW = rowW - ROW_PAD * 2;
+      this.renderer.drawRect(barX, barY, barW, BAR_H, COLOR.powerEmpty, true);
+      if (hpFrac > 0) this.renderer.drawRect(barX, barY, Math.round(barW * hpFrac), BAR_H, healthColor(hpFrac), true);
+    });
   }
 }

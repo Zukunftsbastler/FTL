@@ -4,6 +4,7 @@ import '@fontsource/barlow/700.css';
 import { AssetLoader } from './utils/AssetLoader';
 import { font } from './engine/ui/Theme';
 import { Input } from './engine/Input';
+import { fitViewport } from './engine/Viewport';
 import { Renderer } from './engine/Renderer';
 import { Time } from './engine/Time';
 import { World } from './engine/World';
@@ -63,9 +64,14 @@ world.setResource(UiAnchors, {});
 world.setResource(Targeting, createTargetingState());
 const input    = new Input(canvas);
 
-/** Fits the canvas to the window at the screen's pixel density (sharp on Retina). */
+/**
+ * Fits the canvas to the window at the screen's pixel density (sharp on Retina); windows
+ * below the minimum logical size show the game scaled down (engine/Viewport).
+ */
 function resizeCanvas(): void {
-  renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+  const view = fitViewport(window.innerWidth, window.innerHeight);
+  renderer.resize(view.width, view.height, window.devicePixelRatio || 1, view.scale);
+  input.setViewScale(view.scale);
 }
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);

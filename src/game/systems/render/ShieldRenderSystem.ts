@@ -1,6 +1,6 @@
 import { Time } from '../../../engine/Time';
 import { TILE_SIZE } from '../../constants';
-import { HULL_PAD } from '../../world/ShipGenerator';
+import { hullMargins } from '../../world/HullSilhouette';
 import { getShieldTexture } from '../../vfx/ShieldGenerator';
 import { Ship } from '../../components/ShipComponent';
 import { Faction } from '../../components/FactionComponent';
@@ -13,10 +13,18 @@ import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-/** Bubble padding relative to HULL_PAD, so the shield covers the hull nose and wing tips. */
-const SHIELD_HULL_SCALE = 2.5;
+/**
+ * Bubble padding around the drawn hull, in pixels. As in the original the bubble hugs the
+ * ship: the hull fills it, only the wing tips reach the rim.
+ */
+const SHIELD_PAD_X = 16;
+const SHIELD_PAD_Y = 24;
 /** Extra pixels outward per additional shield layer. */
-const SHIELD_LAYER_STEP = 16;
+const SHIELD_LAYER_STEP = 7;
+/** Opacity of the innermost bubble, idle and just hit; outer layers are fainter. */
+const SHIELD_ALPHA       = 0.42;
+const SHIELD_FLASH_ALPHA = 0.90;
+const SHIELD_LAYER_FADE  = 0.10;
 /** Seconds a shield glows brighter after absorbing a hit. */
 const SHIELD_FLASH_DURATION = 0.20;
 
@@ -71,13 +79,18 @@ export class ShieldRenderSystem {
       }
       if (!isFinite(minX)) continue;
 
-      const cx      = (minX + maxX) / 2;
-      const cy      = (minY + maxY) / 2;
-      const hullPad = HULL_PAD * SHIELD_HULL_SCALE;
-      const baseW   = (maxX - minX) + hullPad * 2;
-      const baseH   = (maxY - minY) + hullPad * 2;
+      // Bubble around the hull box (rooms + drawn hull), not just the rooms.
+      const m     = hullMargins(faction.id);
+      const left  = minX - m.left;
+      const right = maxX + m.right;
+      const top   = minY - m.top;
+      const bot   = maxY + m.bottom;
+      const cx    = (left + right) / 2;
+      const cy    = (top + bot) / 2;
+      const baseW = (right - left) + SHIELD_PAD_X * 2;
+      const baseH = (bot - top) + SHIELD_PAD_Y * 2;
       const isFlashing = this.flashTimers.has(shipEntity);
-      const pulse      = Math.sin(Date.now() / 200) * 0.05;
+      const pulse      = Math.sin(Date.now() / 200) * 0.04;
 
       ctx.save();
       ctx.globalCompositeOperation = 'screen'; // additive glow over the dark ship
@@ -85,7 +98,7 @@ export class ShieldRenderSystem {
         const extra = i * SHIELD_LAYER_STEP;
         const drawW = baseW + extra * 2;
         const drawH = baseH + extra * 2;
-        const alpha = (isFlashing ? 0.95 : 0.72) - i * 0.12 + pulse;
+        const alpha = (isFlashing ? SHIELD_FLASH_ALPHA : SHIELD_ALPHA) - i * SHIELD_LAYER_FADE + pulse;
         ctx.globalAlpha = Math.max(0.10, Math.min(1.0, alpha));
         ctx.drawImage(tex, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
       }

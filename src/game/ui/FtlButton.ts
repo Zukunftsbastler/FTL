@@ -1,4 +1,4 @@
-import { ENEMY_PANEL_W } from '../logic/CombatLayout';
+import { FTL_BUTTON, ftlButtonX } from '../logic/CombatLayout';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { COLOR, withAlpha } from '../../engine/ui/Theme';
 import { FtlJumpRequest } from '../intents/FtlJumpRequest';
@@ -8,12 +8,7 @@ import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
 
-const FTL_BTN_W   = 160;
-const FTL_BTN_H   = 40;
-/** Vertical offset: centres the 40 px button in the 50 px top bar. */
-const FTL_BTN_TOP = 5;
-/** Gap between the right edge of the FTL button and the left edge of the enemy panel. */
-const FTL_BTN_GAP = 8;
+const { w: FTL_BTN_W, h: FTL_BTN_H, top: FTL_BTN_TOP } = FTL_BUTTON;
 
 /**
  * The FTL button in the combat top bar: shows the charge and, once fully charged, emits
@@ -39,7 +34,7 @@ export class FtlButton {
   }
 
   private buttonX(): number {
-    return this.renderer.getCanvasSize().width - ENEMY_PANEL_W - FTL_BTN_GAP - FTL_BTN_W;
+    return ftlButtonX(this.renderer.getCanvasSize().width);
   }
 
   private isHovered(): boolean {

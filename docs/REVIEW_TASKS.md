@@ -520,7 +520,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   charge bars clamp, the FTL charge bar no longer covers its tooltip, Lanius and Crystal have crew colours.
   Power-panel labels are horizontal at 11 px (the rotated 8 px ones were unreadable).
 
-### [ ] P3-2 Combat HUD
+### [x] P3-2 Combat HUD
 - Left pillar is ~80 % empty; crew roster HP bars overlap the names.
 - Power panel: rotated 8–9 px labels are unreadable.
 - Room labels are clipped ("PILOTIN", "LOAKING"); power shown as ASCII `[||]`.
@@ -532,6 +532,23 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   and overlaps the enemy ship (`render/ShieldRenderSystem.ts`, `SHIELD_HULL_SCALE`).
 - Narrow windows (~1100 px): ships are wider than their half of the safe zone and overlap the left
   pillar and each other. `ShipLayoutSystem` centres but does not scale; add a fit-to-zone scale.
+- **Done:** Windows below 1460×820 show the game scaled down from that logical size, as the
+  original does with its fixed resolution (`engine/Viewport.fitViewport`; `Renderer.resize`
+  and `Input` map between window and logical pixels) — the widest pairing (player ship beside
+  the flagship) fits there. `HullSilhouette.hullMargins` gives the drawn hull's real extent;
+  `CombatLayout.computeShipOrigins` places both hulls (25 % / 75 %), pushes them in from the
+  edges and apart when needed, and `CombatLayout.test.ts` checks every pairing at 1460×820,
+  1440×900 and 1920×1080. The left pillar is gone: a compact crew panel as tall as the crew
+  (name, role or BOARDING, HP bar, selected row outlined), skill sheet below it
+  (`CrewRosterLayout`). Rooms show the full system name when it fits, else the short name
+  (shared `SystemLabels`), and power bars in the power panel's colours (shared `SystemPips`);
+  the repair bar moved to the top wall. Top bar: enemy name, hull number and one segment per
+  hull point inside the enemy panel; cloak and teleporter status are measured pills laid out
+  right to left from the FTL button (geometry now in `CombatLayout.FTL_BUTTON`). Shields hug
+  the drawn hull (pad 16/24 px, 7 px per extra layer, alpha 0.42) and the shader draws thin hex
+  lines fading towards the centre instead of filled cells. Planet drawn at 45 % opacity. The
+  legal link moved to the bottom-right corner (free on every screen). The rotated power-panel
+  labels were already fixed in P3-1; the stray divider above the power panel is gone.
 
 ### [ ] P3-3 Star map
 - The bright galaxy outshines the beacons; dim/blur the background behind the graph.

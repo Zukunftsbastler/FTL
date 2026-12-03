@@ -6,13 +6,14 @@ import {
   SYSPANEL_PIP_GAP,
   SYSPANEL_PIP_H,
   SYSPANEL_PIP_W,
-  SYSPANEL_W,
   SYSPANEL_X,
   SYSTEM_COL_W,
   playerPanelSystems,
 } from '../../logic/PowerPanel';
 import { Reactor, type ReactorComponent } from '../../components/ReactorComponent';
 import { UiAnchors } from '../../resources/UiAnchors';
+import { SYSTEM_ABBREV } from './SystemLabels';
+import { systemPipStyle } from './SystemPips';
 import type { IInput } from '../../../engine/IInput';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
@@ -23,11 +24,6 @@ const REACTOR_PIP_W   = 10;
 const REACTOR_PIP_H   = 10;
 const REACTOR_PIP_GAP = 2;
 
-const SYS_ABBREV: Record<string, string> = {
-  OXYGEN: 'O2', SHIELDS: 'SHD', ENGINES: 'ENG', WEAPONS: 'WPN',
-  MEDBAY: 'MED', CLOAKING: 'CLK', TELEPORTER: 'TEL',
-  DRONE_CONTROL: 'DRN', HACKING: 'HCK',
-};
 
 /**
  * Bottom-left power HUD: reactor pips, a dashed energy line, and one column of power pips
@@ -58,9 +54,6 @@ export class PowerPanelRenderSystem {
     const sysY0 = canvasH - BOTTOM_HUD_H + 6;
     const mouse = this.input.getMousePosition();
 
-    // Separator between crew roster and system panel.
-    this.renderer.drawLine(SYSPANEL_X, sysY0 - 14, SYSPANEL_X + SYSPANEL_W, sysY0 - 14, COLOR.divider, 1);
-
     const systems = playerPanelSystems(world).map(({ system }) => system);
     world.resource(UiAnchors)['systems'] = {
       x: SYSPANEL_X, y: sysY0,
@@ -82,7 +75,7 @@ export class PowerPanelRenderSystem {
       }
 
       // Abbreviated name above the pips (three letters fit the column at the smallest size).
-      this.renderer.drawText(SYS_ABBREV[sys.type] ?? sys.type.slice(0, 3), colCX, sysY0 + 14,
+      this.renderer.drawText(SYSTEM_ABBREV[sys.type], colCX, sysY0 + 14,
         font('xs', 'semibold'), sys.currentPower > 0 ? COLOR.text : COLOR.textDim, 'center');
 
       if (sys.damageAmount > 0) {
@@ -96,11 +89,7 @@ export class PowerPanelRenderSystem {
       for (let p = 0; p < sys.level; p++) {
         const px      = colX + pipOffX;
         const py      = pipStartY + p * (SYSPANEL_PIP_H + SYSPANEL_PIP_GAP);
-        const filled  = p < sys.currentPower;
-        const zoltan  = !filled && p < sys.currentPower + sys.zoltanBonus;
-        const ion     = !filled && !zoltan && p >= sys.maxCapacity && p < sys.maxCapacity + sys.ionDamage;
-        const damaged = !filled && !zoltan && !ion && p >= sys.maxCapacity;
-        const pip = filled ? PIP.powered : zoltan ? PIP.zoltan : ion ? PIP.ion : damaged ? PIP.damaged : PIP.empty;
+        const pip     = systemPipStyle(sys, p);
         this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, pip.fill, true);
         this.renderer.drawRect(px, py, SYSPANEL_PIP_W, SYSPANEL_PIP_H, pip.border, false);
       }

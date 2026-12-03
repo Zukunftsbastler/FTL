@@ -1,4 +1,5 @@
 import { TILE_SIZE } from '../constants';
+import { hullMargins, type HullMargins } from '../world/HullSilhouette';
 import type { FactionComponent } from '../components/FactionComponent';
 
 /**
@@ -9,8 +10,10 @@ import type { FactionComponent } from '../components/FactionComponent';
 
 /** Height of the top resource bar. */
 export const TOP_BAR_H = 50;
-/** Width of the left pillar panel (crew roster + system power). */
-export const LEFT_PANEL_W = 250;
+/** Width of the crew list at the left edge; ships stay right of it. */
+export const LEFT_PANEL_W = 180;
+/** Least space between a ship's hull and the edge of the safe zone. */
+export const SHIP_EDGE_GAP = 16;
 /** Height of the bottom HUD strip (reactor + systems + weapons). */
 export const BOTTOM_HUD_H = 110;
 
@@ -57,26 +60,96 @@ export function computeGridSize(rooms: readonly GridRect[]): GridSize {
   return { w, h };
 }
 
+/** Least space between the two hulls when they have to be pushed apart. */
+export const SHIP_GAP = 12;
+
+/** A ship to place: its grid size and the hull drawn around it. */
+export interface ShipFootprint {
+  readonly grid: GridSize;
+  readonly margins: HullMargins;
+}
+
+/** Placed ship origins (pixel position of grid tile 0,0). */
+export interface ShipOrigins {
+  readonly player: { x: number; y: number } | null;
+  readonly enemy:  { x: number; y: number } | null;
+}
+
 /**
- * Pixel position of grid tile (0,0) so that the ship is centred in its half of the
- * safe zone: the player at 25 % of the width, everyone else at 75 %; vertically centred.
- * Rounded to whole pixels so repeated layout passes never drift.
+ * Places the player ship and the enemy ship in the safe zone. Each hull is centred in its
+ * half (the player at 25 % of the width, the enemy at 75 %) and vertically centred. A hull
+ * too wide for that is pushed in from the outer edge (the player's left, the enemy's right)
+ * so it never runs under the HUD; two hulls that would then touch move apart, as far as
+ * the edges allow. Rounded to whole pixels so repeated layout passes never drift.
+ */
+export function computeShipOrigins(
+  player: ShipFootprint | null, enemy: ShipFootprint | null, safe: SafeZone,
+): ShipOrigins {
+  const minLeft  = safe.x + SHIP_EDGE_GAP;
+  const maxRight = safe.x + safe.w - SHIP_EDGE_GAP;
+  const width = (f: ShipFootprint): number => f.grid.w * TILE_SIZE + f.margins.left + f.margins.right;
+
+  let pLeft = player === null ? 0 : Math.max(minLeft, safe.x + safe.w * 0.25 - width(player) / 2);
+  let eLeft = enemy  === null ? 0 : Math.min(maxRight - width(enemy), safe.x + safe.w * 0.75 - width(enemy) / 2);
+
+  if (player !== null && enemy !== null) {
+    const shortage = SHIP_GAP - (eLeft - (pLeft + width(player)));
+    if (shortage > 0) {
+      const pRoom = pLeft - minLeft;
+      const eRoom = maxRight - (eLeft + width(enemy));
+      // Split the shortage evenly, the rest goes to whichever ship still has room.
+      let pMove = Math.min(pRoom, shortage / 2);
+      const eMove = Math.min(eRoom, shortage - pMove);
+      pMove = Math.min(pRoom, shortage - eMove);
+      pLeft -= pMove;
+      eLeft += eMove;
+    }
+  }
+
+  const place = (f: ShipFootprint | null, left: number): { x: number; y: number } | null => {
+    if (f === null) return null;
+    const boxH = f.grid.h * TILE_SIZE + f.margins.top + f.margins.bottom;
+    return {
+      x: Math.round(left + f.margins.left),
+      y: Math.round(safe.y + safe.h / 2 - boxH / 2 + f.margins.top),
+    };
+  };
+  return { player: place(player, pLeft), enemy: place(enemy, eLeft) };
+}
+
+/**
+ * Origin of one ship placed on its own (at spawn, before the other ship is known);
+ * ShipLayoutSystem places both together every frame.
  */
 export function computeShipOrigin(
   faction: FactionComponent['id'],
   grid: GridSize,
   safe: SafeZone,
 ): { x: number; y: number } {
-  const centreX = safe.x + safe.w * (faction === 'PLAYER' ? 0.25 : 0.75);
-  const centreY = safe.y + safe.h * 0.5;
-  return {
-    x: Math.round(centreX - (grid.w * TILE_SIZE) / 2),
-    y: Math.round(centreY - (grid.h * TILE_SIZE) / 2),
-  };
+  const footprint: ShipFootprint = { grid, margins: hullMargins(faction) };
+  const origins = faction === 'PLAYER'
+    ? computeShipOrigins(footprint, null, safe)
+    : computeShipOrigins(null, footprint, safe);
+  return (faction === 'PLAYER' ? origins.player : origins.enemy) ?? { x: safe.x, y: safe.y };
 }
 
 /** Width of the enemy status panel at the right end of the top bar. */
 export const ENEMY_PANEL_W = 300;
+
+/** FTL button in the top bar, just left of the enemy panel. */
+export const FTL_BUTTON = {
+  w:   160,
+  h:   40,
+  /** Centres the button in the top bar. */
+  top: (TOP_BAR_H - 40) / 2,
+  /** Gap between the button and the enemy panel. */
+  gap: 8,
+} as const;
+
+/** Left edge of the FTL button on a canvas `canvasW` wide. */
+export function ftlButtonX(canvasW: number): number {
+  return canvasW - ENEMY_PANEL_W - FTL_BUTTON.gap - FTL_BUTTON.w;
+}
 
 // ── Weapon bar (bottom centre) ────────────────────────────────────────────────
 

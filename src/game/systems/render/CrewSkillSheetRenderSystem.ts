@@ -1,13 +1,13 @@
-import { COLOR, font, healthColor } from '../../../engine/ui/Theme';
+import { UIRenderer } from '../../../engine/ui/UIRenderer';
+import { COLOR, SPACE, font, healthColor } from '../../../engine/ui/Theme';
+import { playerCrew } from '../../logic/CrewVisibility';
+import { ROSTER, rosterBottom } from './CrewRosterLayout';
 import { xpThresholdFor } from '../../logic/CrewXP';
 import { Crew, type CrewComponent } from '../../components/CrewComponent';
 import { Selectable } from '../../components/SelectableComponent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-const PANEL_X        = 12;
-const PANEL_Y        = 130;
-const PANEL_W        = 196;
 const PANEL_H        = 170;
 const PANEL_TITLE_F  = font('sm', 'bold');
 const PANEL_TEXT_F   = font('xs');
@@ -25,7 +25,7 @@ const SKILLS: Array<[string, keyof CrewComponent['skills']]> = [
   ['Combat',      'combat'],
 ];
 
-/** Skill sheet of the selected crew member, in the left pillar. */
+/** Skill sheet of the selected crew member, below the crew list. */
 export class CrewSkillSheetRenderSystem {
   private readonly renderer: IRenderer;
 
@@ -38,17 +38,16 @@ export class CrewSkillSheetRenderSystem {
       if (world.get(entity, Selectable)?.isSelected !== true) continue;
       const crew = world.get(entity, Crew);
       if (crew === undefined) continue;
-      this.drawSheet(crew);
+      this.drawSheet(crew, rosterBottom(playerCrew(world).length) + SPACE.sm);
       return; // only one crew member can be selected
     }
   }
 
-  private drawSheet(crew: CrewComponent): void {
-    const x = PANEL_X, y = PANEL_Y, w = PANEL_W, h = PANEL_H;
+  private drawSheet(crew: CrewComponent, y: number): void {
+    const x = ROSTER.x, w = ROSTER.w, h = PANEL_H;
     const px = x + 8;
 
-    this.renderer.drawRect(x, y, w, h, COLOR.panelBottom, true);
-    this.renderer.drawRect(x, y, w, h, COLOR.border, false);
+    UIRenderer.drawSciFiPanel(this.renderer.getContext(), x, y, w, h, { chamfer: 8 });
     this.renderer.drawText(`${crew.name}  [${crew.crewClass}]`, px, y + 18, PANEL_TITLE_F, COLOR.text, 'left');
     this.renderer.drawText(`Race: ${crew.race}`, px, y + 34, PANEL_TEXT_F, COLOR.textMuted, 'left');
 

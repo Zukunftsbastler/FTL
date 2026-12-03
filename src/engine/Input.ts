@@ -21,6 +21,8 @@ export class Input implements IInput {
 
   private mouseX: number = 0;
   private mouseY: number = 0;
+  /** Window CSS pixels per logical pixel (engine/Viewport); mouse positions are logical. */
+  private viewScale = 1;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -40,8 +42,8 @@ export class Input implements IInput {
 
     canvas.addEventListener('mousemove', (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
-      this.mouseX = e.clientX - rect.left;
-      this.mouseY = e.clientY - rect.top;
+      this.mouseX = (e.clientX - rect.left) / this.viewScale;
+      this.mouseY = (e.clientY - rect.top)  / this.viewScale;
     });
 
     canvas.addEventListener('mousedown', (e: MouseEvent) => {
@@ -59,6 +61,11 @@ export class Input implements IInput {
       e.preventDefault();
     });
 
+  }
+
+  /** Sets the view scale the canvas is shown at, so mouse positions stay in logical pixels. */
+  setViewScale(scale: number): void {
+    this.viewScale = scale > 0 ? scale : 1;
   }
 
   isKeyDown(keyCode: string): boolean {

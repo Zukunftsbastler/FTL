@@ -37,18 +37,20 @@ void main() {
   // Fresnel: nearly zero at centre, bright at rim.
   float edgeGlow = pow(d, 4.0);
 
-  // Hex grid lines: distance to the nearest hex cell centre in tiled space.
-  float hexScale = 6.0;
+  // Hex grid lines: distance to the nearest hex cell centre in tiled space. A cell's
+  // edge lies 0.5 (mid-edge) to 0.577 (corner) from its centre: the line is drawn there.
+  float hexScale = 9.0;
   vec2  hv       = hexNearest(uv * hexScale);
   float hexDist  = length(hv);
-  // Line: bright where hexDist is small (near cell boundary), dark inside.
-  float hexLine  = 1.0 - smoothstep(0.38, 0.44, hexDist);
+  float hexLine  = smoothstep(0.48, 0.53, hexDist);
+  // The grid fades in towards the rim, so the ship inside stays readable.
+  float hexFade  = 0.25 + 0.75 * d * d;
 
-  float alpha = clamp(edgeGlow * 0.85 + hexLine * 0.45, 0.0, 1.0);
+  float alpha = clamp(edgeGlow * 0.85 + hexLine * hexFade * 0.30, 0.0, 1.0);
   if (alpha < 0.01) discard;
 
   // HDR colour: allow values >1 for an over-bright additive look.
-  vec3 col = u_color * (edgeGlow * 1.5 + hexLine * 0.7);
+  vec3 col = u_color * (edgeGlow * 1.5 + hexLine * hexFade * 0.6);
   outColor  = vec4(clamp(col, 0.0, 2.0), alpha);
 }`;
 
