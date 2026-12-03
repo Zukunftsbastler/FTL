@@ -201,6 +201,10 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   (emits only); `PowerAllocationSystem` and `WeaponCommandSystem` execute and validate.
   Panel/weapon queries moved to `logic/PowerPanel.ts` and `logic/PlayerWeapons.ts`; the
   targeting mode is the `Targeting` resource, so render layers no longer hold system references.
+- Done (step 2, Jump + Victory): `JumpSystem` split into `FtlDriveSystem` (charging, tested) and
+  `ui/FtlButton` (emits `FtlJumpRequest`, CombatScene executes). Victory/Game Over drawing moved to
+  `ui/VictoryScreen` and `ui/GameOverScreen`; views return an action, the scene executes it.
+  `createGameSystems` no longer needs `world` or `router`.
 
 ### [x] P2-4 World helpers instead of copy-paste — e608371
 - `PlayerShip` / `EnemyShip` tag components (or a `world.getSingleton`) replace 41 copies of the "find the player ship" loop.

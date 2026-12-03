@@ -113,7 +113,7 @@ async function init(): Promise<void> {
   await loadAssets();
 
   const router  = new SceneRouter('HANGAR');
-  const systems = createGameSystems(world, renderer, input, router);
+  const systems = createGameSystems(renderer, input);
   const ctx: SceneContext = { world, renderer, input, router, systems };
 
   router.register('HANGAR',               new HangarScene(ctx));

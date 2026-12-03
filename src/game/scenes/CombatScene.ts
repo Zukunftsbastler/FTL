@@ -1,3 +1,5 @@
+import { FtlJumpRequest } from '../intents/FtlJumpRequest';
+import { canFtlEscape } from '../systems/FtlDriveSystem';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';
 
@@ -61,6 +63,7 @@ export class CombatScene implements Scene {
     s.oxygen.update(world);       // O2 regen / decay / equalisation
     s.crew.update(world);         // suffocation
     s.repair.update(world);       // system repair + medbay healing
+    s.ftlDrive.update(world);     // FTL charge
     s.tutorialTriggers.updateCombat(world);
 
     // ── Rendering ──
@@ -68,9 +71,16 @@ export class CombatScene implements Scene {
     s.projectileRender.update(world);
     s.explosionRender.update(world);
     s.particles.update(world);
-    s.jump.update(world);         // FTL charge + escape button (draws and handles its click)
+    s.ftlButton.update(world);    // FTL button (→ FtlJumpRequest when charged)
 
     if (this.paused) this.drawPauseOverlay();
+
+    // FTL escape (button clicked last frame): leave without destroying the enemy ship.
+    if (world.read(FtlJumpRequest).length > 0 && canFtlEscape(world)) {
+      s.drones.recallPlayerDrones(world);
+      router.goTo('STAR_MAP');
+      return;
+    }
 
     // End of fight — checked after rendering so the last frame is shown.
     const result = s.victory.checkCombatEnd(world);

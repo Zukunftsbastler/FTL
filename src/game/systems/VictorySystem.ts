@@ -15,42 +15,18 @@ import { ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import { Run } from '../resources/RunState';
 import { Settings } from '../resources/Settings';
 import type { Reward } from '../logic/RewardGenerator';
-import type { IInput } from '../../engine/IInput';
-import type { IRenderer } from '../../engine/IRenderer';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { WeaponTemplate } from '../data/WeaponTemplate';
-
-// ── Modal layout constants ─────────────────────────────────────────────────────
-const MODAL_W = 440;
-const MODAL_H = 340;
-const MODAL_BG      = 'rgba(4,10,20,0.96)';
-const MODAL_BORDER  = '#44aaff';
-const TITLE_COLOR   = '#88ddff';
-const TEXT_COLOR    = '#aabbcc';
-const VAL_COLOR     = '#eef';
-const BTN_W         = 200;
-const BTN_H         = 40;
-const BTN_COLOR     = '#0a2a0a';
-const BTN_BORDER    = '#44cc44';
-const BTN_TEXT_COL  = '#44ff44';
-
-// ── Game-Over layout constants ─────────────────────────────────────────────────
-const GO_BTN_W = 180;
-const GO_BTN_H = 44;
-const GO_BTN_BG     = '#200000';
-const GO_BTN_BORDER = '#cc2222';
-const GO_BTN_TEXT   = '#ff4444';
 
 /**
  * Handles end-of-combat conditions: Victory (enemy hull → 0) and Game Over (player hull → 0
  * or all player crew dead).
  *
- * Usage (see CombatScene, VictoryScene, GameOverScene):
+ * Usage (see CombatScene, VictoryScene):
  *   • During COMBAT: call `checkCombatEnd(world)` each frame.
  *     It returns 'VICTORY', 'GAME_OVER', or null.
- *   • During VICTORY state: call `drawVictory(renderer, input, onCollect)`.
- *   • During GAME_OVER state: call `drawGameOver(renderer, input)` and handle the restart button.
+ *   • After VICTORY: `getReward()` / `wasCrewKill()` feed VictoryScreen (ui/).
  *   • Call `reset()` when starting a new combat session.
  */
 export class VictorySystem {
@@ -66,6 +42,9 @@ export class VictorySystem {
 
   /** Returns the reward generated when the VICTORY condition was met. */
   getReward(): Reward | null { return this.pendingReward; }
+
+  /** True if the last victory was a crew kill (+25 % scrap). */
+  wasCrewKill(): boolean { return this.victoryIsCrewKill; }
 
   /** Clears trigger state. Call before each new combat encounter. */
   reset(): void {
@@ -112,128 +91,6 @@ export class VictorySystem {
     }
 
     return null;
-  }
-
-  // ── Victory overlay ────────────────────────────────────────────────────────
-
-  /**
-   * Draws the Victory modal overlay on top of the frozen combat scene.
-   * Calls `onCollect` when the "Collect & Jump" button is clicked.
-   */
-  drawVictory(
-    renderer: IRenderer,
-    input: IInput,
-    onCollect: () => void,
-  ): void {
-    const reward = this.pendingReward;
-    if (reward === null) return;
-
-    const { width, height } = renderer.getCanvasSize();
-    const mx = (width  - MODAL_W) / 2;
-    const my = (height - MODAL_H) / 2;
-
-    // Modal background.
-    renderer.drawRect(mx, my, MODAL_W, MODAL_H, MODAL_BG, true);
-    renderer.drawRect(mx, my, MODAL_W, MODAL_H, MODAL_BORDER, false);
-
-    // Title.
-    renderer.drawText('VICTORY', width / 2, my + 36, '22px monospace', TITLE_COLOR, 'center');
-    const subText = this.victoryIsCrewKill ? 'Enemy crew eliminated  (+25% scrap)' : 'Enemy ship destroyed';
-    renderer.drawText(subText, width / 2, my + 58, '13px monospace', TEXT_COLOR, 'center');
-
-    // Divider.
-    renderer.drawLine(mx + 12, my + 66, mx + MODAL_W - 12, my + 66, '#334466', 1);
-
-    // Loot list.
-    let ly = my + 90;
-    const lx = mx + 24;
-    const LINE_H = 24;
-
-    renderer.drawText('SCRAP:',      lx,           ly, '13px monospace', TEXT_COLOR, 'left');
-    renderer.drawText(`${reward.scrap}`, mx + MODAL_W - 24, ly, '13px monospace', VAL_COLOR, 'right');
-    ly += LINE_H;
-
-    renderer.drawText('FUEL:',       lx, ly, '13px monospace', TEXT_COLOR, 'left');
-    renderer.drawText(`${reward.fuel}`,  mx + MODAL_W - 24, ly, '13px monospace', VAL_COLOR, 'right');
-    ly += LINE_H;
-
-    renderer.drawText('MISSILES:',   lx, ly, '13px monospace', TEXT_COLOR, 'left');
-    renderer.drawText(`${reward.missiles}`, mx + MODAL_W - 24, ly, '13px monospace', VAL_COLOR, 'right');
-    ly += LINE_H;
-
-    renderer.drawText('DRONE PARTS:', lx, ly, '13px monospace', TEXT_COLOR, 'left');
-    renderer.drawText(`${reward.droneParts}`, mx + MODAL_W - 24, ly, '13px monospace', VAL_COLOR, 'right');
-    ly += LINE_H;
-
-    if (reward.weaponId !== undefined) {
-      renderer.drawText('WEAPON:', lx, ly, '13px monospace', '#ffdd44', 'left');
-      renderer.drawText(reward.weaponId, mx + MODAL_W - 24, ly, '13px monospace', '#ffee88', 'right');
-      ly += LINE_H;
-    }
-
-    if (reward.newCrew !== undefined) {
-      renderer.drawText('NEW CREW:', lx, ly, '13px monospace', '#44eeaa', 'left');
-      renderer.drawText(
-        `${reward.newCrew.name} (${reward.newCrew.race})`,
-        mx + MODAL_W - 24, ly, '13px monospace', '#88ffcc', 'right',
-      );
-    }
-
-    // "Collect & Jump" button.
-    const bx = width / 2 - BTN_W / 2;
-    const by = my + MODAL_H - BTN_H - 20;
-    renderer.drawRect(bx, by, BTN_W, BTN_H, BTN_COLOR, true);
-    renderer.drawRect(bx, by, BTN_W, BTN_H, BTN_BORDER, false);
-    renderer.drawText('Collect & Jump', width / 2, by + BTN_H / 2 + 5, '14px monospace', BTN_TEXT_COL, 'center');
-
-    if (input.isMouseJustPressed(0)) {
-      const mouse = input.getMousePosition();
-      if (
-        mouse.x >= bx && mouse.x <= bx + BTN_W &&
-        mouse.y >= by && mouse.y <= by + BTN_H
-      ) {
-        onCollect();
-      }
-    }
-  }
-
-  // ── Game-Over overlay ──────────────────────────────────────────────────────
-
-  /**
-   * Draws the Game Over screen.
-   * Returns true when the "Restart" button is clicked (caller returns to the hangar).
-   */
-  drawGameOver(renderer: IRenderer, input: IInput): boolean {
-    const { width, height } = renderer.getCanvasSize();
-
-    renderer.clear('#000000');
-    renderer.drawText(
-      'GAME OVER',
-      width / 2, height / 2 - 40,
-      '36px monospace', '#cc2222', 'center',
-    );
-    renderer.drawText(
-      'Your ship was destroyed.',
-      width / 2, height / 2,
-      '16px monospace', '#885555', 'center',
-    );
-
-    const bx = width  / 2 - GO_BTN_W / 2;
-    const by = height / 2 + 30;
-    renderer.drawRect(bx, by, GO_BTN_W, GO_BTN_H, GO_BTN_BG, true);
-    renderer.drawRect(bx, by, GO_BTN_W, GO_BTN_H, GO_BTN_BORDER, false);
-    renderer.drawText('Restart', width / 2, by + GO_BTN_H / 2 + 6, '16px monospace', GO_BTN_TEXT, 'center');
-
-    if (input.isMouseJustPressed(0)) {
-      const mouse = input.getMousePosition();
-      if (
-        mouse.x >= bx && mouse.x <= bx + GO_BTN_W &&
-        mouse.y >= by && mouse.y <= by + GO_BTN_H
-      ) {
-        return true;
-      }
-    }
-    return false;
   }
 
   // ── Enemy cleanup ──────────────────────────────────────────────────────────

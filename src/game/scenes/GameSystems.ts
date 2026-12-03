@@ -11,9 +11,9 @@ import { EvasionSystem } from '../systems/EvasionSystem';
 import { EventSystem } from '../systems/EventSystem';
 import { ExplosionRenderSystem } from '../systems/ExplosionRenderSystem';
 import { ExplosionSystem } from '../systems/ExplosionSystem';
+import { FtlDriveSystem } from '../systems/FtlDriveSystem';
 import { HangarSystem } from '../systems/HangarSystem';
 import { HazardSystem } from '../systems/HazardSystem';
-import { JumpSystem } from '../systems/JumpSystem';
 import { ManningSystem } from '../systems/ManningSystem';
 import { MapSystem } from '../systems/MapSystem';
 import { MovementSystem } from '../systems/MovementSystem';
@@ -37,11 +37,10 @@ import { UpgradeSystem } from '../systems/UpgradeSystem';
 import { VictorySystem } from '../systems/VictorySystem';
 import { WeaponCommandSystem } from '../systems/WeaponCommandSystem';
 import { ZoltanPowerSystem } from '../systems/ZoltanPowerSystem';
+import { FtlButton } from '../ui/FtlButton';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
-import type { IWorld } from '../../engine/IWorld';
 import type { ShipTemplate } from '../data/ShipTemplate';
-import type { SceneRouter } from './SceneRouter';
 
 /**
  * Every system instance of the game. Created once; scenes pick the ones they run.
@@ -75,14 +74,15 @@ export interface GameSystems {
   readonly crew:       CrewSystem;
   readonly repair:     RepairSystem;
   readonly victory:    VictorySystem;
+  readonly ftlDrive:   FtlDriveSystem;
   readonly tutorialTriggers: TutorialTriggerSystem;
   // ── Rendering ──
   readonly render:            RenderSystem;
   readonly projectileRender:  ProjectileRenderSystem;
   readonly explosionRender:   ExplosionRenderSystem;
   readonly particles:         ParticleSystem;
+  readonly ftlButton:         FtlButton;
   // ── Screens (draw + input + logic in one, see REVIEW_TASKS P2-3) ──
-  readonly jump:      JumpSystem;
   readonly map:       MapSystem;
   readonly sectorMap: SectorMapSystem;
   readonly events:    EventSystem;
@@ -93,12 +93,7 @@ export interface GameSystems {
 }
 
 /** Composition root: creates all systems. Systems talk through world events, not references. */
-export function createGameSystems(
-  world: IWorld,
-  renderer: IRenderer,
-  input: IInput,
-  router: SceneRouter,
-): GameSystems {
+export function createGameSystems(renderer: IRenderer, input: IInput): GameSystems {
   // Placeholder pathfinder until the first run picks a ship (RunSetup replaces it).
   const kestrel = AssetLoader.getJSON<ShipTemplate[]>('ships')?.find((s) => s.id === 'kestrel_a');
   if (kestrel === undefined) throw new Error('createGameSystems: kestrel_a template not found.');
@@ -139,15 +134,13 @@ export function createGameSystems(
     crew:       new CrewSystem(),
     repair:     new RepairSystem(),
     victory:    new VictorySystem(),
+    ftlDrive:   new FtlDriveSystem(),
     tutorialTriggers: new TutorialTriggerSystem(),
     render,
     projectileRender: new ProjectileRenderSystem(renderer),
     explosionRender:  new ExplosionRenderSystem(renderer),
     particles,
-    jump: new JumpSystem(input, renderer, () => {
-      drones.recallPlayerDrones(world); // FTL escape: drones return to the ship
-      router.goTo('STAR_MAP');
-    }),
+    ftlButton: new FtlButton(input, renderer),
     map,
     sectorMap: new SectorMapSystem(),
     events:    new EventSystem(),
