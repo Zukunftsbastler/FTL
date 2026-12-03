@@ -157,13 +157,20 @@ out of it. Each task is written so that one agent can take it on its own.
   all rooms reachable, enemy reactor covers its systems) and `tests/game/EnemyScaler.test.ts`.
   Browser: enemy O2 stays at 100 % and its crew alive for 40 s.
 
-### [ ] P1-13 No way to upgrade systems or the reactor (found during P2-3)
+### [x] P1-13 No way to upgrade systems or the reactor (found during P2-3)
 - There is no upgrade path in the game: `maxCapacity` / `totalPower` are never raised. The Ship
   Overview header and the `tut_upgrades` tutorial point to Stores, but stores only sell resources,
   weapons and new systems. Scrap has nothing to buy beyond that, and enemies scale every sector.
 - Like the original: the Ship screen buys system levels and reactor power with scrap at any time
   outside a fight; each level has its own price from the system data, and a level only adds
   capacity, not power (the reactor is upgraded separately).
+- **Done:** price lists in `data/SystemUpgrades.ts` (main systems to level 8, subsystems and
+  special systems to 3; reactor bars from 30 scrap, +5 every 5 bars, cap 25). `logic/ShipUpgrades`
+  (`systemUpgradeCost`, `upgradeSystem`, `reactorUpgradeCost`, `upgradeReactor`; tested): a level
+  adds one bar of capacity and keeps damage bars, a reactor bar arrives as free power. Ship
+  Overview shows `level` (not the damaged capacity), an upgrade button with its price (MAX at the
+  top) and the scrap balance; header and `tut_upgrades` text updated. Open: the original also
+  allows upgrading during a fight; here the Ship Overview is only reachable from the star map.
 
 ---
 

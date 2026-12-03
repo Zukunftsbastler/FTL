@@ -3,12 +3,13 @@ import { Reactor } from '../components/ReactorComponent';
 import { System } from '../components/SystemComponent';
 import { playerWeapons } from '../logic/PlayerWeapons';
 import { MAX_WEAPONS, hasFreeWeaponSlot } from '../logic/ShipLoadout';
+import { reactorUpgradeCost, systemUpgradeCost } from '../logic/ShipUpgrades';
 import { findPlayerShip, ownedBy } from '../logic/ShipQueries';
 import { weaponDisplayName } from '../systems/render/WeaponName';
 import { UiAnchors } from '../resources/UiAnchors';
 import {
   BUTTON_DISABLED, DIM_COLOR, PILL_GAP, PILL_H, ROW_F, TITLE_F,
-  drawButton, drawFooterButton, drawPanel, drawPill, inside,
+  drawButton, drawFooterButton, drawPanel, drawPill, drawPillsRightAligned, inside,
   type Rect,
 } from './PanelWidgets';
 import type { Entity } from '../../engine/Entity';
@@ -21,15 +22,19 @@ const BTN_W = 78;
 const BTN_H = 22;
 const EQUIP_STYLE   = { bg: '#0a1a0a', border: '#44cc44', text: '#44ff44' };
 const UNEQUIP_STYLE = { bg: '#1a0a0a', border: '#aa3333', text: '#ff5555' };
+const UPGRADE_STYLE = { bg: '#0a1420', border: '#3388cc', text: '#66bbff' };
+const UPG_W = 64;
 
 export type ShipOverviewAction =
   | { readonly kind: 'EQUIP';   readonly weaponId: string }
   | { readonly kind: 'UNEQUIP'; readonly weaponEntity: Entity }
+  | { readonly kind: 'UPGRADE_SYSTEM'; readonly systemEntity: Entity }
+  | { readonly kind: 'UPGRADE_REACTOR' }
   | { readonly kind: 'BACK' };
 
 /**
- * Ship Overview (from the SHIP button on the star map): systems, reactor, equipped weapons,
- * cargo and crew. Returns EQUIP / UNEQUIP / BACK.
+ * Ship Overview (from the SHIP button on the star map): system and reactor upgrades, equipped
+ * weapons, cargo and crew. Returns UPGRADE_SYSTEM / UPGRADE_REACTOR / EQUIP / UNEQUIP / BACK.
  */
 export class ShipOverviewScreen {
   private readonly renderer: IRenderer;
@@ -53,8 +58,9 @@ export class ShipOverviewScreen {
     let action: ShipOverviewAction | null = null;
 
     r.drawText('SHIP OVERVIEW', width / 2, 28, TITLE_F, '#ffffff', 'center');
-    r.drawText('Equip/unequip weapons below  ·  system upgrades available in stores',
+    r.drawText('Spend scrap on system levels and reactor power  ·  equip weapons from cargo',
       width / 2, 48, ROW_F, '#888888', 'center');
+    drawPillsRightAligned(r, [`SCRAP  ${player.ship.scrap}`], width - 10, 16);
 
     const PY = 60;
     const PH = height - PY - 60;
@@ -62,16 +68,28 @@ export class ShipOverviewScreen {
     const CP_X = LP_X + LP_W + 8;  const CP_W = 290;
     const RP_X = CP_X + CP_W + 8;  const RP_W = Math.max(180, width - RP_X - 10);
 
-    // ── Left: systems + reactor ──────────────────────────────────────────────
+    // ── Left: system levels + reactor, each with its upgrade price ───────────
     drawPanel(r, 'SYSTEMS', LP_X, PY, LP_W, PH);
+    const scrap    = player.ship.scrap;
+    const upgradeAt = (y: number): Rect => ({ x: LP_X + LP_W - PAD - UPG_W, y: y + 1, w: UPG_W, h: BTN_H });
+    const upgradeButton = (y: number, cost: number | null): boolean => {
+      const button = upgradeAt(y);
+      const ok = cost !== null && scrap >= cost;
+      drawButton(r, cost === null ? 'MAX' : `+ ${cost}⚙`, button, ok ? UPGRADE_STYLE : BUTTON_DISABLED);
+      return ok && clicked && inside(mouse, button);
+    };
     let ly = PY + 32;
     for (const entity of ownedBy(world, player.entity, [System])) {
       const sys = world.get(entity, System);
       if (sys === undefined) continue;
-      drawPill(r, `${sys.type.padEnd(12)} Lv ${sys.maxCapacity}`, LP_X + PAD, ly, LP_W - PAD * 2);
+      drawPill(r, `${sys.type.padEnd(13)} Lv ${sys.level}`, LP_X + PAD, ly, LP_W - PAD * 2 - UPG_W - 6);
+      if (upgradeButton(ly, systemUpgradeCost(sys))) action = { kind: 'UPGRADE_SYSTEM', systemEntity: entity };
       ly += PILL_H + PILL_GAP;
     }
-    drawPill(r, `REACTOR  P${reactor.totalPower}`, LP_X + PAD, ly + 4, LP_W - PAD * 2);
+    ly += 4;
+    world.resource(UiAnchors)['reactor_upgrade'] = { x: LP_X + PAD, y: ly, w: LP_W - PAD * 2, h: PILL_H };
+    drawPill(r, `REACTOR  ${reactor.totalPower} power`, LP_X + PAD, ly, LP_W - PAD * 2 - UPG_W - 6);
+    if (upgradeButton(ly, reactorUpgradeCost(reactor))) action = { kind: 'UPGRADE_REACTOR' };
 
     // ── Centre: equipped weapons and cargo ───────────────────────────────────
     drawPanel(r, 'WEAPONS', CP_X, PY, CP_W, PH);

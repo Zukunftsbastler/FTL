@@ -83,7 +83,7 @@ export class TutorialTriggerSystem {
   /** Ship Overview triggers. */
   updateShipOverview(world: IWorld): void {
     showTutorial(world, 'tut_upgrades',
-      'This is your Ship Overview: check your systems and equip or unequip weapons. System upgrades are bought with Scrap at Stores. NOTE: Upgrading a system does NOT provide the reactor power needed to run it — upgrade your reactor as well to avoid unpowered systems.',
+      'This is your Ship Overview: spend Scrap on system levels and reactor power, and equip or unequip weapons. NOTE: Upgrading a system does NOT provide the reactor power needed to run it — upgrade your reactor as well to avoid unpowered systems.',
       'INFO');
     if (world.resource(Run).tutorialFirstLootWeaponId !== null) {
       showTutorial(world, 'tut_loot_cargo_equip',
