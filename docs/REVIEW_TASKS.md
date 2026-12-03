@@ -214,7 +214,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   For agents: a new component = interface + `componentKey` line in its own file; then
   `world.get(e, Key)` everywhere.
 
-### [x] P2-5 Events and state inside the ECS — 39fb045, 0cdb45d, step 3 below
+### [x] P2-5 Events and state inside the ECS — 0de6ef2, 0cdb45d, e1ca623
 - A simple event queue in `World` replaces the setter injection between systems
   (`setCombatSystem`, `setParticleSystem` …) and the `getAndClear…` flags.
 - `GameStateData`, the static `TutorialSystem` and the private sets in `ProjectileSystem`
