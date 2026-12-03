@@ -3,6 +3,9 @@ import { COLOR, font, lineHeight, withAlpha } from '../../engine/ui/Theme';
 import { dismissTutorial } from '../logic/Tutorials';
 import { Tutorial } from '../resources/TutorialState';
 import { UiAnchors } from '../resources/UiAnchors';
+import { TUTORIAL_TEXT_INSET, TUTORIAL_TEXT_TOP, computeTutorialLayout, tutorialPanelWidth, type TutorialLayout } from './TutorialLayout';
+import type { TutorialModal } from '../resources/TutorialState';
+import type { UiRect } from '../resources/UiAnchors';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
@@ -66,7 +69,9 @@ export class TutorialSystem {
     }
 
     // ── Modal dimensions ───────────────────────────────────────────────────
-    const { MX, MY, MW, MH, BX, BY, BW, BH } = TutorialSystem.computeLayout(width, height);
+    const layout = this.layout(modal, anchor);
+    const { x: MX, y: MY, w: MW, h: MH } = layout.panel;
+    const { x: BX, y: BY, w: BW, h: BH } = layout.button;
 
     // ── Arrow line from modal to anchor ────────────────────────────────────
     if (anchor !== null) {
@@ -110,15 +115,15 @@ export class TutorialSystem {
     const typeColor = modal.type === 'CRITICAL' ? COLOR.warning
                     : modal.type === 'WARNING'  ? COLOR.danger
                     :                             COLOR.accent;
-    renderer.drawText(modal.type, width / 2, MY + 30,
+    renderer.drawText(modal.type, MX + MW / 2, MY + 30,
       font('md', 'bold'), typeColor, 'center');
     renderer.drawLine(MX + 16, MY + 40, MX + MW - 16, MY + 40, withAlpha(typeColor, 0.35), 1);
 
     // ── Tutorial text (word-wrapped) ───────────────────────────────────────
     renderer.drawTextWrapped(
       modal.text,
-      MX + 22, MY + 58,
-      MW - 44, lineHeight('md'),
+      MX + TUTORIAL_TEXT_INSET, MY + TUTORIAL_TEXT_TOP,
+      MW - TUTORIAL_TEXT_INSET * 2, lineHeight('md'),
       font('md'), COLOR.text,
     );
 
@@ -140,8 +145,8 @@ export class TutorialSystem {
     const state = world.resource(Tutorial);
     if (state.open === null) return;
 
-    const { width, height } = this.renderer.getCanvasSize();
-    const { BX, BY, BW, BH } = TutorialSystem.computeLayout(width, height);
+    const anchor = state.open.anchorId !== null ? (world.resource(UiAnchors)[state.open.anchorId] ?? null) : null;
+    const { x: BX, y: BY, w: BW, h: BH } = this.layout(state.open, anchor).button;
     const mouse = this.input.getMousePosition();
     const hovered =
       mouse.x >= BX && mouse.x <= BX + BW &&
@@ -153,18 +158,10 @@ export class TutorialSystem {
   }
 
   /** Modal panel and dismiss-button rectangles, shared by draw() and handleInput(). */
-  private static computeLayout(width: number, height: number): {
-    MX: number; MY: number; MW: number; MH: number;
-    BX: number; BY: number; BW: number; BH: number;
-  } {
-    const MW = Math.min(620, width - 40);
-    const MH = 300;
-    const MX = Math.round((width  - MW) / 2);
-    const MY = Math.round((height - MH) / 2);
-    const BW = 210;
-    const BH = 44;
-    const BX = Math.round(width / 2 - BW / 2);
-    const BY = MY + MH - BH - 16;
-    return { MX, MY, MW, MH, BX, BY, BW, BH };
+  private layout(modal: TutorialModal, anchor: UiRect | null): TutorialLayout {
+    const { width, height } = this.renderer.getCanvasSize();
+    const textW = tutorialPanelWidth(width) - TUTORIAL_TEXT_INSET * 2;
+    const lines = this.renderer.countWrappedLines(modal.text, textW, font('md'));
+    return computeTutorialLayout(width, height, lines * lineHeight('md'), anchor);
   }
 }

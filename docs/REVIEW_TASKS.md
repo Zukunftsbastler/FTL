@@ -550,7 +550,7 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   legal link moved to the bottom-right corner (free on every screen). The rotated power-panel
   labels were already fixed in P3-1; the stray divider above the power panel is gone.
 
-### [x] P3-3 Star map
+### [x] P3-3 Star map — 81fdf7b
 - The bright galaxy outshines the beacons; dim/blur the background behind the graph.
 - The "STAR MAP" title is drawn and then painted over by the map.
 - Almost every visible beacon is `[DISTRESS]` — check the generator's distribution.
@@ -562,9 +562,16 @@ Today almost every feature goes through `main.ts` (876 lines) and `RenderSystem.
   original only START and EXIT/FLAGSHIP are named now; other beacons show just their tag and
   hazard (`ION STORM`, no underscore).
 
-### [ ] P3-4 Hangar, Events, Tutorial
+### [x] P3-4 Hangar, Events, Tutorial
 - Hangar: ship preview overflows its frame into title and stats; right half of the screen is empty.
 - Tutorial modal: fixed 300 px height, about twice the text; often covers what it explains → size to content, place away from the anchor.
+- **Done:** Hangar: the preview no longer overflows since P1-23 (`iconExtent`, flowing stats);
+  now the details panel reaches the right edge, with the ship preview centred in the left
+  column and the stats in a column on the right. Tutorial: new `systems/TutorialLayout`
+  (`computeTutorialLayout`) sizes the modal to its text (`countWrappedLines`) and keeps it
+  centred unless that covers the highlighted element; then it goes below, above, right or left
+  of it, whichever fits on screen first. `TutorialLayout.test.ts` checks growth with the text
+  and five anchor positions. The event modal was already sized to its text in P3-1.
 
 ---
 

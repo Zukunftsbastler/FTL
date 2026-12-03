@@ -155,7 +155,7 @@ export class HangarScreen {
 
     // ── Right panel: Ship details ──────────────────────────────────────────
     const RP_X = LP_X + LP_W + 10;
-    const RP_W = Math.min(500, width - RP_X - 10);
+    const RP_W = width - RP_X - 10;
     const RP_Y = LP_Y; const RP_H = LP_H;
 
     UIRenderer.drawSciFiPanel(ctx, RP_X, RP_Y, RP_W, RP_H, { title: selectedShip?.name ?? '' });
@@ -167,15 +167,15 @@ export class HangarScreen {
       const FONT = font('sm');
       const VALUE_FONT = font('sm', 'semibold');
       const HEAD_FONT = font('xs', 'bold');
-      const COL = RP_X + 14;
+      // Two columns: the ship preview on the left, its stats in a column on the right.
+      const STATS_W = Math.round(Math.max(380, Math.min(520, RP_W * 0.4)));
+      const statsX  = RP_X + RP_W - STATS_W;
+      const COL = statsX + 14;
       const COL_END = RP_X + RP_W - 14;
       const ship = selectedShip;
 
-      /**
-       * Stats below the preview: value pills with labels, flowing into rows. Returns the height
-       * used; with draw = false it only measures, so the preview can take the space left.
-       */
-      const layoutStats = (top: number, draw: boolean): number => {
+      /** Stats in the right column: value pills with labels, flowing into rows. */
+      const layoutStats = (top: number): void => {
         let dy = top;
         let x  = COL;
         const newRow = (): void => { if (x > COL) { dy += PILL_H + PILL_GAP; x = COL; } };
@@ -183,23 +183,21 @@ export class HangarScreen {
           const pw = renderer.measureText(value, VALUE_FONT) + PILL_PAD * 2;
           const w  = pw + (label === '' ? 0 : SPACE.sm + renderer.measureText(label, FONT));
           if (x > COL && x + w > COL_END) newRow();
-          if (draw) {
-            UIRenderer.drawPill(ctx, x, dy, pw, PILL_H, COLOR.accentDim);
-            renderer.drawText(value, x + PILL_PAD, dy + PILL_H / 2 + baselineOffset('sm'), VALUE_FONT, COLOR.text, 'left');
-            if (label !== '') {
-              renderer.drawText(label, x + pw + SPACE.sm, dy + PILL_H / 2 + baselineOffset('sm'), FONT, COLOR.textMuted, 'left');
-            }
+          UIRenderer.drawPill(ctx, x, dy, pw, PILL_H, COLOR.accentDim);
+          renderer.drawText(value, x + PILL_PAD, dy + PILL_H / 2 + baselineOffset('sm'), VALUE_FONT, COLOR.text, 'left');
+          if (label !== '') {
+            renderer.drawText(label, x + pw + SPACE.sm, dy + PILL_H / 2 + baselineOffset('sm'), FONT, COLOR.textMuted, 'left');
           }
           x += w + SPACE.md;
         };
         const heading = (text: string): void => {
           newRow();
           dy += 4;
-          if (draw) renderer.drawText(text, COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left');
+          renderer.drawText(text, COL, dy + 12, HEAD_FONT, COLOR.textDim, 'left');
           dy += 20;
         };
         const none = (): void => {
-          if (draw) renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left');
+          renderer.drawText('(none)', COL, dy + 12, FONT, COLOR.textDim, 'left');
           dy += 20;
         };
 
@@ -213,27 +211,24 @@ export class HangarScreen {
         heading('CREW');
         if (ship.startingCrew.length === 0) none();
         for (const crew of ship.startingCrew) stat(crew.race, crew.name);
-        newRow();
-        return dy - top;
       };
 
-      // ── Ship preview: the whole icon (wings, nose, nacelles) in the space the stats leave ──
-      const statsH     = layoutStats(0, false);
-      const previewTop = RP_Y + PANEL.headerHeight + SPACE.md;
+      // ── Ship preview: the whole icon (wings, nose, nacelles), centred in the left column ──
+      const contentTop = RP_Y + PANEL.headerHeight + SPACE.md;
+      const contentBot = RP_Y + RP_H - SPACE.md;
       const extent     = iconExtent(ship);
-      const availW     = RP_W - 40;
-      const availH     = Math.min(Math.round(RP_H * 0.38), RP_Y + RP_H - previewTop - statsH - SPACE.lg - SPACE.md);
+      const availW     = statsX - RP_X - SPACE.xl * 2;
+      const availH     = contentBot - contentTop - SPACE.xl * 2;
       const scaleW     = availW / Math.max(1, extent.w * TILE_SIZE);
       const scaleH     = Math.max(0, availH) / Math.max(1, extent.h * TILE_SIZE);
       const previewScale = Math.max(0.1, Math.min(scaleW, scaleH, 0.85));
       const tilePx     = TILE_SIZE * previewScale;
-      const previewH   = extent.h * tilePx;
-      const iconLeft   = RP_X + (RP_W - extent.w * tilePx) / 2;
-      drawShipIcon(ctx, ship, iconLeft + extent.roomsCentreX * tilePx, previewTop + previewH / 2, previewScale, COLOR.player);
+      const iconLeft   = RP_X + (statsX - RP_X - extent.w * tilePx) / 2;
+      const iconMidY   = (contentTop + contentBot) / 2;
+      drawShipIcon(ctx, ship, iconLeft + extent.roomsCentreX * tilePx, iconMidY, previewScale, COLOR.player);
 
-      const statsStartY = previewTop + previewH + SPACE.lg;
-      renderer.drawLine(RP_X + 8, statsStartY - 8, RP_X + RP_W - 8, statsStartY - 8, COLOR.divider, 1);
-      layoutStats(statsStartY, true);
+      renderer.drawLine(statsX, contentTop, statsX, contentBot, COLOR.divider, 1);
+      layoutStats(contentTop + SPACE.xs);
     }
 
     // ── LAUNCH button ──────────────────────────────────────────────────────
