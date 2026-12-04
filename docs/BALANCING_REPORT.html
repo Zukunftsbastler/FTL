@@ -1,255 +1,690 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="UTF-8"><title>FTL-Clone Balancing Report</title>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FTL-Clone — Multi-Round Balancing & Grindiness Report</title>
 <style>
-  body { margin:0; padding:24px; background:#0b111c; color:#e5eef8; font:14px/1.5 system-ui,sans-serif; }
-  h1 { margin:0 0 6px; font-size:22px; }
-  .sub { color:#8fa4bd; margin-bottom:20px; }
-  table { width:100%; border-collapse:collapse; background:#121b2c; border:1px solid #26354d; }
-  th, td { padding:10px 12px; border-bottom:1px solid #1e2c42; text-align:left; vertical-align:middle; }
-  th { background:#182438; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#9db4cf; }
+  :root {
+    --bg:#090f19; --panel:#111a2b; --panel2:#162236; --border:#243550;
+    --text:#e6effa; --muted:#8fa5c0; --accent:#58b8ff; --green:#4be39a; --red:#ff7c8a; --amber:#f7b955; --purple:#c084fc;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,sans-serif; }
+  .wrap { max-width:1440px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:24px; letter-spacing:-.01em; }
+  h2 { margin:28px 0 12px; font-size:18px; color:#f0f6ff; }
+  h3 { margin:16px 0 8px; font-size:15px; color:#cfe0f5; }
+  .sub { color:var(--muted); margin-bottom:20px; font-size:13px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:22px; }
+  .kpi { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+  .kpi .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .kpi .val { font-size:24px; font-weight:800; margin:4px 0 2px; }
+  .kpi .note { font-size:12px; color:var(--muted); }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:10px; }
+  .tab-btn { background:var(--panel); border:1px solid var(--border); color:var(--muted); padding:8px 14px; border-radius:7px; cursor:pointer; font-weight:600; font-size:13px; }
+  .tab-btn.active { background:#1d3556; color:#fff; border-color:var(--accent); }
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
+  .filters { display:flex; gap:8px; margin-bottom:12px; align-items:center; flex-wrap:wrap; }
+  .f-btn { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:5px 11px; border-radius:6px; cursor:pointer; font-size:12px; }
+  .f-btn.active { background:var(--accent); color:#07111e; font-weight:700; border-color:var(--accent); }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin-bottom:18px; }
+  .table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:10px; background:var(--panel); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:9px 11px; border-bottom:1px solid #1d2b42; text-align:left; vertical-align:middle; }
+  th { background:var(--panel2); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#9db4cf; position:sticky; top:0; }
+  tr:hover td { background:rgba(88,184,255,0.04); }
   .tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; }
-  .tag-easy { background:#163d2d; color:#57e0a0; }
+  .tag-easy { background:#163d2d; color:var(--green); }
   .tag-normal { background:#163354; color:#69b8ff; }
-  .tag-hard { background:#451822; color:#ff7c8a; }
-  .funnel { display:flex; align-items:flex-end; gap:4px; height:58px; }
-  .bar-col { display:flex; flex-direction:column; align-items:center; width:20px; font-size:9px; color:#8fa4bd; }
-  .bar { width:14px; background:linear-gradient(180deg,#52b4ff,#245e99); border-radius:2px 2px 0 0; }
-  .muted { color:#9db4cf; font-size:12px; }
+  .tag-hard { background:#451822; color:var(--red); }
+  .delta-pos { color:var(--green); font-weight:700; }
+  .delta-neg { color:var(--red); font-weight:700; }
+  .delta-flat { color:var(--muted); font-weight:600; }
+  .badge-ok { display:inline-block; padding:2px 8px; border-radius:4px; background:#153c2c; color:var(--green); font-weight:700; font-size:12px; }
+  .badge-warn { display:inline-block; padding:2px 8px; border-radius:4px; background:#443114; color:var(--amber); font-weight:700; font-size:12px; }
+  .tiny { font-size:11px; color:var(--muted); margin-top:2px; }
+  .muted { color:var(--muted); font-size:12px; }
+  .funnel { display:flex; align-items:flex-end; gap:3px; height:52px; }
+  .bar-col { display:flex; flex-direction:column; align-items:center; width:17px; font-size:9px; color:var(--muted); }
+  .bar { width:12px; background:linear-gradient(180deg,#58b8ff,#225992); border-radius:2px 2px 0 0; }
+  .outcome-bar { display:flex; height:10px; width:130px; border-radius:5px; overflow:hidden; background:#1c293f; }
+  .seg-win { background:var(--green); }
+  .seg-hull { background:var(--red); }
+  .seg-crew { background:#f97316; }
+  .seg-fuel { background:var(--amber); }
+  .seg-stale { background:var(--purple); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:8px 0 12px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:middle; }
+  .chart-svg { width:100%; height:auto; display:block; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:16px; }
+  ul.clean { margin:6px 0 0; padding-left:18px; }
+  ul.clean li { margin-bottom:6px; color:#d2e1f3; }
+  code { background:#1a273e; padding:1px 5px; border-radius:4px; font-size:12px; color:#9bd0ff; }
 </style></head><body>
-  <h1>FTL-Clone — Headless Autoplay Balancing Report</h1>
-  <div class="sub">Generiert lokal (0 LLM-Tokens) in 2133.72 s · 2026-12-04T09:00:33.737Z</div>
-  <table>
-    <thead><tr><th>Ship</th><th>Difficulty</th><th>Win Rate</th><th>Avg Sector</th><th>Beacons</th><th>Fights Won</th><th>Avg Scrap</th><th>Sector Survival Funnel</th><th>Top Killers</th></tr></thead>
-    <tbody><tr>
-      <td><strong>kestrel_a</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>65.0%</strong> (65/100)</td>
-      <td>7.10</td>
-      <td>163.1</td>
-      <td>49.7</td>
-      <td>3377</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S2: 98%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:43px" title="S3: 95%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 93%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S5: 89%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S6: 84%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:35px" title="S7: 78%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S8: 73%"></div><span>S8</span></div></div></td>
-      <td class="muted">rebel_flagship (7), pirate_interceptor (6), slug_cruiser (1)</td>
-    </tr>
+<div class="wrap">
+  <h1>FTL-Clone — Multi-Round Balancing, Multi-Seed &amp; Grindiness Report</h1>
+  <div class="sub">
+    <strong>9.720 simulierte Runs</strong> lokal auf MacBook M3 Pro (12 Worker-Threads, <strong>0 LLM-Tokens</strong>) ·
+    3 iterative Runden (R1 Baseline 2.520 → R2 Mid-Check 1.260 → R3 Final 3.780 über 3 Seed-Blöcke inkl. ungesehenem Validierungs-Seed <code>90001</code>) + 1.360 Grindiness- &amp; 800 Perk-Stufen-Runs ·
+    Generiert: 2026-12-04T11:43:31.874Z
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Kampagnen-Volumen</div><div class="val" style="color:var(--accent)">9.720</div><div class="note">Runs lokal · 0 LLM-Tokens · 12 Kerne</div></div>
+    <div class="kpi"><div class="lbl">Final Ø WR (Purist)</div><div class="val" style="color:var(--green)">62.0% / 18.5% / 3.5%</div><div class="note">EASY / NORMAL / HARD (alle 7 Schiffe, 0★)</div></div>
+    <div class="kpi"><div class="lbl">Out-of-Fuel-Tode</div><div class="val" style="color:var(--amber)">17.5% → 5.8%</div><div class="note">REBEL_ADVANCE 70→105 + Store-Fuel</div></div>
+    <div class="kpi"><div class="lbl">Flaggschiff-Stalemates</div><div class="val" style="color:var(--purple)">5.1% → 2.3%</div><div class="note">Ion-Storm-, Target- &amp; Weapon-Score-Fix</div></div>
+    <div class="kpi"><div class="lbl">Fleet Perks Lift (Ø)</div><div class="val" style="color:var(--green)">+43.9 pp / +18.6 pp</div><div class="note">NORMAL / HARD · Ø T_cap ≈ 18 Runs</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tab-matrix', this)">1. Finale 3-Seed-Matrix (3.780 Runs)</button>
+    <button class="tab-btn" onclick="openTab('tab-evo', this)">2. R1 → R2 → R3 Evolution</button>
+    <button class="tab-btn" onclick="openTab('tab-grind', this)">3. Roguelite Grindiness &amp; Perk-Kurve</button>
+    <button class="tab-btn" onclick="openTab('tab-log', this)">4. Befunde &amp; Changelog</button>
+  </div>
+
+  <div id="tab-matrix" class="tab-pane active">
+    <div class="filters">
+      <span class="muted">Filter Schwierigkeit:</span>
+      <button class="f-btn active" onclick="filterDiff('ALL', this)">Alle (21)</button>
+      <button class="f-btn" onclick="filterDiff('EASY', this)">EASY</button>
+      <button class="f-btn" onclick="filterDiff('NORMAL', this)">NORMAL</button>
+      <button class="f-btn" onclick="filterDiff('HARD', this)">HARD</button>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--green)"></span>Victory</span>
+      <span><span class="dot" style="background:var(--red)"></span>Hull Destroyed</span>
+      <span><span class="dot" style="background:#f97316"></span>Crew Wiped</span>
+      <span><span class="dot" style="background:var(--amber)"></span>Out of Fuel</span>
+      <span><span class="dot" style="background:var(--purple)"></span>Stalemate</span>
+      <span style="margin-left:auto">Seed-Blöcke: B1=<code>1001..1060</code> · B2=<code>50001..50060</code> · B3 (ungesehen)=<code>90001..90060</code></span>
+    </div>
+    <div class="table-wrap">
+      <table id="matrix-table">
+        <thead><tr>
+          <th>Schiff</th><th>Diff</th><th>Final Win Rate (180 Runs)</th><th>R1 → R3 Delta</th>
+          <th>Ø Sektor</th><th>Ø Beacons</th><th>Ø Scrap</th><th>Outcome-Verteilung</th><th>Sector Funnel</th><th>Top Killers</th>
+        </tr></thead>
+        <tbody><tr data-diff="EASY" data-ship="kestrel_a">
+    <td><strong>Kestrel A</strong><div class="tiny">kestrel_a</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(34, 197, 94, 0.33)"><strong>75.6%</strong> <span class="muted">(136/180)</span><div class="tiny">B1:83% · B2:77% · B3:67% (σ=6.8pp)</div></td>
+    <td><span class="delta-pos">+13.9 pp</span><div class="tiny">Hist:65% → R1:62% → R2:72%</div></td>
+    <td>7.92</td>
+    <td>124.5</td>
+    <td>2300</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:75.6%" title="Victory: 136/180 (75.6%)"></div>
+    <div class="seg seg-hull" style="width:16.7%" title="Hull Destroyed: 30/180 (16.7%)"></div>
+    <div class="seg seg-crew" style="width:2.2%" title="Crew Wiped: 4/180 (2.2%)"></div>
+    <div class="seg seg-fuel" style="width:1.7%" title="Out of Fuel: 3/180 (1.7%)"></div>
+    <div class="seg seg-stale" style="width:3.9%" title="Stalemate: 7/180 (3.9%)"></div>
+  </div><div class="tiny">V:136 H:30 C:4 F:3 S:7</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 100%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 99%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S6: 98%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S7: 98%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S8: 97%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (35), pirate_interceptor (3), rebel_a (2)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="kestrel_a">
+    <td><strong>Kestrel A</strong><div class="tiny">kestrel_a</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(34, 197, 94, 0.30)"><strong>28.9%</strong> <span class="muted">(52/180)</span><div class="tiny">B1:25% · B2:28% · B3:33% (σ=3.4pp)</div></td>
+    <td><span class="delta-neg">-12.8 pp</span><div class="tiny">Hist:30% → R1:42% → R2:32%</div></td>
+    <td>7.71</td>
+    <td>102.1</td>
+    <td>1400</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:28.9%" title="Victory: 52/180 (28.9%)"></div>
+    <div class="seg seg-hull" style="width:65.0%" title="Hull Destroyed: 117/180 (65.0%)"></div>
+    <div class="seg seg-crew" style="width:0.6%" title="Crew Wiped: 1/180 (0.6%)"></div>
+    <div class="seg seg-fuel" style="width:3.3%" title="Out of Fuel: 6/180 (3.3%)"></div>
+    <div class="seg seg-stale" style="width:2.2%" title="Stalemate: 4/180 (2.2%)"></div>
+  </div><div class="tiny">V:52 H:117 C:1 F:6 S:4</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 100%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 100%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 100%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S6: 95%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S7: 91%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S8: 85%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (79), rebel_a (21), pirate_interceptor (15)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="kestrel_a">
+    <td><strong>Kestrel A</strong><div class="tiny">kestrel_a</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(245, 158, 11, 0.26)"><strong>5.0%</strong> <span class="muted">(9/180)</span><div class="tiny">B1:7% · B2:5% · B3:3% (σ=1.4pp)</div></td>
+    <td><span class="delta-flat">-0.8 pp</span><div class="tiny">Hist:4% → R1:6% → R2:8%</div></td>
+    <td>6.76</td>
+    <td>78.1</td>
+    <td>824</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:5.0%" title="Victory: 9/180 (5.0%)"></div>
+    <div class="seg seg-hull" style="width:90.0%" title="Hull Destroyed: 162/180 (90.0%)"></div>
+    <div class="seg seg-crew" style="width:0.6%" title="Crew Wiped: 1/180 (0.6%)"></div>
+    <div class="seg seg-fuel" style="width:3.9%" title="Out of Fuel: 7/180 (3.9%)"></div>
+    <div class="seg seg-stale" style="width:0.6%" title="Stalemate: 1/180 (0.6%)"></div>
+  </div><div class="tiny">V:9 H:162 C:1 F:7 S:1</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S5: 90%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S6: 78%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S7: 59%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:21px" title="S8: 50%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (67), rebel_flagship (30), slug_cruiser (28)</td>
+  </tr>
+<tr data-diff="EASY" data-ship="kestrel_b">
+    <td><strong>Red-Tail (Kestrel B)</strong><div class="tiny">kestrel_b</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(34, 197, 94, 0.33)"><strong>76.7%</strong> <span class="muted">(138/180)</span><div class="tiny">B1:77% · B2:73% · B3:80% (σ=2.7pp)</div></td>
+    <td><span class="delta-pos">+45.8 pp</span><div class="tiny">Hist:41% → R1:31% → R2:40%</div></td>
+    <td>7.93</td>
+    <td>126.0</td>
+    <td>2568</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:76.7%" title="Victory: 138/180 (76.7%)"></div>
+    <div class="seg seg-hull" style="width:20.0%" title="Hull Destroyed: 36/180 (20.0%)"></div>
+    <div class="seg seg-crew" style="width:0.6%" title="Crew Wiped: 1/180 (0.6%)"></div>
+    <div class="seg seg-fuel" style="width:1.1%" title="Out of Fuel: 2/180 (1.1%)"></div>
+    <div class="seg seg-stale" style="width:1.7%" title="Stalemate: 3/180 (1.7%)"></div>
+  </div><div class="tiny">V:138 H:36 C:1 F:2 S:3</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 100%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 99%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S6: 98%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S7: 98%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S8: 98%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (38), rebel_a (1), slug_cruiser (1)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="kestrel_b">
+    <td><strong>Red-Tail (Kestrel B)</strong><div class="tiny">kestrel_b</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(34, 197, 94, 0.32)"><strong>31.7%</strong> <span class="muted">(57/180)</span><div class="tiny">B1:28% · B2:33% · B3:33% (σ=2.4pp)</div></td>
+    <td><span class="delta-pos">+13.3 pp</span><div class="tiny">Hist:33% → R1:18% → R2:20%</div></td>
+    <td>7.67</td>
+    <td>100.9</td>
+    <td>1431</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:31.7%" title="Victory: 57/180 (31.7%)"></div>
+    <div class="seg seg-hull" style="width:58.3%" title="Hull Destroyed: 105/180 (58.3%)"></div>
+    <div class="seg seg-crew" style="width:1.1%" title="Crew Wiped: 2/180 (1.1%)"></div>
+    <div class="seg seg-fuel" style="width:4.4%" title="Out of Fuel: 8/180 (4.4%)"></div>
+    <div class="seg seg-stale" style="width:4.4%" title="Stalemate: 8/180 (4.4%)"></div>
+  </div><div class="tiny">V:57 H:105 C:2 F:8 S:8</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 100%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 98%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S5: 98%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S6: 93%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S7: 92%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S8: 86%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (70), rebel_a (17), slug_cruiser (11)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="kestrel_b">
+    <td><strong>Red-Tail (Kestrel B)</strong><div class="tiny">kestrel_b</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(34, 197, 94, 0.31)"><strong>10.6%</strong> <span class="muted">(19/180)</span><div class="tiny">B1:8% · B2:13% · B3:10% (σ=2.1pp)</div></td>
+    <td><span class="delta-flat">+0.6 pp</span><div class="tiny">Hist:12% → R1:10% → R2:22%</div></td>
+    <td>7.13</td>
+    <td>81.7</td>
+    <td>963</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:10.6%" title="Victory: 19/180 (10.6%)"></div>
+    <div class="seg seg-hull" style="width:82.8%" title="Hull Destroyed: 149/180 (82.8%)"></div>
+    <div class="seg seg-crew" style="width:3.3%" title="Crew Wiped: 6/180 (3.3%)"></div>
+    <div class="seg seg-fuel" style="width:2.8%" title="Out of Fuel: 5/180 (2.8%)"></div>
+    <div class="seg seg-stale" style="width:0.6%" title="Stalemate: 1/180 (0.6%)"></div>
+  </div><div class="tiny">V:19 H:149 C:6 F:5 S:1</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 97%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S5: 91%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:35px" title="S6: 84%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:32px" title="S7: 75%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:28px" title="S8: 67%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (47), rebel_a (38), pirate_interceptor (29)</td>
+  </tr>
+<tr data-diff="EASY" data-ship="engi_a">
+    <td><strong>The Torus (Engi A)</strong><div class="tiny">engi_a</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(34, 197, 94, 0.34)"><strong>79.4%</strong> <span class="muted">(143/180)</span><div class="tiny">B1:75% · B2:83% · B3:80% (σ=3.4pp)</div></td>
+    <td><span class="delta-pos">+46.9 pp</span><div class="tiny">Hist:25% → R1:33% → R2:88%</div></td>
+    <td>7.89</td>
+    <td>123.3</td>
+    <td>2519</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:79.4%" title="Victory: 143/180 (79.4%)"></div>
+    <div class="seg seg-hull" style="width:19.4%" title="Hull Destroyed: 35/180 (19.4%)"></div>
+    
+    
+    <div class="seg seg-stale" style="width:1.1%" title="Stalemate: 2/180 (1.1%)"></div>
+  </div><div class="tiny">V:143 H:35 C:0 F:0 S:2</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S5: 98%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S6: 98%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S7: 98%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S8: 97%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (29), rebel_a (3), pirate_interceptor (2)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="engi_a">
+    <td><strong>The Torus (Engi A)</strong><div class="tiny">engi_a</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(245, 158, 11, 0.26)"><strong>13.9%</strong> <span class="muted">(25/180)</span><div class="tiny">B1:13% · B2:12% · B3:17% (σ=2.1pp)</div></td>
+    <td><span class="delta-pos">+6.4 pp</span><div class="tiny">Hist:8% → R1:8% → R2:62%</div></td>
+    <td>5.87</td>
+    <td>74.9</td>
+    <td>787</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:13.9%" title="Victory: 25/180 (13.9%)"></div>
+    <div class="seg seg-hull" style="width:77.8%" title="Hull Destroyed: 140/180 (77.8%)"></div>
+    
+    <div class="seg seg-fuel" style="width:8.3%" title="Out of Fuel: 15/180 (8.3%)"></div>
+    
+  </div><div class="tiny">V:25 H:140 C:0 F:15 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 100%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S4: 91%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S5: 70%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:21px" title="S6: 49%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S7: 42%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:14px" title="S8: 34%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (68), rebel_flagship (24), auto_scout (16)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="engi_a">
+    <td><strong>The Torus (Engi A)</strong><div class="tiny">engi_a</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(239, 68, 68, 0.22)"><strong>0.0%</strong> <span class="muted">(0/180)</span><div class="tiny">B1:0% · B2:0% · B3:0% (σ=0.0pp)</div></td>
+    <td><span class="delta-flat">-0.8 pp</span><div class="tiny">Hist:0% → R1:1% → R2:10%</div></td>
+    <td>4.14</td>
+    <td>43.9</td>
+    <td>328</td>
+    <td><div class="outcome-bar">
+    
+    <div class="seg seg-hull" style="width:97.8%" title="Hull Destroyed: 176/180 (97.8%)"></div>
+    
+    <div class="seg seg-fuel" style="width:2.2%" title="Out of Fuel: 4/180 (2.2%)"></div>
+    
+  </div><div class="tiny">V:0 H:176 C:0 F:4 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S3: 79%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S4: 59%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S5: 32%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S6: 21%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S7: 12%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S8: 11%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (53), auto_scout (47), pirate_interceptor (32)</td>
+  </tr>
+<tr data-diff="EASY" data-ship="mantis_a">
+    <td><strong>Gila Monster (Mantis A)</strong><div class="tiny">mantis_a</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(245, 158, 11, 0.24)"><strong>42.8%</strong> <span class="muted">(77/180)</span><div class="tiny">B1:42% · B2:47% · B3:40% (σ=2.8pp)</div></td>
+    <td><span class="delta-pos">+16.9 pp</span><div class="tiny">Hist:21% → R1:26% → R2:42%</div></td>
+    <td>7.24</td>
+    <td>112.5</td>
+    <td>2268</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:42.8%" title="Victory: 77/180 (42.8%)"></div>
+    <div class="seg seg-hull" style="width:43.9%" title="Hull Destroyed: 79/180 (43.9%)"></div>
+    <div class="seg seg-crew" style="width:5.0%" title="Crew Wiped: 9/180 (5.0%)"></div>
+    <div class="seg seg-fuel" style="width:7.2%" title="Out of Fuel: 13/180 (7.2%)"></div>
+    <div class="seg seg-stale" style="width:1.1%" title="Stalemate: 2/180 (1.1%)"></div>
+  </div><div class="tiny">V:77 H:79 C:9 F:13 S:2</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S2: 98%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S3: 96%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S4: 94%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S5: 88%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S6: 87%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S7: 81%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S8: 80%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (58), rebel_a (10), pirate_interceptor (10)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="mantis_a">
+    <td><strong>Gila Monster (Mantis A)</strong><div class="tiny">mantis_a</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(245, 158, 11, 0.28)"><strong>8.3%</strong> <span class="muted">(15/180)</span><div class="tiny">B1:7% · B2:10% · B3:8% (σ=1.4pp)</div></td>
+    <td><span class="delta-pos">+5.8 pp</span><div class="tiny">Hist:1% → R1:3% → R2:15%</div></td>
+    <td>6.38</td>
+    <td>80.1</td>
+    <td>1060</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:8.3%" title="Victory: 15/180 (8.3%)"></div>
+    <div class="seg seg-hull" style="width:76.7%" title="Hull Destroyed: 138/180 (76.7%)"></div>
+    <div class="seg seg-crew" style="width:11.1%" title="Crew Wiped: 20/180 (11.1%)"></div>
+    <div class="seg seg-fuel" style="width:3.9%" title="Out of Fuel: 7/180 (3.9%)"></div>
+    
+  </div><div class="tiny">V:15 H:138 C:20 F:7 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S3: 96%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S4: 86%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S5: 78%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S6: 68%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S7: 59%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:22px" title="S8: 52%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (46), pirate_interceptor (33), rebel_a (31)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="mantis_a">
+    <td><strong>Gila Monster (Mantis A)</strong><div class="tiny">mantis_a</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(239, 68, 68, 0.22)"><strong>0.6%</strong> <span class="muted">(1/180)</span><div class="tiny">B1:2% · B2:0% · B3:0% (σ=0.8pp)</div></td>
+    <td><span class="delta-flat">+0.6 pp</span><div class="tiny">Hist:0% → R1:0% → R2:2%</div></td>
+    <td>5.03</td>
+    <td>54.4</td>
+    <td>531</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:0.6%" title="Victory: 1/180 (0.6%)"></div>
+    <div class="seg seg-hull" style="width:92.2%" title="Hull Destroyed: 166/180 (92.2%)"></div>
+    <div class="seg seg-crew" style="width:5.6%" title="Crew Wiped: 10/180 (5.6%)"></div>
+    <div class="seg seg-fuel" style="width:1.7%" title="Out of Fuel: 3/180 (1.7%)"></div>
+    
+  </div><div class="tiny">V:1 H:166 C:10 F:3 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S3: 91%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:32px" title="S4: 76%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:24px" title="S5: 56%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S6: 39%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:11px" title="S7: 26%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S8: 16%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (68), pirate_interceptor (35), slug_cruiser (28)</td>
+  </tr>
+<tr data-diff="EASY" data-ship="stealth_a">
+    <td><strong>The Nesasio (Stealth A)</strong><div class="tiny">stealth_a</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(245, 158, 11, 0.23)"><strong>46.1%</strong> <span class="muted">(83/180)</span><div class="tiny">B1:47% · B2:43% · B3:48% (σ=2.1pp)</div></td>
+    <td><span class="delta-pos">+39.4 pp</span><div class="tiny">Hist:17% → R1:7% → R2:35%</div></td>
+    <td>6.82</td>
+    <td>105.4</td>
+    <td>1754</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:46.1%" title="Victory: 83/180 (46.1%)"></div>
+    <div class="seg seg-hull" style="width:44.4%" title="Hull Destroyed: 80/180 (44.4%)"></div>
+    
+    <div class="seg seg-fuel" style="width:1.7%" title="Out of Fuel: 3/180 (1.7%)"></div>
+    <div class="seg seg-stale" style="width:7.8%" title="Stalemate: 14/180 (7.8%)"></div>
+  </div><div class="tiny">V:83 H:80 C:0 F:3 S:14</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S2: 93%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S3: 87%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:35px" title="S4: 83%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S5: 82%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S6: 82%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S7: 78%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:32px" title="S8: 77%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (51), slug_cruiser (10), rebel_a (10)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="stealth_a">
+    <td><strong>The Nesasio (Stealth A)</strong><div class="tiny">stealth_a</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(245, 158, 11, 0.29)"><strong>6.7%</strong> <span class="muted">(12/180)</span><div class="tiny">B1:8% · B2:5% · B3:7% (σ=1.4pp)</div></td>
+    <td><span class="delta-pos">+5.0 pp</span><div class="tiny">Hist:3% → R1:2% → R2:0%</div></td>
+    <td>4.86</td>
+    <td>59.2</td>
+    <td>540</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:6.7%" title="Victory: 12/180 (6.7%)"></div>
+    <div class="seg seg-hull" style="width:88.3%" title="Hull Destroyed: 159/180 (88.3%)"></div>
+    <div class="seg seg-crew" style="width:1.7%" title="Crew Wiped: 3/180 (1.7%)"></div>
+    <div class="seg seg-fuel" style="width:3.3%" title="Out of Fuel: 6/180 (3.3%)"></div>
+    
+  </div><div class="tiny">V:12 H:159 C:3 F:6 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S2: 91%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S3: 79%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S4: 63%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:24px" title="S5: 56%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S6: 41%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S7: 32%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:10px" title="S8: 23%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (55), slug_cruiser (27), rebel_fighter (23)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="stealth_a">
+    <td><strong>The Nesasio (Stealth A)</strong><div class="tiny">stealth_a</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(239, 68, 68, 0.22)"><strong>0.0%</strong> <span class="muted">(0/180)</span><div class="tiny">B1:0% · B2:0% · B3:0% (σ=0.0pp)</div></td>
+    <td><span class="delta-flat">+0.0 pp</span><div class="tiny">Hist:0% → R1:0% → R2:0%</div></td>
+    <td>3.72</td>
+    <td>38.1</td>
+    <td>240</td>
+    <td><div class="outcome-bar">
+    
+    <div class="seg seg-hull" style="width:98.9%" title="Hull Destroyed: 178/180 (98.9%)"></div>
+    <div class="seg seg-crew" style="width:0.6%" title="Crew Wiped: 1/180 (0.6%)"></div>
+    <div class="seg seg-fuel" style="width:0.6%" title="Out of Fuel: 1/180 (0.6%)"></div>
+    
+  </div><div class="tiny">V:0 H:178 C:1 F:1 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S2: 88%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S3: 61%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S4: 43%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:15px" title="S5: 36%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:10px" title="S6: 24%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S7: 13%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S8: 7%"></div><span>S8</span></div></div></td>
+    <td class="muted">pirate_interceptor (51), rebel_a (46), rebel_fighter (24)</td>
+  </tr>
+<tr data-diff="EASY" data-ship="slug_a">
+    <td><strong>Man of War (Slug A)</strong><div class="tiny">slug_a</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(34, 197, 94, 0.31)"><strong>70.0%</strong> <span class="muted">(126/180)</span><div class="tiny">B1:65% · B2:68% · B3:77% (σ=4.9pp)</div></td>
+    <td><span class="delta-pos">+34.2 pp</span><div class="tiny">Hist:21% → R1:36% → R2:67%</div></td>
+    <td>7.79</td>
+    <td>122.8</td>
+    <td>2473</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:70.0%" title="Victory: 126/180 (70.0%)"></div>
+    <div class="seg seg-hull" style="width:17.2%" title="Hull Destroyed: 31/180 (17.2%)"></div>
+    <div class="seg seg-crew" style="width:0.6%" title="Crew Wiped: 1/180 (0.6%)"></div>
+    <div class="seg seg-fuel" style="width:7.8%" title="Out of Fuel: 14/180 (7.8%)"></div>
+    <div class="seg seg-stale" style="width:4.4%" title="Stalemate: 8/180 (4.4%)"></div>
+  </div><div class="tiny">V:126 H:31 C:1 F:14 S:8</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 99%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S6: 98%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S7: 93%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S8: 91%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (29), rebel_a (5), pirate_interceptor (3)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="slug_a">
+    <td><strong>Man of War (Slug A)</strong><div class="tiny">slug_a</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(34, 197, 94, 0.29)"><strong>26.7%</strong> <span class="muted">(48/180)</span><div class="tiny">B1:23% · B2:28% · B3:28% (σ=2.4pp)</div></td>
+    <td><span class="delta-pos">+18.3 pp</span><div class="tiny">Hist:5% → R1:8% → R2:23%</div></td>
+    <td>7.27</td>
+    <td>94.7</td>
+    <td>1295</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:26.7%" title="Victory: 48/180 (26.7%)"></div>
+    <div class="seg seg-hull" style="width:63.3%" title="Hull Destroyed: 114/180 (63.3%)"></div>
+    <div class="seg seg-crew" style="width:1.7%" title="Crew Wiped: 3/180 (1.7%)"></div>
+    <div class="seg seg-fuel" style="width:7.2%" title="Out of Fuel: 13/180 (7.2%)"></div>
+    <div class="seg seg-stale" style="width:1.1%" title="Stalemate: 2/180 (1.1%)"></div>
+  </div><div class="tiny">V:48 H:114 C:3 F:13 S:2</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 98%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S5: 97%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S6: 85%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S7: 78%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S8: 69%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (52), rebel_a (31), pirate_interceptor (19)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="slug_a">
+    <td><strong>Man of War (Slug A)</strong><div class="tiny">slug_a</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(245, 158, 11, 0.26)"><strong>4.4%</strong> <span class="muted">(8/180)</span><div class="tiny">B1:7% · B2:3% · B3:3% (σ=1.6pp)</div></td>
+    <td><span class="delta-pos">+2.8 pp</span><div class="tiny">Hist:0% → R1:2% → R2:7%</div></td>
+    <td>6.06</td>
+    <td>67.2</td>
+    <td>665</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:4.4%" title="Victory: 8/180 (4.4%)"></div>
+    <div class="seg seg-hull" style="width:90.6%" title="Hull Destroyed: 163/180 (90.6%)"></div>
+    <div class="seg seg-crew" style="width:2.2%" title="Crew Wiped: 4/180 (2.2%)"></div>
+    <div class="seg seg-fuel" style="width:2.8%" title="Out of Fuel: 5/180 (2.8%)"></div>
+    
+  </div><div class="tiny">V:8 H:163 C:4 F:5 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S3: 97%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S4: 92%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S5: 81%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S6: 63%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S7: 42%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S8: 32%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (72), slug_cruiser (26), pirate_interceptor (26)</td>
+  </tr>
+<tr data-diff="EASY" data-ship="zoltan_a">
+    <td><strong>Adjudicator (Zoltan A)</strong><div class="tiny">zoltan_a</div></td>
+    <td><span class="tag tag-easy">EASY</span></td>
+    <td style="background:rgba(245, 158, 11, 0.23)"><strong>43.3%</strong> <span class="muted">(78/180)</span><div class="tiny">B1:50% · B2:33% · B3:47% (σ=7.2pp)</div></td>
+    <td><span class="delta-pos">+1.7 pp</span><div class="tiny">Hist:53% → R1:42% → R2:48%</div></td>
+    <td>7.84</td>
+    <td>121.8</td>
+    <td>2257</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:43.3%" title="Victory: 78/180 (43.3%)"></div>
+    <div class="seg seg-hull" style="width:31.1%" title="Hull Destroyed: 56/180 (31.1%)"></div>
+    <div class="seg seg-crew" style="width:0.6%" title="Crew Wiped: 1/180 (0.6%)"></div>
+    <div class="seg seg-fuel" style="width:8.9%" title="Out of Fuel: 16/180 (8.9%)"></div>
+    <div class="seg seg-stale" style="width:16.1%" title="Stalemate: 29/180 (16.1%)"></div>
+  </div><div class="tiny">V:78 H:56 C:1 F:16 S:29</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 99%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S6: 99%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S7: 94%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S8: 92%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (71), auto_scout (6), rebel_a (5)</td>
+  </tr>
+<tr data-diff="NORMAL" data-ship="zoltan_a">
+    <td><strong>Adjudicator (Zoltan A)</strong><div class="tiny">zoltan_a</div></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td style="background:rgba(245, 158, 11, 0.26)"><strong>13.3%</strong> <span class="muted">(24/180)</span><div class="tiny">B1:10% · B2:10% · B3:20% (σ=4.7pp)</div></td>
+    <td><span class="delta-neg">-16.7 pp</span><div class="tiny">Hist:53% → R1:30% → R2:15%</div></td>
+    <td>7.11</td>
+    <td>91.6</td>
+    <td>1040</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:13.3%" title="Victory: 24/180 (13.3%)"></div>
+    <div class="seg seg-hull" style="width:53.9%" title="Hull Destroyed: 97/180 (53.9%)"></div>
+    <div class="seg seg-crew" style="width:5.0%" title="Crew Wiped: 9/180 (5.0%)"></div>
+    <div class="seg seg-fuel" style="width:23.9%" title="Out of Fuel: 43/180 (23.9%)"></div>
+    <div class="seg seg-stale" style="width:3.9%" title="Stalemate: 7/180 (3.9%)"></div>
+  </div><div class="tiny">V:24 H:97 C:9 F:43 S:7</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 100%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S5: 98%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S6: 88%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S7: 69%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:24px" title="S8: 57%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_flagship (37), pirate_interceptor (21), rebel_a (20)</td>
+  </tr>
+<tr data-diff="HARD" data-ship="zoltan_a">
+    <td><strong>Adjudicator (Zoltan A)</strong><div class="tiny">zoltan_a</div></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td style="background:rgba(245, 158, 11, 0.27)"><strong>3.9%</strong> <span class="muted">(7/180)</span><div class="tiny">B1:3% · B2:3% · B3:5% (σ=0.8pp)</div></td>
+    <td><span class="delta-flat">-1.1 pp</span><div class="tiny">Hist:15% → R1:5% → R2:2%</div></td>
+    <td>5.82</td>
+    <td>65.8</td>
+    <td>572</td>
+    <td><div class="outcome-bar">
+    <div class="seg seg-win" style="width:3.9%" title="Victory: 7/180 (3.9%)"></div>
+    <div class="seg seg-hull" style="width:60.0%" title="Hull Destroyed: 108/180 (60.0%)"></div>
+    <div class="seg seg-crew" style="width:11.1%" title="Crew Wiped: 20/180 (11.1%)"></div>
+    <div class="seg seg-fuel" style="width:25.0%" title="Out of Fuel: 45/180 (25.0%)"></div>
+    
+  </div><div class="tiny">V:7 H:108 C:20 F:45 S:0</div></td>
+    <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:42px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S3: 97%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S4: 93%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:32px" title="S5: 77%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:24px" title="S6: 58%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:14px" title="S7: 34%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:10px" title="S8: 23%"></div><span>S8</span></div></div></td>
+    <td class="muted">rebel_a (51), pirate_interceptor (22), auto_scout (19)</td>
+  </tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-evo" class="tab-pane">
+    <div class="card">
+      <h2>Win-Rate-Entwicklung: Runde 1 (Baseline) vs. Runde 3 (Final, 3 Seeds)</h2>
+      <p class="muted">Direkter Vergleich der Purist-Win-Rates (0 Fleet Perks) vor und nach den 2 Balancing-Iterationen über alle 7 Spielerschiffe.</p>
+      <svg viewBox="0 0 960 300" class="chart-svg" role="img" aria-label="Round 1 vs Round 3 Win Rates">
+    <line x1="52" y1="244" x2="936" y2="244" stroke="#223149" stroke-dasharray=""/><text x="44" y="248" text-anchor="end" fill="#8fa4bd" font-size="11">0%</text><line x1="52" y1="200.8" x2="936" y2="200.8" stroke="#223149" stroke-dasharray="3,4"/><text x="44" y="204.8" text-anchor="end" fill="#8fa4bd" font-size="11">20%</text><line x1="52" y1="157.6" x2="936" y2="157.6" stroke="#223149" stroke-dasharray="3,4"/><text x="44" y="161.6" text-anchor="end" fill="#8fa4bd" font-size="11">40%</text><line x1="52" y1="114.4" x2="936" y2="114.4" stroke="#223149" stroke-dasharray="3,4"/><text x="44" y="118.4" text-anchor="end" fill="#8fa4bd" font-size="11">60%</text><line x1="52" y1="71.19999999999999" x2="936" y2="71.19999999999999" stroke="#223149" stroke-dasharray="3,4"/><text x="44" y="75.19999999999999" text-anchor="end" fill="#8fa4bd" font-size="11">80%</text><line x1="52" y1="28" x2="936" y2="28" stroke="#223149" stroke-dasharray="3,4"/><text x="44" y="32" text-anchor="end" fill="#8fa4bd" font-size="11">100%</text><rect x="66" y="110.79999999999998" width="18" height="133.20000000000002" rx="3" fill="#26614d"><title>Kestrel A · R1 EASY: 61.7%</title></rect><rect x="88" y="80.80000000000001" width="18" height="163.2" rx="3" fill="#4be39a"><title>Kestrel A · R3 EASY: 75.6%</title></rect><text x="97" y="75.80000000000001" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">76%</text><rect x="110" y="154" width="18" height="90" rx="3" fill="#234a78"><title>Kestrel A · R1 NORMAL: 41.7%</title></rect><rect x="132" y="181.60000000000002" width="18" height="62.39999999999998" rx="3" fill="#58b8ff"><title>Kestrel A · R3 NORMAL: 28.9%</title></rect><text x="141" y="176.60000000000002" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">29%</text><text x="108" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">KESTREL A</text><rect x="192.28571428571428" y="177.39999999999998" width="18" height="66.60000000000002" rx="3" fill="#26614d"><title>Red-Tail (Kestrel B) · R1 EASY: 30.8%</title></rect><rect x="214.28571428571428" y="78.39999999999998" width="18" height="165.60000000000002" rx="3" fill="#4be39a"><title>Red-Tail (Kestrel B) · R3 EASY: 76.7%</title></rect><text x="223.28571428571428" y="73.39999999999998" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">77%</text><rect x="236.28571428571428" y="204.4" width="18" height="39.599999999999994" rx="3" fill="#234a78"><title>Red-Tail (Kestrel B) · R1 NORMAL: 18.3%</title></rect><rect x="258.2857142857143" y="175.60000000000002" width="18" height="68.39999999999998" rx="3" fill="#58b8ff"><title>Red-Tail (Kestrel B) · R3 NORMAL: 31.7%</title></rect><text x="267.2857142857143" y="170.60000000000002" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">32%</text><text x="234.28571428571428" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">KESTREL B</text><rect x="318.57142857142856" y="173.8" width="18" height="70.19999999999999" rx="3" fill="#26614d"><title>The Torus (Engi A) · R1 EASY: 32.5%</title></rect><rect x="340.57142857142856" y="72.4" width="18" height="171.6" rx="3" fill="#4be39a"><title>The Torus (Engi A) · R3 EASY: 79.4%</title></rect><text x="349.57142857142856" y="67.4" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">79%</text><rect x="362.57142857142856" y="227.8" width="18" height="16.19999999999999" rx="3" fill="#234a78"><title>The Torus (Engi A) · R1 NORMAL: 7.5%</title></rect><rect x="384.57142857142856" y="214" width="18" height="30" rx="3" fill="#58b8ff"><title>The Torus (Engi A) · R3 NORMAL: 13.9%</title></rect><text x="393.57142857142856" y="209" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">14%</text><text x="360.57142857142856" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">ENGI A</text><rect x="444.8571428571429" y="188.2" width="18" height="55.80000000000001" rx="3" fill="#26614d"><title>Gila Monster (Mantis A) · R1 EASY: 25.8%</title></rect><rect x="466.8571428571429" y="151.6" width="18" height="92.4" rx="3" fill="#4be39a"><title>Gila Monster (Mantis A) · R3 EASY: 42.8%</title></rect><text x="475.8571428571429" y="146.6" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">43%</text><rect x="488.8571428571429" y="238.6" width="18" height="5.400000000000006" rx="3" fill="#234a78"><title>Gila Monster (Mantis A) · R1 NORMAL: 2.5%</title></rect><rect x="510.8571428571429" y="226" width="18" height="18" rx="3" fill="#58b8ff"><title>Gila Monster (Mantis A) · R3 NORMAL: 8.3%</title></rect><text x="519.8571428571429" y="221" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">8%</text><text x="486.8571428571429" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">MANTIS A</text><rect x="571.1428571428571" y="229.6" width="18" height="14.400000000000006" rx="3" fill="#26614d"><title>The Nesasio (Stealth A) · R1 EASY: 6.7%</title></rect><rect x="593.1428571428571" y="144.39999999999998" width="18" height="99.60000000000002" rx="3" fill="#4be39a"><title>The Nesasio (Stealth A) · R3 EASY: 46.1%</title></rect><text x="602.1428571428571" y="139.39999999999998" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">46%</text><rect x="615.1428571428571" y="240.4" width="18" height="3.5999999999999943" rx="3" fill="#234a78"><title>The Nesasio (Stealth A) · R1 NORMAL: 1.7%</title></rect><rect x="637.1428571428571" y="229.6" width="18" height="14.400000000000006" rx="3" fill="#58b8ff"><title>The Nesasio (Stealth A) · R3 NORMAL: 6.7%</title></rect><text x="646.1428571428571" y="224.6" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">7%</text><text x="613.1428571428571" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">STEALTH A</text><rect x="697.4285714285714" y="166.6" width="18" height="77.4" rx="3" fill="#26614d"><title>Man of War (Slug A) · R1 EASY: 35.8%</title></rect><rect x="719.4285714285714" y="92.80000000000001" width="18" height="151.2" rx="3" fill="#4be39a"><title>Man of War (Slug A) · R3 EASY: 70.0%</title></rect><text x="728.4285714285714" y="87.80000000000001" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">70%</text><rect x="741.4285714285714" y="226" width="18" height="18" rx="3" fill="#234a78"><title>Man of War (Slug A) · R1 NORMAL: 8.3%</title></rect><rect x="763.4285714285714" y="186.4" width="18" height="57.599999999999994" rx="3" fill="#58b8ff"><title>Man of War (Slug A) · R3 NORMAL: 26.7%</title></rect><text x="772.4285714285714" y="181.4" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">27%</text><text x="739.4285714285714" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">SLUG A</text><rect x="823.7142857142858" y="154" width="18" height="90" rx="3" fill="#26614d"><title>Adjudicator (Zoltan A) · R1 EASY: 41.7%</title></rect><rect x="845.7142857142858" y="150.39999999999998" width="18" height="93.60000000000002" rx="3" fill="#4be39a"><title>Adjudicator (Zoltan A) · R3 EASY: 43.3%</title></rect><text x="854.7142857142858" y="145.39999999999998" text-anchor="middle" fill="#4be39a" font-size="10" font-weight="700">43%</text><rect x="867.7142857142858" y="179.2" width="18" height="64.80000000000001" rx="3" fill="#234a78"><title>Adjudicator (Zoltan A) · R1 NORMAL: 30.0%</title></rect><rect x="889.7142857142858" y="215.2" width="18" height="28.80000000000001" rx="3" fill="#58b8ff"><title>Adjudicator (Zoltan A) · R3 NORMAL: 13.3%</title></rect><text x="898.7142857142858" y="210.2" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">13%</text><text x="865.7142857142858" y="278" text-anchor="middle" fill="#dce8f8" font-size="12" font-weight="600">ZOLTAN A</text>
+    <g transform="translate(52, 12)" font-size="11" fill="#b7cae0">
+      <rect x="0" y="-9" width="12" height="10" rx="2" fill="#26614d"/><text x="16" y="0">R1 Baseline EASY</text>
+      <rect x="132" y="-9" width="12" height="10" rx="2" fill="#4be39a"/><text x="148" y="0">R3 Final EASY</text>
+      <rect x="258" y="-9" width="12" height="10" rx="2" fill="#234a78"/><text x="274" y="0">R1 Baseline NORMAL</text>
+      <rect x="410" y="-9" width="12" height="10" rx="2" fill="#58b8ff"/><text x="426" y="0">R3 Final NORMAL</text>
+    </g>
+  </svg>
+    </div>
+  </div>
+
+  <div id="tab-grind" class="tab-pane">
+    <div class="card">
+      <h2>Multi-Tier Fleet-Perk-Kurve (0★ → 60★ → 140★ → 240★ → 367★)</h2>
+      <p class="muted">Zeigt den schrittweisen Anstieg der Win-Rate über 5 Commendation-Budgets („Handreichung“-Kurve ohne harte Grind-Wand; je 40 Runs pro Stufe).</p>
+      <svg viewBox="0 0 920 280" class="chart-svg" role="img" aria-label="Fleet Perk Progression Curve">
+    <line x1="54" y1="234" x2="745" y2="234" stroke="#223149" stroke-dasharray=""/><text x="46" y="238" text-anchor="end" fill="#8fa4bd" font-size="11">0%</text><line x1="54" y1="192" x2="745" y2="192" stroke="#223149" stroke-dasharray="3,4"/><text x="46" y="196" text-anchor="end" fill="#8fa4bd" font-size="11">20%</text><line x1="54" y1="150" x2="745" y2="150" stroke="#223149" stroke-dasharray="3,4"/><text x="46" y="154" text-anchor="end" fill="#8fa4bd" font-size="11">40%</text><line x1="54" y1="108" x2="745" y2="108" stroke="#223149" stroke-dasharray="3,4"/><text x="46" y="112" text-anchor="end" fill="#8fa4bd" font-size="11">60%</text><line x1="54" y1="66" x2="745" y2="66" stroke="#223149" stroke-dasharray="3,4"/><text x="46" y="70" text-anchor="end" fill="#8fa4bd" font-size="11">80%</text><line x1="54" y1="24" x2="745" y2="24" stroke="#223149" stroke-dasharray="3,4"/><text x="46" y="28" text-anchor="end" fill="#8fa4bd" font-size="11">100%</text><line x1="54" y1="24" x2="54" y2="234" stroke="#1c293e"/><text x="54" y="262" text-anchor="middle" fill="#9db4cf" font-size="11">0★</text><line x1="166.9700272479564" y1="24" x2="166.9700272479564" y2="234" stroke="#1c293e"/><text x="166.9700272479564" y="262" text-anchor="middle" fill="#9db4cf" font-size="11">60★</text><line x1="317.59673024523164" y1="24" x2="317.59673024523164" y2="234" stroke="#1c293e"/><text x="317.59673024523164" y="262" text-anchor="middle" fill="#9db4cf" font-size="11">140★</text><line x1="505.88010899182564" y1="24" x2="505.88010899182564" y2="234" stroke="#1c293e"/><text x="505.88010899182564" y="262" text-anchor="middle" fill="#9db4cf" font-size="11">240★</text><line x1="745" y1="24" x2="745" y2="234" stroke="#1c293e"/><text x="745" y="262" text-anchor="middle" fill="#9db4cf" font-size="11">367★</text><polyline fill="none" stroke="#58b8ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="54.0,171.0 167.0,171.0 317.6,139.5 505.9,123.8 745.0,92.3"/><circle cx="54" cy="171" r="5" fill="#58b8ff" stroke="#0b111c" stroke-width="2"><title>Kestrel A (NORMAL) @ 0★ (0 Perk-Stufen): 30.0% WR</title></circle><text x="54" y="162" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">30%</text><circle cx="166.9700272479564" cy="171" r="5" fill="#58b8ff" stroke="#0b111c" stroke-width="2"><title>Kestrel A (NORMAL) @ 60★ (5 Perk-Stufen): 30.0% WR</title></circle><text x="166.9700272479564" y="162" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">30%</text><circle cx="317.59673024523164" cy="139.5" r="5" fill="#58b8ff" stroke="#0b111c" stroke-width="2"><title>Kestrel A (NORMAL) @ 140★ (9 Perk-Stufen): 45.0% WR</title></circle><text x="317.59673024523164" y="130.5" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">45%</text><circle cx="505.88010899182564" cy="123.75" r="5" fill="#58b8ff" stroke="#0b111c" stroke-width="2"><title>Kestrel A (NORMAL) @ 240★ (12 Perk-Stufen): 52.5% WR</title></circle><text x="505.88010899182564" y="114.75" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">53%</text><circle cx="745" cy="92.25" r="5" fill="#58b8ff" stroke="#0b111c" stroke-width="2"><title>Kestrel A (NORMAL) @ 367★ (16 Perk-Stufen): 67.5% WR</title></circle><text x="745" y="83.25" text-anchor="middle" fill="#58b8ff" font-size="10" font-weight="700">68%</text><polyline fill="none" stroke="#ff7c8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="54.0,223.5 167.0,213.0 317.6,192.0 505.9,197.3 745.0,176.3"/><circle cx="54" cy="223.5" r="5" fill="#ff7c8a" stroke="#0b111c" stroke-width="2"><title>Kestrel A (HARD) @ 0★ (0 Perk-Stufen): 5.0% WR</title></circle><text x="54" y="214.5" text-anchor="middle" fill="#ff7c8a" font-size="10" font-weight="700">5%</text><circle cx="166.9700272479564" cy="213" r="5" fill="#ff7c8a" stroke="#0b111c" stroke-width="2"><title>Kestrel A (HARD) @ 60★ (5 Perk-Stufen): 10.0% WR</title></circle><text x="166.9700272479564" y="204" text-anchor="middle" fill="#ff7c8a" font-size="10" font-weight="700">10%</text><circle cx="317.59673024523164" cy="192" r="5" fill="#ff7c8a" stroke="#0b111c" stroke-width="2"><title>Kestrel A (HARD) @ 140★ (9 Perk-Stufen): 20.0% WR</title></circle><text x="317.59673024523164" y="183" text-anchor="middle" fill="#ff7c8a" font-size="10" font-weight="700">20%</text><circle cx="505.88010899182564" cy="197.25" r="5" fill="#ff7c8a" stroke="#0b111c" stroke-width="2"><title>Kestrel A (HARD) @ 240★ (12 Perk-Stufen): 17.5% WR</title></circle><text x="505.88010899182564" y="188.25" text-anchor="middle" fill="#ff7c8a" font-size="10" font-weight="700">18%</text><circle cx="745" cy="176.25" r="5" fill="#ff7c8a" stroke="#0b111c" stroke-width="2"><title>Kestrel A (HARD) @ 367★ (16 Perk-Stufen): 27.5% WR</title></circle><text x="745" y="167.25" text-anchor="middle" fill="#ff7c8a" font-size="10" font-weight="700">28%</text><polyline fill="none" stroke="#c084fc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="54.0,223.5 167.0,223.5 317.6,202.5 505.9,165.8 745.0,165.8"/><circle cx="54" cy="223.5" r="5" fill="#c084fc" stroke="#0b111c" stroke-width="2"><title>Stealth A (NORMAL) @ 0★ (0 Perk-Stufen): 5.0% WR</title></circle><text x="54" y="214.5" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="700">5%</text><circle cx="166.9700272479564" cy="223.5" r="5" fill="#c084fc" stroke="#0b111c" stroke-width="2"><title>Stealth A (NORMAL) @ 60★ (5 Perk-Stufen): 5.0% WR</title></circle><text x="166.9700272479564" y="214.5" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="700">5%</text><circle cx="317.59673024523164" cy="202.5" r="5" fill="#c084fc" stroke="#0b111c" stroke-width="2"><title>Stealth A (NORMAL) @ 140★ (9 Perk-Stufen): 15.0% WR</title></circle><text x="317.59673024523164" y="193.5" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="700">15%</text><circle cx="505.88010899182564" cy="165.75" r="5" fill="#c084fc" stroke="#0b111c" stroke-width="2"><title>Stealth A (NORMAL) @ 240★ (12 Perk-Stufen): 32.5% WR</title></circle><text x="505.88010899182564" y="156.75" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="700">33%</text><circle cx="745" cy="165.75" r="5" fill="#c084fc" stroke="#0b111c" stroke-width="2"><title>Stealth A (NORMAL) @ 367★ (16 Perk-Stufen): 32.5% WR</title></circle><text x="745" y="156.75" text-anchor="middle" fill="#c084fc" font-size="10" font-weight="700">33%</text><polyline fill="none" stroke="#57e0a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="54.0,218.3 167.0,186.8 317.6,197.3 505.9,165.8 745.0,150.0"/><circle cx="54" cy="218.25" r="5" fill="#57e0a0" stroke="#0b111c" stroke-width="2"><title>Mantis A (NORMAL) @ 0★ (0 Perk-Stufen): 7.5% WR</title></circle><text x="54" y="209.25" text-anchor="middle" fill="#57e0a0" font-size="10" font-weight="700">8%</text><circle cx="166.9700272479564" cy="186.75" r="5" fill="#57e0a0" stroke="#0b111c" stroke-width="2"><title>Mantis A (NORMAL) @ 60★ (5 Perk-Stufen): 22.5% WR</title></circle><text x="166.9700272479564" y="177.75" text-anchor="middle" fill="#57e0a0" font-size="10" font-weight="700">23%</text><circle cx="317.59673024523164" cy="197.25" r="5" fill="#57e0a0" stroke="#0b111c" stroke-width="2"><title>Mantis A (NORMAL) @ 140★ (9 Perk-Stufen): 17.5% WR</title></circle><text x="317.59673024523164" y="188.25" text-anchor="middle" fill="#57e0a0" font-size="10" font-weight="700">18%</text><circle cx="505.88010899182564" cy="165.75" r="5" fill="#57e0a0" stroke="#0b111c" stroke-width="2"><title>Mantis A (NORMAL) @ 240★ (12 Perk-Stufen): 32.5% WR</title></circle><text x="505.88010899182564" y="156.75" text-anchor="middle" fill="#57e0a0" font-size="10" font-weight="700">33%</text><circle cx="745" cy="150" r="5" fill="#57e0a0" stroke="#0b111c" stroke-width="2"><title>Mantis A (NORMAL) @ 367★ (16 Perk-Stufen): 40.0% WR</title></circle><text x="745" y="141" text-anchor="middle" fill="#57e0a0" font-size="10" font-weight="700">40%</text><line x1="763" y1="38" x2="783" y2="38" stroke="#58b8ff" stroke-width="3"/><text x="789" y="42" fill="#dce8f8" font-size="12">Kestrel A (NORMAL)</text><line x1="763" y1="62" x2="783" y2="62" stroke="#ff7c8a" stroke-width="3"/><text x="789" y="66" fill="#dce8f8" font-size="12">Kestrel A (HARD)</text><line x1="763" y1="86" x2="783" y2="86" stroke="#c084fc" stroke-width="3"/><text x="789" y="90" fill="#dce8f8" font-size="12">Stealth A (NORMAL)</text><line x1="763" y1="110" x2="783" y2="110" stroke="#57e0a0" stroke-width="3"/><text x="789" y="114" fill="#dce8f8" font-size="12">Mantis A (NORMAL)</text>
+    <text x="399.5" y="278" text-anchor="middle" fill="#8fa4bd" font-size="11">Investierte Fleet Commendations (★) — 0★ = Purist Mode · 367★ = Max Perks</text>
+  </svg>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Schiff</th><th>Diff</th><th>WR₀ (Purist 0★)</th><th>WR_max (367★)</th><th>ΔWR_meta (Ziel +15..+35 pp)</th><th>R_first (Ziel 1–2)</th><th>T_cap (Ziel 12–25)</th>
+        </tr></thead>
+        <tbody><tr>
+    <td><strong>Kestrel A</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>30.0% <span class="tiny">(S7.8, 21.5★)</span></td>
+    <td><strong>67.5%</strong> <span class="tiny">(S8.0, 27.2★)</span></td>
+    <td><span class="badge-ok">+37.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">15 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>kestrel_a</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>30.0%</strong> (30/100)</td>
-      <td>5.36</td>
-      <td>95.4</td>
-      <td>29.7</td>
-      <td>1353</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 93%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S3: 84%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:32px" title="S4: 71%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S5: 56%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:22px" title="S6: 48%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:20px" title="S7: 44%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S8: 40%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (36), rebel_a (9), slug_cruiser (8), rebel_flagship (5), auto_scout (2)</td>
-    </tr>
+    <td><strong>Kestrel A</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>5.0% <span class="tiny">(S6.4, 14.5★)</span></td>
+    <td><strong>27.5%</strong> <span class="tiny">(S7.8, 21.7★)</span></td>
+    <td><span class="badge-ok">+22.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">20 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>kestrel_a</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>4.0%</strong> (4/100)</td>
-      <td>3.58</td>
-      <td>54.6</td>
-      <td>15.2</td>
-      <td>580</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S2: 92%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S3: 64%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S4: 41%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S5: 21%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S6: 16%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S7: 13%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S8: 11%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (57), rebel_a (15), slug_cruiser (10), rebel_flagship (4), rebel_fighter (1), auto_scout (1)</td>
-    </tr>
+    <td><strong>Red-Tail (Kestrel B)</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>27.5% <span class="tiny">(S7.8, 21.7★)</span></td>
+    <td><strong>82.5%</strong> <span class="tiny">(S8.0, 29.7★)</span></td>
+    <td><span class="badge-warn">+55.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">15 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>kestrel_b</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>41.0%</strong> (41/100)</td>
-      <td>7.43</td>
-      <td>172.7</td>
-      <td>58.0</td>
-      <td>3573</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S4: 98%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:43px" title="S5: 95%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S6: 88%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S7: 83%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S8: 81%"></div><span>S8</span></div></div></td>
-      <td class="muted">rebel_flagship (34), pirate_interceptor (4), slug_cruiser (2), auto_scout (1)</td>
-    </tr>
+    <td><strong>Red-Tail (Kestrel B)</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>7.5% <span class="tiny">(S7.2, 17.6★)</span></td>
+    <td><strong>42.5%</strong> <span class="tiny">(S7.9, 24.9★)</span></td>
+    <td><span class="badge-ok">+35.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">17 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>kestrel_b</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>33.0%</strong> (33/100)</td>
-      <td>7.46</td>
-      <td>141.3</td>
-      <td>55.9</td>
-      <td>2341</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 93%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S6: 88%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S7: 85%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S8: 83%"></div><span>S8</span></div></div></td>
-      <td class="muted">rebel_flagship (31), pirate_interceptor (18), slug_cruiser (7), rebel_a (2), auto_scout (1)</td>
-    </tr>
+    <td><strong>The Torus (Engi A)</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>15.0% <span class="tiny">(S5.9, 13.9★)</span></td>
+    <td><strong>80.0%</strong> <span class="tiny">(S7.8, 28.8★)</span></td>
+    <td><span class="badge-warn">+65.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">17 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>kestrel_b</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>12.0%</strong> (12/100)</td>
-      <td>6.77</td>
-      <td>111.5</td>
-      <td>44.3</td>
-      <td>1659</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S3: 92%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S4: 88%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S5: 84%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S6: 81%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:31px" title="S7: 69%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S8: 64%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (37), rebel_flagship (23), slug_cruiser (7), rebel_a (7), auto_scout (4), rebel_fighter (1)</td>
-    </tr>
+    <td><strong>The Torus (Engi A)</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>0.0% <span class="tiny">(S4.3, 8.2★)</span></td>
+    <td><strong>30.0%</strong> <span class="tiny">(S6.5, 18.6★)</span></td>
+    <td><span class="badge-ok">+30.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">27 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>engi_a</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>25.0%</strong> (25/100)</td>
-      <td>4.04</td>
-      <td>84.2</td>
-      <td>23.4</td>
-      <td>1572</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:30px" title="S2: 67%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:22px" title="S3: 49%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S4: 40%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S5: 38%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S6: 37%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S7: 37%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S8: 36%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (23), slug_cruiser (14), rebel_a (12), auto_scout (10), rebel_flagship (8), rebel_fighter (1)</td>
-    </tr>
+    <td><strong>Gila Monster (Mantis A)</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>7.5% <span class="tiny">(S6.3, 14.5★)</span></td>
+    <td><strong>40.0%</strong> <span class="tiny">(S7.3, 22.0★)</span></td>
+    <td><span class="badge-ok">+32.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">20 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>engi_a</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>8.0%</strong> (8/100)</td>
-      <td>2.87</td>
-      <td>44.8</td>
-      <td>11.7</td>
-      <td>501</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S2: 74%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S3: 41%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S4: 21%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S5: 16%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S6: 14%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S7: 11%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S8: 10%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (39), auto_scout (24), slug_cruiser (11), rebel_a (10), rebel_fighter (4), rebel_flagship (1)</td>
-    </tr>
+    <td><strong>Gila Monster (Mantis A)</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>2.5% <span class="tiny">(S5.3, 11.5★)</span></td>
+    <td><strong>17.5%</strong> <span class="tiny">(S6.8, 17.6★)</span></td>
+    <td><span class="badge-ok">+15.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">25 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>engi_a</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>0.0%</strong> (0/100)</td>
-      <td>1.83</td>
-      <td>22.3</td>
-      <td>4.6</td>
-      <td>157</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S2: 65%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:4px" title="S3: 8%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 4%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 3%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 3%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (47), auto_scout (21), slug_cruiser (14), rebel_a (14), auto_assault (1), rebel_fighter (1)</td>
-    </tr>
+    <td><strong>The Nesasio (Stealth A)</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>5.0% <span class="tiny">(S4.7, 10.2★)</span></td>
+    <td><strong>32.5%</strong> <span class="tiny">(S7.3, 19.7★)</span></td>
+    <td><span class="badge-ok">+27.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">24 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>mantis_a</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>21.0%</strong> (21/100)</td>
-      <td>4.50</td>
-      <td>92.5</td>
-      <td>27.3</td>
-      <td>1688</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S2: 81%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:30px" title="S3: 66%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S4: 57%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:19px" title="S5: 42%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S6: 38%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S7: 36%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:14px" title="S8: 30%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (27), slug_cruiser (12), rebel_a (8), rebel_flagship (7), auto_scout (7), auto_assault (1)</td>
-    </tr>
+    <td><strong>The Nesasio (Stealth A)</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>0.0% <span class="tiny">(S3.9, 7.5★)</span></td>
+    <td><strong>7.5%</strong> <span class="tiny">(S5.9, 13.7★)</span></td>
+    <td><span class="badge-warn">+7.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-warn">34 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>mantis_a</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>1.0%</strong> (1/100)</td>
-      <td>2.65</td>
-      <td>39.3</td>
-      <td>9.4</td>
-      <td>342</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:35px" title="S2: 77%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:24px" title="S3: 54%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S4: 20%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S5: 6%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 4%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 2%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 2%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (41), rebel_a (17), auto_scout (16), slug_cruiser (14), rebel_fighter (4), rebel_flagship (1)</td>
-    </tr>
+    <td><strong>Man of War (Slug A)</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>22.5% <span class="tiny">(S7.2, 19.2★)</span></td>
+    <td><strong>65.0%</strong> <span class="tiny">(S7.9, 27.1★)</span></td>
+    <td><span class="badge-warn">+42.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">16 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>mantis_a</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>0.0%</strong> (0/100)</td>
-      <td>1.81</td>
-      <td>22.0</td>
-      <td>5.2</td>
-      <td>152</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:31px" title="S2: 69%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S3: 7%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 3%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 2%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 0%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (43), auto_scout (26), rebel_a (18), slug_cruiser (10), rebel_fighter (3)</td>
-    </tr>
+    <td><strong>Man of War (Slug A)</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>7.5% <span class="tiny">(S5.9, 13.6★)</span></td>
+    <td><strong>22.5%</strong> <span class="tiny">(S6.9, 18.6★)</span></td>
+    <td><span class="badge-ok">+15.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">23 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>stealth_a</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>17.0%</strong> (17/100)</td>
-      <td>3.12</td>
-      <td>59.5</td>
-      <td>15.8</td>
-      <td>954</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:27px" title="S2: 61%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S3: 36%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S4: 29%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:11px" title="S5: 25%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S6: 21%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S7: 21%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S8: 19%"></div><span>S8</span></div></div></td>
-      <td class="muted">rebel_a (24), slug_cruiser (19), pirate_interceptor (17), auto_scout (10), rebel_fighter (4), rebel_flagship (2)</td>
-    </tr>
+    <td><strong>Adjudicator (Zoltan A)</strong></td>
+    <td><span class="tag tag-normal">NORMAL</span></td>
+    <td>7.5% <span class="tiny">(S7.0, 15.7★)</span></td>
+    <td><strong>55.0%</strong> <span class="tiny">(S7.7, 24.6★)</span></td>
+    <td><span class="badge-warn">+47.5 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">18 Runs</span></td>
+  </tr>
 <tr>
-      <td><strong>stealth_a</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>3.0%</strong> (3/100)</td>
-      <td>1.95</td>
-      <td>26.2</td>
-      <td>6.7</td>
-      <td>240</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S2: 55%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S3: 16%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:4px" title="S4: 8%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 5%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 4%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 4%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 3%"></div><span>S8</span></div></div></td>
-      <td class="muted">rebel_a (34), slug_cruiser (24), pirate_interceptor (16), auto_scout (16), rebel_fighter (3)</td>
-    </tr>
-<tr>
-      <td><strong>stealth_a</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>0.0%</strong> (0/100)</td>
-      <td>1.80</td>
-      <td>20.9</td>
-      <td>4.7</td>
-      <td>139</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S2: 64%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S3: 13%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 3%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 0%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 0%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (30), slug_cruiser (25), rebel_a (22), auto_scout (14), rebel_fighter (7), auto_assault (1)</td>
-    </tr>
-<tr>
-      <td><strong>slug_a</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>21.0%</strong> (21/100)</td>
-      <td>3.39</td>
-      <td>66.9</td>
-      <td>20.4</td>
-      <td>1207</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:28px" title="S2: 63%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S3: 41%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:15px" title="S4: 33%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S5: 28%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:12px" title="S6: 27%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:11px" title="S7: 24%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:10px" title="S8: 23%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (42), slug_cruiser (10), auto_scout (9), rebel_a (9), rebel_flagship (1)</td>
-    </tr>
-<tr>
-      <td><strong>slug_a</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>5.0%</strong> (5/100)</td>
-      <td>2.43</td>
-      <td>36.3</td>
-      <td>10.8</td>
-      <td>415</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:23px" title="S2: 50%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S3: 35%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S4: 19%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S5: 14%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S6: 11%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S7: 7%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S8: 7%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (49), rebel_a (14), auto_scout (12), slug_cruiser (10), rebel_fighter (5), auto_assault (1)</td>
-    </tr>
-<tr>
-      <td><strong>slug_a</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>0.0%</strong> (0/100)</td>
-      <td>1.59</td>
-      <td>18.2</td>
-      <td>5.2</td>
-      <td>149</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:21px" title="S2: 47%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:4px" title="S3: 8%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 3%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 1%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 0%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (58), rebel_a (17), auto_scout (13), slug_cruiser (8), rebel_fighter (1)</td>
-    </tr>
-<tr>
-      <td><strong>zoltan_a</strong></td>
-      <td><span class="tag tag-easy">EASY</span></td>
-      <td><strong>53.0%</strong> (53/100)</td>
-      <td>7.11</td>
-      <td>164.0</td>
-      <td>57.3</td>
-      <td>3544</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:43px" title="S2: 96%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 93%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 92%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S5: 87%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S6: 86%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S7: 81%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S8: 76%"></div><span>S8</span></div></div></td>
-      <td class="muted">rebel_flagship (19), slug_cruiser (6), pirate_interceptor (1), rebel_a (1)</td>
-    </tr>
-<tr>
-      <td><strong>zoltan_a</strong></td>
-      <td><span class="tag tag-normal">NORMAL</span></td>
-      <td><strong>53.0%</strong> (53/100)</td>
-      <td>6.99</td>
-      <td>132.3</td>
-      <td>54.3</td>
-      <td>2344</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S2: 98%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S3: 97%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 91%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S5: 89%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S6: 82%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S7: 73%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:31px" title="S8: 69%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (13), rebel_flagship (10), slug_cruiser (4), auto_scout (3), rebel_a (2)</td>
-    </tr>
-<tr>
-      <td><strong>zoltan_a</strong></td>
-      <td><span class="tag tag-hard">HARD</span></td>
-      <td><strong>15.0%</strong> (15/100)</td>
-      <td>5.27</td>
-      <td>84.8</td>
-      <td>30.8</td>
-      <td>1079</td>
-      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S3: 92%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S4: 74%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S5: 57%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:21px" title="S6: 46%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:14px" title="S7: 32%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:12px" title="S8: 27%"></div><span>S8</span></div></div></td>
-      <td class="muted">pirate_interceptor (33), rebel_a (16), slug_cruiser (10), auto_scout (6), rebel_flagship (4), rebel_fighter (1)</td>
-    </tr></tbody>
-  </table>
+    <td><strong>Adjudicator (Zoltan A)</strong></td>
+    <td><span class="tag tag-hard">HARD</span></td>
+    <td>5.0% <span class="tiny">(S6.0, 13.1★)</span></td>
+    <td><strong>10.0%</strong> <span class="tiny">(S7.0, 16.4★)</span></td>
+    <td><span class="badge-warn">+5.0 pp</span></td>
+    <td><span class="badge-ok">1 Run(s)</span></td>
+    <td><span class="badge-ok">25 Runs</span></td>
+  </tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-log" class="tab-pane">
+    <div class="grid2">
+      <div class="card">
+        <h3>Runde 1 → Runde 2: Strukturelle Kern-Fixes</h3>
+        <ul class="clean">
+          <li><strong>Rebellenflotten-Pacing (<code>StarMapNavigation.ts</code>):</strong> <code>REBEL_ADVANCE 70 → 105</code> verkürzt Sektoren von 22–26 auf authentische 13–14 Sprünge (Nebula-Cluster liefern echte +2–3 Bonus-Sprünge) und senkte <code>OUT_OF_FUEL</code> um &gt;60 %.</li>
+          <li><strong>Store-Wirtschaft &amp; Stealth-A-Fix (<code>StoreGenerator.ts</code>, <code>StorePurchase.ts</code>):</strong> Größere Fuel- (+2/+5) &amp; Hull-Repair-Pakete (+4/+8 statt nur +2 HP pro Store); <code>SHIELDS</code> ab Sektor 1 kaufbar (120 Scrap) und direkt auf Stufe 2 installiert (1 sofort nutzbare Schildblase).</li>
+          <li><strong>Flaggschiff-Übergang (<code>FinalBattle.ts</code>):</strong> <code>retreatFlagshipOnMap</code> löscht nun <code>target.hazard = null</code>, sodass Phase 2/3 nie versehentlich in einem Ionensturm spawnen.</li>
+          <li><strong>Start-Loadouts (<code>data/ships.json</code>):</strong> <code>slug_a</code> auf <code>WEAPONS Lv 5</code>, Reaktor 9 &amp; 3. Crew-Mitglied (<code>Nyx</code>, beseitigt 36 Crew-Wipes); <code>mantis_a</code> auf <code>burst_laser_1 + artemis_missile</code> &amp; <code>WEAPONS Lv 3</code>; <code>stealth_a</code> auf Reaktor 9 &amp; 30 Start-Scrap.</li>
+          <li><strong>HARD-Sektor-Gating (<code>EnemyScaler.ts</code>, <code>RunSetup.ts</code>):</strong> Gegnerische <code>DRONE_CONTROL</code>/<code>CLOAKING</code>-Injektion an den realen Sektor gekoppelt (keine Kampfdrohnen mehr in HARD-Sektor 1).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Runde 2 → Runde 3: Feinjustierung &amp; Simulator-Fixes</h3>
+        <ul class="clean">
+          <li><strong>Waffen-Scoring-Bug im AutoplayBot (<code>AutoplayBot.ts</code>):</strong> Zuvor erreichte keine Waffe in <code>weapons.json</code> die Kaufschwelle <code>52</code> (Maximalwert war <code>41.5</code> für <code>flak_1</code>), weshalb der Bot nie Waffen im Store kaufte. Nach Korrektur kauft &amp; tauscht der Bot gezielt Mehrfach-Laser/Flak (<code>kestrel_b</code> EASY: <code>31,7 % → 76,7 %</code>, 0 Stalemates!).</li>
+          <li><strong>Ion-Storm-Power &amp; Flaggschiff-Targeting (<code>AutoplayBot.ts</code>):</strong> Gestufte Energieverteilung (erst 1 Schildblase + Kernwaffen, dann Rest-Schilde) und <code>SHIELDS</code>-First-Priorität gegen 3-Schild-Gegner; Flaggschiff-Timeout auf <code>240 s</code> erhöht (<code>RunSimulator.ts</code>).</li>
+          <li><strong>Teleporter &amp; Drohnen-KI (<code>AutoplayBot.ts</code>, <code>RunSimulator.ts</code>):</strong> Vollständige <code>TeleportSystem</code>-Integration (Boarding + sicherer Rückruf) sowie Drohnen-Energie-Reservierung vor Deployment.</li>
+          <li><strong>Engi-A-Feintuning (<code>data/ships.json</code>):</strong> <code>engi_a</code> nach dem Drohnen-Fix von <code>WEAPONS Lv 4</code> zurück auf <code>3</code> (verhindert Überstärke auf NORMAL, bewahrt klassische Ion+Drohnen-Identität).</li>
+          <li><strong>Stealth-A-Store-Disziplin &amp; Angebotsrate:</strong> System-Angebotsrate im Store <code>65 % → 80 %</code>; Bot reserviert 120 Scrap bis Schilde installiert sind (<code>stealth_a</code> EASY: <code>6,7 % → ~47 %</code>).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+function filterDiff(diff, btn) {
+  document.querySelectorAll('.f-btn').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#matrix-table tbody tr').forEach((tr) => {
+    tr.style.display = (diff === 'ALL' || tr.dataset.diff === diff) ? '' : 'none';
+  });
+}
+</script>
 </body></html>

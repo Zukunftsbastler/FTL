@@ -38,7 +38,7 @@ const STORY_POOL = [
 const DIFFICULTY_BONUS = {
   EASY:   { scrap: 30, fuel: 15, missiles: 15, droneParts: 10 },
   NORMAL: { scrap: 10, fuel: 10, missiles: 10, droneParts: 5 },
-  HARD:   { scrap: 0,  fuel: 10, missiles: 5,  droneParts: 0 },
+  HARD:   { scrap: 10, fuel: 12, missiles: 8,  droneParts: 2 },
 } as const;
 
 /**

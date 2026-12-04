@@ -9,8 +9,10 @@ import { Position } from '../components/PositionComponent';
 import { Projectile } from '../components/ProjectileComponent';
 import { Reactor } from '../components/ReactorComponent';
 import { Room, type RoomComponent } from '../components/RoomComponent';
+import { Selectable } from '../components/SelectableComponent';
 import { Shield } from '../components/ShieldComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
+import { Teleporter } from '../components/TeleporterComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { isBlueChoice, isChoiceAvailable } from '../logic/EventChoices';
 import { isFinalSector } from '../logic/FinalBattle';
@@ -22,7 +24,7 @@ import { crewFaction, findEnemyShip, findPlayerShip, ownedBy } from '../logic/Sh
 import { reactorUpgradeCost, systemUpgradeCost, upgradeReactor, upgradeSystem } from '../logic/ShipUpgrades';
 import { distanceToExit, jumpableNodeIds } from '../logic/StarMapGraph';
 import { fleetAdvanceMultiplier, REBEL_ADVANCE } from '../logic/StarMapNavigation';
-import { buyStoreItem, purchaseBlock } from '../logic/StorePurchase';
+import { buyStoreItem, purchaseBlock, sellEquippedWeapon } from '../logic/StorePurchase';
 import { isSubsystem, systemPower } from '../logic/SystemPower';
 import { Run } from '../resources/RunState';
 import { Settings } from '../resources/Settings';
@@ -60,20 +62,21 @@ const PREFERRED_AUGMENTS: Readonly<Record<string, number>> = {
  */
 export class AutoplayBot {
   /** Called periodically during combat (e.g. every 0.5 s of simulated time). */
-  stepCombat(world: IWorld): { triggerCloak: boolean; triggerHack: boolean; deployDrone: boolean; flee: boolean } {
+  stepCombat(world: IWorld): { triggerCloak: boolean; triggerHack: boolean; triggerTeleport: boolean; deployDrone: boolean; flee: boolean } {
     const player = findPlayerShip(world);
     const enemy  = findEnemyShip(world);
-    if (player === null) return { triggerCloak: false, triggerHack: false, deployDrone: false, flee: false };
+    if (player === null) return { triggerCloak: false, triggerHack: false, triggerTeleport: false, deployDrone: false, flee: false };
 
-    this.manageCombatPower(world, player.entity);
+    this.manageCombatPower(world, player.entity, enemy?.entity ?? null);
     this.manageWeapons(world, player.entity, enemy?.entity ?? null);
-    this.manageCrew(world, player.entity);
+    const triggerTeleport = this.manageBoarding(world, player.entity, enemy?.entity ?? null);
+    this.manageCrew(world, player.entity, enemy?.entity ?? null);
 
     const triggerCloak = this.shouldCloak(world, player.entity);
     const triggerHack  = this.shouldHack(world, player.entity, enemy?.entity ?? null);
     const deployDrone  = this.shouldDeployDrone(world, player.entity);
     const flee         = this.shouldFlee(world, player.ship.currentHull, player.ship.maxHull, enemy?.entity ?? null);
-    return { triggerCloak, triggerHack, deployDrone, flee };
+    return { triggerCloak, triggerHack, triggerTeleport, deployDrone, flee };
   }
 
   /** Between jumps: equip better cargo weapons and spend spare scrap on ship upgrades. */
@@ -104,31 +107,56 @@ export class AutoplayBot {
     };
 
     // 1. Emergency hull repair & fuel
-    if (player.ship.currentHull < player.ship.maxHull * 0.72) {
-      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'hull');
+    if (player.ship.currentHull < player.ship.maxHull * 0.78) {
+      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'hull' && player.ship.currentHull < player.ship.maxHull - 1);
     }
-    if (player.ship.fuel < 7) {
-      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'fuel');
+    if (player.ship.fuel < 9) {
+      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'fuel' && player.ship.fuel < 14);
     }
 
-    // 2. Strong weapons if slots open or upgrade needed
-    const weapons = playerWeapons(world);
-    if (weapons.length + player.ship.cargoWeapons.length < MAX_WEAPONS) {
-      const weaponOffers = store.items
-        .filter((it) => it.category === 'WEAPON' && it.weaponId !== undefined && purchaseBlock(world, it) === null)
-        .sort((a, b) => this.weaponScore(b.weaponId ?? '') - this.weaponScore(a.weaponId ?? ''));
-      for (const offer of weaponOffers) {
-        if (weapons.length + player.ship.cargoWeapons.length >= MAX_WEAPONS) break;
-        if (this.weaponScore(offer.weaponId ?? '') >= 55 && player.ship.scrap >= offer.price + 12) {
+    // 1b. Highest priority on Shieldless ships (e.g. Stealth A): buy SHIELDS immediately!
+    const hasShieldsNow = (): boolean =>
+      ownedBy(world, player.entity, [System]).some((e) => world.get(e, System)?.type === 'SHIELDS');
+    if (!hasShieldsNow()) {
+      buyIf((it) => it.category === 'SYSTEM' && it.systemType === 'SHIELDS');
+    }
+    const shieldReserve = hasShieldsNow() ? 0 : 120;
+
+    // 2. Strong weapons: fill open slots OR upgrade weakest slot when strictly better (e.g. Kestrel B)
+    const weaponOffers = store.items
+      .filter((it) => it.category === 'WEAPON' && it.weaponId !== undefined && purchaseBlock(world, it) === null)
+      .sort((a, b) => this.weaponScore(b.weaponId ?? '') - this.weaponScore(a.weaponId ?? ''));
+    for (const offer of weaponOffers) {
+      const score = this.weaponScore(offer.weaponId ?? '');
+      const totalOwned = playerWeapons(world).length + player.ship.cargoWeapons.length;
+      if (totalOwned < MAX_WEAPONS) {
+        if (score >= 52 && player.ship.scrap >= offer.price + 12 + shieldReserve) {
           buyStoreItem(world, offer.id);
+        }
+      } else {
+        const equipped = playerWeapons(world).sort(
+          (a, b) => this.weaponScore(a.weapon.templateId) - this.weaponScore(b.weapon.templateId),
+        );
+        const weakest = equipped[0];
+        if (weakest !== undefined && score >= this.weaponScore(weakest.weapon.templateId) + 14 && player.ship.scrap >= offer.price + 20 + shieldReserve) {
+          if (buyStoreItem(world, offer.id)) {
+            sellEquippedWeapon(world, weakest.entity);
+            this.optimizeWeaponLoadout(world);
+          }
         }
       }
     }
 
-    // 3. Key defensive systems (Cloaking, Shields, Medbay, Drone Control)
+    // 3. Key defensive systems (Shields, Cloaking, Medbay, Drone Control)
     const sysPriority: SystemType[] = ['SHIELDS', 'CLOAKING', 'MEDBAY', 'DRONE_CONTROL'];
     for (const sysType of sysPriority) {
-      buyIf((it) => it.category === 'SYSTEM' && it.systemType === sysType && player.ship.scrap >= it.price + 15);
+      buyIf((it) => it.category === 'SYSTEM' && it.systemType === sysType && player.ship.scrap >= it.price + 15 + (sysType === 'SHIELDS' ? 0 : shieldReserve));
+    }
+
+    // 3b. Hire crew when short-handed (< 3 living crew)
+    const livingCrew = ownedBy(world, player.entity, [Crew]).filter((e) => crewFaction(world, e) === 'PLAYER').length;
+    if (livingCrew < 3) {
+      buyIf((it) => it.category === 'CREW' && player.ship.scrap >= it.price + 25 + shieldReserve);
     }
 
     // 4. High-value augments
@@ -137,21 +165,21 @@ export class AutoplayBot {
       .sort((a, b) => (PREFERRED_AUGMENTS[b.augmentId ?? ''] ?? 20) - (PREFERRED_AUGMENTS[a.augmentId ?? ''] ?? 20));
     for (const offer of augOffers) {
       const val = PREFERRED_AUGMENTS[offer.augmentId ?? ''] ?? 20;
-      if (val >= 60 && sector <= 7 && player.ship.scrap >= offer.price + 20) {
+      if (val >= 60 && sector <= 7 && player.ship.scrap >= offer.price + 20 + shieldReserve) {
         buyStoreItem(world, offer.id);
       }
     }
 
     // 5. Top up missiles if using missile weapons & top up fuel/hull
-    const usesMissiles = weapons.some((w) => (this.weaponTpl(w.weapon.templateId)?.missileCost ?? 0) > 0);
+    const usesMissiles = playerWeapons(world).some((w) => (this.weaponTpl(w.weapon.templateId)?.missileCost ?? 0) > 0);
     if (usesMissiles && player.ship.missiles < 6) {
       buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'missiles');
     }
-    if (player.ship.fuel < 11) {
-      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'fuel');
+    if (player.ship.fuel < 12) {
+      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'fuel' && player.ship.fuel < 15);
     }
-    if (player.ship.currentHull < player.ship.maxHull - 2) {
-      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'hull');
+    if (player.ship.currentHull < player.ship.maxHull - 3) {
+      buyIf((it) => it.category === 'RESOURCE' && it.resourceType === 'hull' && player.ship.currentHull < player.ship.maxHull - 1);
     }
 
     this.optimizeWeaponLoadout(world);
@@ -215,7 +243,8 @@ export class AutoplayBot {
     const curDist = distanceToExit(map, map.currentNodeId);
     const mustHeadToExit = jumpsBeforeFleetHitsExit <= curDist + 1;
     const hullRatio = player.ship.currentHull / Math.max(1, player.ship.maxHull);
-    const wantsStore = hullRatio < 0.68 || player.ship.fuel < 5 || player.ship.scrap >= 95;
+    const hasShields = ownedBy(world, player.entity, [System]).some((e) => world.get(e, System)?.type === 'SHIELDS');
+    const wantsStore = hullRatio < 0.72 || player.ship.fuel < 7 || player.ship.scrap >= 95 || (!hasShields && player.ship.scrap >= 115);
 
     let bestId = jumpable[0];
     let bestScore = -1e9;
@@ -281,9 +310,10 @@ export class AutoplayBot {
 
   // ── Combat sub-routines ────────────────────────────────────────────────────
 
-  private manageCombatPower(world: IWorld, shipEntity: Entity): void {
+  private manageCombatPower(world: IWorld, shipEntity: Entity, enemyShip: Entity | null): void {
     const reactor = world.get(shipEntity, Reactor);
-    if (reactor === undefined) return;
+    const player  = findPlayerShip(world);
+    if (reactor === undefined || player === null) return;
 
     const sysEntities = ownedBy(world, shipEntity, [System]);
     const systems = sysEntities
@@ -302,28 +332,31 @@ export class AutoplayBot {
       while (sys.currentPower < cap && allocatePower(reactor, sys)) { /* allocate */ }
     };
 
-    // Needed weapon power (sum of affordable weapons)
     const weapons = ownedBy(world, shipEntity, [Weapon])
       .map((e) => world.get(e, Weapon))
       .filter((w): w is WeaponComponent => w !== undefined);
     const desiredWeaponPower = weapons.reduce((s, w) => s + w.powerRequired, 0);
-
-    // Check if an injured crew member is standing in MEDBAY
     const medbayNeeded = this.hasInjuredCrewInMedbay(world, shipEntity);
+    const shields = byType('SHIELDS');
+    const shieldEvenCap = shields !== undefined ? Math.floor(shields.maxCapacity / 2) * 2 : 0;
 
     // 1. O2 (1 bar is plenty unless breached/low)
     powerTo(byType('OXYGEN'), 1);
-    // 2. Shields (in pairs of 2 for full shield bubbles)
-    const shields = byType('SHIELDS');
-    if (shields !== undefined) {
-      const evenCap = Math.floor(shields.maxCapacity / 2) * 2;
-      powerTo(shields, evenCap);
-    }
-    // 3. Weapons up to needed weapon power
+    // 2. First shield bubble (2 bars) — prevents chip damage without starving weapons in Ion Storms
+    if (shields !== undefined && shieldEvenCap >= 2) powerTo(shields, 2);
+    // 3. Core weapons (up to 4 bars first so Ion Storms never turn off all offense!)
+    powerTo(byType('WEAPONS'), Math.min(desiredWeaponPower, 4));
+    // 4. Drone Control (power before deploying combat drone if we own schematics & parts)
+    const hasDroneToRun = ownedBy(world, shipEntity, [Drone]).length > 0
+      || (player.ship.droneParts > 0 && (player.ship.droneSchematics?.length ?? 0) > 0);
+    if (hasDroneToRun) powerTo(byType('DRONE_CONTROL'), 2);
+    // 5. Remaining Shields (up to full bubbles: 4/6/8)
+    if (shields !== undefined) powerTo(shields, shieldEvenCap);
+    // 6. Remaining Weapons up to full loadout power
     powerTo(byType('WEAPONS'), desiredWeaponPower);
-    // 4. Medbay if actively healing
+    // 7. Medbay if actively healing
     if (medbayNeeded) powerTo(byType('MEDBAY'), 1);
-    // 5. Cloaking & Hacking (1 bar if installed & off cooldown)
+    // 8. Cloaking, Hacking & Teleporter (1 bar when useful)
     const cloak = world.get(shipEntity, Cloak);
     if (cloak !== undefined && (cloak.isActive || cloak.cooldownTimer <= 0)) {
       powerTo(byType('CLOAKING'), 1);
@@ -332,14 +365,17 @@ export class AutoplayBot {
     if (hack !== undefined && (hack.isActive || hack.cooldownTimer <= 0)) {
       powerTo(byType('HACKING'), 1);
     }
-    // 6. Drone Control (power if active drone exists)
-    if (ownedBy(world, shipEntity, [Drone]).length > 0) {
-      powerTo(byType('DRONE_CONTROL'), 2);
+    if (enemyShip !== null && byType('TELEPORTER') !== undefined) {
+      const tele = world.get(shipEntity, Teleporter);
+      const hasBoardersOut = ownedBy(world, enemyShip, [Crew, Boarder]).length > 0;
+      if (hasBoardersOut || tele === undefined || tele.recharge > 0 || this.canBoardEnemy(world, shipEntity, enemyShip)) {
+        powerTo(byType('TELEPORTER'), 1);
+      }
     }
-    // 7. Engines with remaining power
+    // 9. Engines with remaining power
     const engines = byType('ENGINES');
     if (engines !== undefined) powerTo(engines, engines.maxCapacity);
-    // 8. Any leftover power into Cloaking / O2 / Shields
+    // 10. Any leftover power into remaining systems
     for (const sys of systems) powerTo(sys, sys.maxCapacity);
   }
 
@@ -397,7 +433,13 @@ export class AutoplayBot {
     const rooms = ownedBy(world, enemyShip, [Room]);
     if (rooms.length === 0) return undefined;
 
-    for (const prio of TARGET_PRIORITY) {
+    // Against heavy 3+ shield ships (e.g. Rebel Flagship), collapse SHIELDS first so volleys land!
+    const enemyShieldLayers = Math.floor(world.get(enemyShip, Shield)?.currentLayers ?? 0);
+    const prioList: readonly SystemType[] = enemyShieldLayers >= 3
+      ? ['SHIELDS', 'WEAPONS', 'DRONE_CONTROL', 'CLOAKING', 'PILOTING', 'ENGINES', 'MEDBAY', 'OXYGEN']
+      : TARGET_PRIORITY;
+
+    for (const prio of prioList) {
       const hit = rooms.find((e) => {
         const sys = world.get(e, System);
         return sys?.type === prio && sys.maxCapacity > 0;
@@ -408,7 +450,78 @@ export class AutoplayBot {
     return rooms.find((e) => (world.get(e, System)?.maxCapacity ?? 0) > 0) ?? rooms[0];
   }
 
-  private manageCrew(world: IWorld, shipEntity: Entity): void {
+  private canBoardEnemy(world: IWorld, shipEntity: Entity, enemyShip: Entity): boolean {
+    const enemyCrew = ownedBy(world, enemyShip, [Crew]).filter((e) => crewFaction(world, e) === 'ENEMY');
+    if (enemyCrew.length === 0) return false; // Never board automated ships (0% O2)
+    const myCrew = ownedBy(world, shipEntity, [Crew]).filter((e) => crewFaction(world, e) === 'PLAYER');
+    return myCrew.length >= 3;
+  }
+
+  /** Selects boarders & triggers KeyT to launch a boarding party or recall wounded boarders. */
+  private manageBoarding(world: IWorld, shipEntity: Entity, enemyShip: Entity | null): boolean {
+    if (enemyShip === null) return false;
+    if (systemPower(world, shipEntity, 'TELEPORTER') <= 0) return false;
+    const tele = world.get(shipEntity, Teleporter);
+    if (tele !== undefined && tele.recharge > 0) return false;
+
+    const clearSelection = (): void => {
+      for (const e of world.query([Crew, Selectable])) {
+        const sel = world.get(e, Selectable);
+        if (sel !== undefined) sel.isSelected = false;
+      }
+    };
+
+    // 1. Recall boarders when any boarder is injured (< 45% HP) or enemy ship is nearly destroyed
+    const boarders = ownedBy(world, enemyShip, [Crew, Boarder, Selectable])
+      .filter((e) => crewFaction(world, e) === 'PLAYER');
+    if (boarders.length > 0) {
+      const enemyHull = findEnemyShip(world)?.ship.currentHull ?? 10;
+      const needRecall = enemyHull <= 3 || boarders.some((e) => {
+        const c = world.get(e, Crew);
+        return c !== undefined && c.health < c.maxHealth * 0.45;
+      });
+      if (needRecall) {
+        clearSelection();
+        for (const e of boarders) {
+          const sel = world.get(e, Selectable);
+          if (sel !== undefined) sel.isSelected = true;
+        }
+        return true;
+      }
+      return false;
+    }
+
+    // 2. Launch 2 healthy fighters standing in the TELEPORTER room
+    if (!this.canBoardEnemy(world, shipEntity, enemyShip)) return false;
+    const origin = shipOrigin(world, shipEntity);
+    if (origin === null) return false;
+    const teleRoom = ownedBy(world, shipEntity, [Room, System])
+      .map((e) => ({ room: world.get(e, Room)!, sys: world.get(e, System)! }))
+      .find((r) => r.sys.type === 'TELEPORTER')?.room;
+    if (teleRoom === undefined) return false;
+
+    const readyInPad = ownedBy(world, shipEntity, [Crew, Position, Selectable])
+      .filter((e) => {
+        if (crewFaction(world, e) !== 'PLAYER') return false;
+        const c = world.get(e, Crew)!;
+        if (c.health < c.maxHealth * 0.72) return false;
+        const t = tileAt(origin, world.get(e, Position)!.x, world.get(e, Position)!.y);
+        return t.x >= teleRoom.x && t.x < teleRoom.x + teleRoom.width
+          && t.y >= teleRoom.y && t.y < teleRoom.y + teleRoom.height;
+      });
+
+    if (readyInPad.length >= 2) {
+      clearSelection();
+      for (const e of readyInPad.slice(0, 2)) {
+        const sel = world.get(e, Selectable);
+        if (sel !== undefined) sel.isSelected = true;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private manageCrew(world: IWorld, shipEntity: Entity, enemyShip: Entity | null): void {
     const origin = shipOrigin(world, shipEntity);
     if (origin === null) return;
 
@@ -419,6 +532,22 @@ export class AutoplayBot {
     const rooms = ownedBy(world, shipEntity, [Room])
       .map((entity) => ({ entity, room: world.get(entity, Room)!, sys: world.get(entity, System) }));
     const medbayRoom = rooms.find((r) => r.sys?.type === 'MEDBAY' && r.sys.maxCapacity > 0);
+    const teleRoom   = rooms.find((r) => r.sys?.type === 'TELEPORTER' && r.sys.maxCapacity > 0);
+
+    // Designate up to 2 top fighters as boarders when TELEPORTER is installed & enemy is boardable
+    const boarderIds = new Set<Entity>();
+    if (teleRoom !== undefined && enemyShip !== null && this.canBoardEnemy(world, shipEntity, enemyShip)
+      && ownedBy(world, enemyShip, [Crew, Boarder]).length === 0) {
+      const fighters = [...crewList]
+        .filter((e) => {
+          const c = world.get(e, Crew)!;
+          return c.health >= c.maxHealth * 0.72 && (c.race === 'MANTIS' || c.skills.combat >= 2);
+        })
+        .sort((a, b) => (world.get(b, Crew)!.skills.combat) - (world.get(a, Crew)!.skills.combat));
+      for (const f of fighters.slice(0, Math.min(2, Math.max(0, crewList.length - 2)))) {
+        boarderIds.add(f);
+      }
+    }
 
     // Urgent rooms: fires, breaches, boarders, damaged critical systems
     const boarderTiles = ownedBy(world, shipEntity, [Crew, Boarder, Position])
@@ -441,17 +570,25 @@ export class AutoplayBot {
       if (pf.path.length > 0) continue; // already moving
 
       // Low HP -> Medbay
-      if (crew.health < crew.maxHealth * 0.42 && medbayRoom !== undefined) {
+      if (crew.health < crew.maxHealth * 0.48 && medbayRoom !== undefined) {
         this.sendCrewToRoom(world, shipEntity, pos, pf, medbayRoom.room);
         continue;
       }
 
-      // Send available crew to urgent repairs/fires (keep pilot on piloting unless piloting itself is damaged)
       const curTile = tileAt(origin, pos.x, pos.y);
       const curRoom = rooms.find((r) =>
         curTile.x >= r.room.x && curTile.x < r.room.x + r.room.width &&
         curTile.y >= r.room.y && curTile.y < r.room.y + r.room.height);
 
+      // Designated boarders stage in the TELEPORTER room
+      if (boarderIds.has(cEntity) && teleRoom !== undefined) {
+        if (curRoom?.room.roomId !== teleRoom.room.roomId) {
+          this.sendCrewToRoom(world, shipEntity, pos, pf, teleRoom.room);
+        }
+        continue;
+      }
+
+      // Send available crew to urgent repairs/fires (keep pilot on piloting unless piloting itself is damaged)
       const urgent = urgentRooms.find((r) => !assignedRooms.has(r.room.roomId));
       if (urgent !== undefined && (curRoom?.sys?.type !== 'PILOTING' || crewList.length === 1 || urgent.sys?.type === 'PILOTING')) {
         assignedRooms.add(urgent.room.roomId);
@@ -581,10 +718,13 @@ export class AutoplayBot {
     };
 
     const totalWeaponPower = playerWeapons(world).reduce((s, w) => s + w.weapon.powerRequired, 0);
+    const hasShields       = findSys('SHIELDS') !== undefined;
     const targetShields    = sector <= 2 ? 4 : sector <= 5 ? 6 : 8;
     const targetEngines    = sector <= 2 ? 3 : sector <= 5 ? 4 : 5;
     const targetWeapons    = Math.min(8, Math.max(2, totalWeaponPower));
-    const reserve          = player.ship.currentHull < player.ship.maxHull * 0.65 ? 35 : 15;
+    // Hold 125 scrap reserve on shieldless ships (Stealth A) so the first Store offering Shields can be bought!
+    const reserve          = !hasShields ? 125
+      : player.ship.currentHull < player.ship.maxHull * 0.65 ? 35 : 15;
 
     const tryUpgradeSys = (t: SystemType, goal: number): boolean => {
       const entry = findSys(t);
@@ -600,7 +740,9 @@ export class AutoplayBot {
         Math.min(targetShields, findSys('SHIELDS')?.sys.level ?? 0) +
         Math.min(targetWeapons, findSys('WEAPONS')?.sys.level ?? 0) +
         Math.min(targetEngines, findSys('ENGINES')?.sys.level ?? 0) +
-        (findSys('CLOAKING') !== undefined ? 1 : 0);
+        (findSys('CLOAKING') !== undefined ? 1 : 0) +
+        (findSys('HACKING') !== undefined ? 1 : 0) +
+        (findSys('DRONE_CONTROL') !== undefined ? 2 : 0);
       if (reactor.totalPower >= desiredReactor) return false;
       const cost = reactorUpgradeCost(reactor);
       if (cost === null || player.ship.scrap < cost + reserve) return false;
@@ -627,13 +769,15 @@ export class AutoplayBot {
   private weaponScore(weaponId: string): number {
     const tpl = this.weaponTpl(weaponId);
     if (tpl === undefined) return 20;
-    const dmg = tpl.damage.hull + tpl.damage.system * 0.3 + tpl.damage.ion * 0.6;
+    const dmg = tpl.damage.hull + tpl.damage.system * 0.35 + tpl.damage.ion * 1.1;
     const dps = (dmg * Math.max(1, tpl.projectiles)) / Math.max(1, tpl.cooldown);
     const efficiency = (dps * 100) / Math.max(1, tpl.powerCost);
     const ammoPenalty = tpl.missileCost > 0 ? 18 : 0;
-    const multiBonus  = tpl.projectiles >= 3 ? 22 : tpl.projectiles === 2 ? 10 : 0;
-    const beamBonus   = tpl.type === 'BEAM' ? 14 : 0;
-    return efficiency + multiBonus + beamBonus - ammoPenalty;
+    // Multi-projectile weapons break late-game 3-shield enemies far better than 1-shot lasers.
+    const multiBonus  = tpl.projectiles >= 5 ? 46 : tpl.projectiles >= 3 ? 52 : tpl.projectiles === 2 ? 32 : 8;
+    const beamBonus   = tpl.type === 'BEAM' ? (tpl.damage.hull >= 2 ? 42 : 24) : 0;
+    const ionBonus    = tpl.type === 'ION' ? (tpl.cooldown <= 5 ? 36 : 20) : 0;
+    return efficiency + multiBonus + beamBonus + ionBonus - ammoPenalty;
   }
 
   private roomRepairRank(type: SystemType | undefined): number {

@@ -115,6 +115,7 @@ export function retreatFlagshipOnMap(run: RunState): void {
     target.isExit     = true;
     target.visibility = 'VISIBLE';
     target.nodeType   = 'COMBAT';
+    target.hazard     = null;
     target.label      = `FLAGSHIP (P${run.flagshipPhase})`;
   }
 }

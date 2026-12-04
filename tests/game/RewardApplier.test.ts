@@ -5,6 +5,7 @@ import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
 import { Run } from '../../src/game/resources/RunState.ts';
 import { applyCombatReward, applyEventReward } from '../../src/game/logic/RewardApplier.ts';
+import { REBEL_ADVANCE } from '../../src/game/logic/StarMapNavigation.ts';
 import type { Entity } from '../../src/engine/Entity.ts';
 import type { FactionComponent } from '../../src/game/components/FactionComponent.ts';
 import type { OwnerComponent } from '../../src/game/components/OwnerComponent.ts';
@@ -99,9 +100,9 @@ describe('applyEventReward', () => {
     };
     applyEventReward(world, { revealMap: true, delayRebels: 1 });
     expect(run.starMap.nodes.map((n) => n.visibility)).toEqual(['VISITED', 'VISIBLE']);
-    expect(run.starMap.rebelFleetX).toBe(30);
+    expect(run.starMap.rebelFleetX).toBe(100 - REBEL_ADVANCE);
     applyEventReward(world, { fleetAdvancement: 2 });
-    expect(run.starMap.rebelFleetX).toBe(170);
+    expect(run.starMap.rebelFleetX).toBe(100 + REBEL_ADVANCE);
   });
 });
 

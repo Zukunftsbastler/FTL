@@ -94,6 +94,7 @@ interface CliArgs {
   workers:    number;
   matrix:     boolean;
   grindEval:  boolean;
+  perkCurve:  boolean;
   verbose:    boolean;
   jsonOut:    string | null;
   htmlOut:    string | null;
@@ -103,7 +104,7 @@ function parseArgs(argv: string[]): CliArgs {
   const defaultWorkers = Math.max(1, availableParallelism());
   const args: CliArgs = {
     runs: 20, ship: 'kestrel_a', difficulty: 'NORMAL', seed: 1,
-    workers: defaultWorkers, matrix: false, grindEval: false, verbose: false, jsonOut: null, htmlOut: null,
+    workers: defaultWorkers, matrix: false, grindEval: false, perkCurve: false, verbose: false, jsonOut: null, htmlOut: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -117,6 +118,7 @@ function parseArgs(argv: string[]): CliArgs {
     else if (a === '--workers' && argv[i + 1])  args.workers = Math.max(1, Number(argv[++i]) || defaultWorkers);
     else if (a === '--matrix')                  args.matrix = true;
     else if (a === '--grind-eval')              args.grindEval = true;
+    else if (a === '--perk-curve')              args.perkCurve = true;
     else if (a === '--verbose')                 args.verbose = true;
     else if (a === '--json' && argv[i + 1])     args.jsonOut = argv[++i];
     else if (a === '--html' && argv[i + 1])     args.htmlOut = argv[++i];
@@ -127,8 +129,9 @@ function parseArgs(argv: string[]): CliArgs {
   --difficulty <E|N|H>    EASY, NORMAL, or HARD (default: NORMAL)
   --seed <N>              Base PRNG seed for reproducible runs (default: 1)
   --workers <N>           Parallel worker threads (default: ${defaultWorkers} logical CPUs)
-  --matrix                Run all player ships x EASY/NORMAL/HARD
+  --matrix                Run all player ships x EASY/NORMAL/HARD (or all ships with --grind-eval)
   --grind-eval            Measure Roguelite Grindiness (WR_0, WR_max, DeltaWR, R_first, T_cap)
+  --perk-curve            Measure intermediate Perk tiers (0%, 25%, 50%, 75%, 100%)
   --verbose               Print jump-by-jump trace of the first run
   --json <path>           Write summary JSON report
   --html <path>           Write standalone offline HTML balancing dashboard`);
@@ -332,42 +335,64 @@ function maxedProfile(): MetaProfile {
   return p;
 }
 
-async function runGrindEval(rootDir: string, args: CliArgs): Promise<void> {
-  const t0 = Date.now();
-  const purist = createDefaultProfile();
-  const maxed  = maxedProfile();
-
-  const jobs: JobSpec[] = [];
-  for (let i = 0; i < args.runs; i++) {
-    jobs.push({ groupIndex: 0, shipId: args.ship, difficulty: args.difficulty, seed: args.seed + i, metaProfile: purist });
-    jobs.push({ groupIndex: 1, shipId: args.ship, difficulty: args.difficulty, seed: args.seed + i, metaProfile: maxed });
+/** Builds a MetaProfile by greedily spending `budget` Commendations on the cheapest perks. */
+function profileAtBudget(budget: number): { profile: MetaProfile; spent: number; levelsBought: number } {
+  const p = createDefaultProfile();
+  p.commendations = budget;
+  let spent = 0;
+  let levelsBought = 0;
+  let bought = true;
+  while (bought) {
+    bought = false;
+    const affordable = FLEET_PERKS
+      .map((def) => ({ id: def.id, cost: nextPerkCost(p, def.id) }))
+      .filter((x): x is { id: (typeof FLEET_PERKS)[number]['id']; cost: number } => x.cost !== null && x.cost <= p.commendations)
+      .sort((a, b) => a.cost - b.cost);
+    if (affordable.length > 0 && buyFleetPerk(p, affordable[0].id)) {
+      spent += affordable[0].cost;
+      levelsBought += 1;
+      bought = true;
+    }
   }
-  console.log(`\n[Grindiness Eval] Comparing Purist (0 Perks) vs. Max Fleet Perks (${TOTAL_PERK_COST}★) for ${args.ship} (${args.difficulty}, ${args.runs} runs each)...`);
-  const buckets = await runJobsParallel(rootDir, jobs, 2, args.workers);
-  const s0 = summarizeGroup(args.ship, args.difficulty, buckets[0]);
-  const sMax = summarizeGroup(args.ship, args.difficulty, buckets[1]);
+  return { profile: p, spent, levelsBought };
+}
 
-  // Estimate career progression (R_first & T_cap) by replaying earned Commendations from sampled runs.
-  const commFrom = (r: RunReport): number => {
-    const score = computeRunScore({
-      beaconsVisited: r.beaconsVisited, shipsDefeated: r.fightsWon,
-      scrapCollected: r.scrapEarned, crewKills: 0, storesVisited: r.storesVisited, upgradesBought: 0,
-    }, r.sectorReached, r.won, r.difficulty);
-    return earnCommendations(score, r.sectorReached, r.won);
-  };
-  const avgComm0   = buckets[0].reduce((a, r) => a + commFrom(r), 0) / Math.max(1, buckets[0].length);
-  const avgCommMax = buckets[1].reduce((a, r) => a + commFrom(r), 0) / Math.max(1, buckets[1].length);
+function commFromReport(r: RunReport): number {
+  const score = computeRunScore({
+    beaconsVisited: r.beaconsVisited, shipsDefeated: r.fightsWon,
+    scrapCollected: r.scrapEarned, crewKills: 0, storesVisited: r.storesVisited, upgradesBought: 0,
+  }, r.sectorReached, r.won, r.difficulty);
+  return earnCommendations(score, r.sectorReached, r.won);
+}
+
+interface GrindScorecard {
+  readonly shipId: string;
+  readonly difficulty: Difficulty;
+  readonly runs: number;
+  readonly wr0: number;
+  readonly wrMax: number;
+  readonly deltaWR: number;
+  readonly avgSector0: number;
+  readonly avgSectorMax: number;
+  readonly avgComm0: number;
+  readonly avgCommMax: number;
+  readonly rFirst: number;
+  readonly tCap: number;
+}
+
+function buildGrindScorecard(shipId: string, difficulty: Difficulty, b0: readonly RunReport[], bMax: readonly RunReport[]): GrindScorecard {
+  const s0 = summarizeGroup(shipId, difficulty, b0);
+  const sMax = summarizeGroup(shipId, difficulty, bMax);
+  const avgComm0   = b0.reduce((a, r) => a + commFromReport(r), 0) / Math.max(1, b0.length);
+  const avgCommMax = bMax.reduce((a, r) => a + commFromReport(r), 0) / Math.max(1, bMax.length);
 
   const careerProfile = createDefaultProfile();
   let rFirst = 0;
   let tCap   = 0;
-  const minCost = Math.min(...FLEET_PERKS.map((p) => p.costs[0]));
+  const totalLevels = FLEET_PERKS.reduce((s, p) => s + p.maxLevel, 0);
   for (let runIdx = 1; runIdx <= 120; runIdx++) {
-    // Interpolate commendations smoothly as perks grow from 0% to 100%.
-    const progress = FLEET_PERKS.reduce((s, p) => s + (careerProfile.perkLevels[p.id] ?? 0), 0) /
-      FLEET_PERKS.reduce((s, p) => s + p.maxLevel, 0);
+    const progress = FLEET_PERKS.reduce((s, p) => s + (careerProfile.perkLevels[p.id] ?? 0), 0) / totalLevels;
     careerProfile.commendations += Math.round(avgComm0 * (1 - progress) + avgCommMax * progress);
-    // Buy cheapest available perk greedily
     let bought = true;
     while (bought) {
       bought = false;
@@ -381,17 +406,86 @@ async function runGrindEval(rootDir: string, args: CliArgs): Promise<void> {
     if (allPerksMaxed(careerProfile)) { tCap = runIdx; break; }
   }
 
-  const deltaWR = (sMax.winRate - s0.winRate) * 100;
-  const elapsedS = (Date.now() - t0) / 1000;
-  const grade = (ok: boolean, label: string): string => ok ? `✓ ${label}` : `⚠ ${label}`;
+  return {
+    shipId, difficulty, runs: s0.runs,
+    wr0: s0.winRate, wrMax: sMax.winRate, deltaWR: (sMax.winRate - s0.winRate) * 100,
+    avgSector0: s0.avgSector, avgSectorMax: sMax.avgSector,
+    avgComm0, avgCommMax, rFirst, tCap,
+  };
+}
 
-  console.log(`\n=== GRINDINESS SCORECARD: ${args.ship} | ${args.difficulty} ===`);
-  console.log(`  WR_0 (Purist / 0 Perks):       ${pct(s0.winRate)} (avg sector ${s0.avgSector.toFixed(2)}, avg ${avgComm0.toFixed(1)}★/run)`);
-  console.log(`  WR_max (Max Perks ${TOTAL_PERK_COST}★):       ${pct(sMax.winRate)} (avg sector ${sMax.avgSector.toFixed(2)}, avg ${avgCommMax.toFixed(1)}★/run)`);
-  console.log(`  ΔWR_meta (Assistance Lift):    ${deltaWR >= 0 ? '+' : ''}${deltaWR.toFixed(1)} pp   ${grade(deltaWR >= 10 && deltaWR <= 40, 'Target: +15..+35 pp')}`);
-  console.log(`  R_first (Runs to 1st Perk ${minCost}★): ${rFirst} run(s)   ${grade(rFirst >= 1 && rFirst <= 2, 'Target: 1–2 runs')}`);
-  console.log(`  T_cap (Runs to Max All Perks): ${tCap || '>120'} runs    ${grade(tCap >= 10 && tCap <= 28, 'Target: 12–25 runs')}`);
-  console.log(`  Evaluated in ${elapsedS.toFixed(2)}s across ${Math.min(args.workers, jobs.length)} workers (0 tokens).`);
+async function runGrindEval(rootDir: string, args: CliArgs, playerShips: readonly string[]): Promise<void> {
+  const t0 = Date.now();
+  const purist = createDefaultProfile();
+  const maxed  = maxedProfile();
+  const targets: Array<{ shipId: string; difficulty: Difficulty }> = args.matrix
+    ? playerShips.flatMap((shipId) => (['NORMAL', 'HARD'] as const).map((difficulty) => ({ shipId, difficulty })))
+    : [{ shipId: args.ship, difficulty: args.difficulty }];
+
+  const jobs: JobSpec[] = [];
+  targets.forEach((t, idx) => {
+    for (let i = 0; i < args.runs; i++) {
+      jobs.push({ groupIndex: idx * 2,     shipId: t.shipId, difficulty: t.difficulty, seed: args.seed + i, metaProfile: purist });
+      jobs.push({ groupIndex: idx * 2 + 1, shipId: t.shipId, difficulty: t.difficulty, seed: args.seed + i, metaProfile: maxed });
+    }
+  });
+
+  console.log(`\n[Grindiness Eval] Comparing Purist (0★) vs. Max Fleet Perks (${TOTAL_PERK_COST}★) across ${targets.length} config(s) (${jobs.length} runs total)...`);
+  const buckets = await runJobsParallel(rootDir, jobs, targets.length * 2, args.workers);
+  const minCost = Math.min(...FLEET_PERKS.map((p) => p.costs[0]));
+  const grade = (ok: boolean, label: string): string => ok ? `✓ ${label}` : `⚠ ${label}`;
+  const cards: GrindScorecard[] = [];
+
+  targets.forEach((t, idx) => {
+    const c = buildGrindScorecard(t.shipId, t.difficulty, buckets[idx * 2], buckets[idx * 2 + 1]);
+    cards.push(c);
+    console.log(`\n=== GRINDINESS SCORECARD: ${c.shipId} | ${c.difficulty} ===`);
+    console.log(`  WR_0 (Purist / 0 Perks):       ${pct(c.wr0)} (avg sector ${c.avgSector0.toFixed(2)}, avg ${c.avgComm0.toFixed(1)}★/run)`);
+    console.log(`  WR_max (Max Perks ${TOTAL_PERK_COST}★):       ${pct(c.wrMax)} (avg sector ${c.avgSectorMax.toFixed(2)}, avg ${c.avgCommMax.toFixed(1)}★/run)`);
+    console.log(`  ΔWR_meta (Assistance Lift):    ${c.deltaWR >= 0 ? '+' : ''}${c.deltaWR.toFixed(1)} pp   ${grade(c.deltaWR >= 10 && c.deltaWR <= 40, 'Target: +15..+35 pp')}`);
+    console.log(`  R_first (Runs to 1st Perk ${minCost}★): ${c.rFirst} run(s)   ${grade(c.rFirst >= 1 && c.rFirst <= 2, 'Target: 1–2 runs')}`);
+    console.log(`  T_cap (Runs to Max All Perks): ${c.tCap || '>120'} runs    ${grade(c.tCap >= 10 && c.tCap <= 28, 'Target: 12–25 runs')}`);
+  });
+
+  const elapsedS = (Date.now() - t0) / 1000;
+  console.log(`\nEvaluated ${jobs.length} runs in ${elapsedS.toFixed(2)}s across ${Math.min(args.workers, jobs.length)} workers (0 tokens).`);
+  if (args.jsonOut !== null) {
+    const out = resolve(rootDir, args.jsonOut);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify(cards, null, 2), 'utf8');
+    console.log(`Grindiness JSON saved to ${args.jsonOut}`);
+  }
+}
+
+async function runPerkCurve(rootDir: string, args: CliArgs): Promise<void> {
+  const t0 = Date.now();
+  const budgets = [0, 60, 140, 240, TOTAL_PERK_COST];
+  const tiers = budgets.map((b) => ({ budget: b, ...profileAtBudget(b) }));
+  const jobs: JobSpec[] = [];
+  tiers.forEach((tier, idx) => {
+    for (let i = 0; i < args.runs; i++) {
+      jobs.push({ groupIndex: idx, shipId: args.ship, difficulty: args.difficulty, seed: args.seed + i, metaProfile: tier.profile });
+    }
+  });
+  console.log(`\n[Perk Progression Curve] ${args.ship} | ${args.difficulty} across ${tiers.length} perk tiers (${jobs.length} runs)...`);
+  const buckets = await runJobsParallel(rootDir, jobs, tiers.length, args.workers);
+  const rows = tiers.map((tier, idx) => {
+    const s = summarizeGroup(args.ship, args.difficulty, buckets[idx]);
+    const avgComm = buckets[idx].reduce((a, r) => a + commFromReport(r), 0) / Math.max(1, buckets[idx].length);
+    console.log(`  Budget ${String(tier.budget).padStart(3)}★ (spent ${String(tier.spent).padStart(3)}★, ${String(tier.levelsBought).padStart(2)} lvls): WR ${pct(s.winRate).padStart(5)} | AvgSec ${s.avgSector.toFixed(2)} | AvgScrap ${Math.round(s.avgScrapEarned)} | ${avgComm.toFixed(1)}★/run`);
+    return {
+      shipId: args.ship, difficulty: args.difficulty, budget: tier.budget, spent: tier.spent,
+      levelsBought: tier.levelsBought, winRate: s.winRate, wins: s.wins, runs: s.runs,
+      avgSector: s.avgSector, avgScrap: s.avgScrapEarned, avgComm,
+    };
+  });
+  console.log(`Completed in ${((Date.now() - t0) / 1000).toFixed(2)}s.`);
+  if (args.jsonOut !== null) {
+    const out = resolve(rootDir, args.jsonOut);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify(rows, null, 2), 'utf8');
+    console.log(`Perk curve JSON saved to ${args.jsonOut}`);
+  }
 }
 
 async function main(): Promise<void> {
@@ -400,14 +494,18 @@ async function main(): Promise<void> {
   const t0      = Date.now();
   await loadLocalAssets(rootDir);
 
-  if (args.grindEval) {
-    await runGrindEval(rootDir, args);
-    return;
-  }
-
   const playerShips = (AssetLoader.getJSON<ShipTemplate[]>('ships') ?? [])
     .filter((s) => s.isPlayerShip === true)
     .map((s) => s.id);
+
+  if (args.grindEval) {
+    await runGrindEval(rootDir, args, playerShips);
+    return;
+  }
+  if (args.perkCurve) {
+    await runPerkCurve(rootDir, args);
+    return;
+  }
 
   const groups: Array<{ shipId: string; difficulty: Difficulty }> = [];
   if (args.matrix) {

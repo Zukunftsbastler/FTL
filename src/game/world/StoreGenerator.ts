@@ -17,7 +17,7 @@ const SYSTEM_OFFERS: readonly SystemOffer[] = [
   { type: 'TELEPORTER',    label: 'Teleporter',       price: 150, minSector: 1 },
   { type: 'DRONE_CONTROL', label: 'Drone Control',    price: 120, minSector: 2 },
   { type: 'MEDBAY',        label: 'Medbay',           price:  80, minSector: 1 },
-  { type: 'SHIELDS',       label: 'Shield Booster',   price: 100, minSector: 2 },
+  { type: 'SHIELDS',       label: 'Shield Booster',   price: 120, minSector: 1 },
 ];
 
 const CREW_HIRE_POOL: ReadonlyArray<{ race: CrewRace; price: number; crewClass: CrewClass }> = [
@@ -51,11 +51,12 @@ export class StoreGenerator {
     const nextId = (): string => `si-${counter++}`;
 
     // ── Always: basic resources ─────────────────────────────────────────────
-    items.push({ id: nextId(), label: 'Fuel  +1',          price:  3, sold: false, category: 'RESOURCE', resourceType: 'fuel',       resourceAmount: 1 });
-    items.push({ id: nextId(), label: 'Fuel  +3',          price:  8, sold: false, category: 'RESOURCE', resourceType: 'fuel',       resourceAmount: 3 });
-    items.push({ id: nextId(), label: 'Missiles  +3',      price:  6, sold: false, category: 'RESOURCE', resourceType: 'missiles',   resourceAmount: 3 });
-    items.push({ id: nextId(), label: 'Hull Repair  +2',   price:  4, sold: false, category: 'RESOURCE', resourceType: 'hull',       resourceAmount: 2 });
-    items.push({ id: nextId(), label: 'Drone Parts  +2',   price:  8, sold: false, category: 'RESOURCE', resourceType: 'droneParts', resourceAmount: 2 });
+    items.push({ id: nextId(), label: 'Fuel  +2',          price:  6, sold: false, category: 'RESOURCE', resourceType: 'fuel',       resourceAmount: 2 });
+    items.push({ id: nextId(), label: 'Fuel  +5',          price: 14, sold: false, category: 'RESOURCE', resourceType: 'fuel',       resourceAmount: 5 });
+    items.push({ id: nextId(), label: 'Missiles  +4',      price:  8, sold: false, category: 'RESOURCE', resourceType: 'missiles',   resourceAmount: 4 });
+    items.push({ id: nextId(), label: 'Hull Repair  +4',   price:  8, sold: false, category: 'RESOURCE', resourceType: 'hull',       resourceAmount: 4 });
+    items.push({ id: nextId(), label: 'Hull Repair  +8',   price: 16, sold: false, category: 'RESOURCE', resourceType: 'hull',       resourceAmount: 8 });
+    items.push({ id: nextId(), label: 'Drone Parts  +3',   price: 10, sold: false, category: 'RESOURCE', resourceType: 'droneParts', resourceAmount: 3 });
 
     // ── Weapons (2–3 random, tier-scaled) ───────────────────────────────────
     const allWeapons = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
@@ -94,7 +95,7 @@ export class StoreGenerator {
 
     // ── Systems: only those the ship has an empty room for (i.e. not yet installed) ──
     const player = findPlayerShip(world);
-    if (player !== null && Math.random() < 0.65) {
+    if (player !== null && Math.random() < 0.80) {
       const available = SYSTEM_OFFERS.filter(
         (o) => sectorLevel >= o.minSector && findSystemSlot(world, player.entity, o.type) !== null,
       );

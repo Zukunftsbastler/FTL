@@ -78,11 +78,11 @@ export class EnemyScaler {
       }
     }
 
-    // ── Advanced system injection ───────────────────────────────────────────
-    if (effectiveSector >= 2 && Math.random() < 0.25) {
+    // ── Advanced system injection (gated by actual sector so HARD S1 isn't unfair) ──
+    if (sector >= 2 && Math.random() < 0.25) {
       EnemyScaler.addSystemRoom(t, 'DRONE_CONTROL', 2);
     }
-    if (effectiveSector >= 3 && Math.random() < 0.20) {
+    if (sector >= 3 && Math.random() < 0.20) {
       EnemyScaler.addSystemRoom(t, 'CLOAKING', 1);
     }
 

@@ -152,13 +152,14 @@ export function sellAugment(world: IWorld, idx: number): number {
   return refund;
 }
 
-/** Installs a bought system in its slot room: level 1, unpowered, with its ship-level state. */
+/** Installs a bought system in its slot room (SHIELDS starts at Lv 2 for 1 immediate bubble). */
 function installSystem(world: IWorld, player: ShipRef, type: SystemComponent['type']): void {
   const roomEntity = findSystemSlot(world, player.entity, type);
   const room       = roomEntity === null ? undefined : world.get(roomEntity, Room);
   if (roomEntity === null || room === undefined) return;
+  const startLevel = type === 'SHIELDS' ? 2 : 1;
   const sys: SystemComponent = {
-    _type: 'System', type, level: 1, maxCapacity: 1, currentPower: 0,
+    _type: 'System', type, level: startLevel, maxCapacity: startLevel, currentPower: 0,
     roomId: room.roomId, damageAmount: 0, zoltanBonus: 0, ionDamage: 0, ionTimer: 0,
   };
   world.addComponent(roomEntity, sys);

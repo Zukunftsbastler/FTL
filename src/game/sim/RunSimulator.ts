@@ -36,6 +36,7 @@ import { OxygenSystem } from '../systems/OxygenSystem';
 import { ProjectileSystem } from '../systems/ProjectileSystem';
 import { RepairSystem } from '../systems/RepairSystem';
 import { ShieldSystem } from '../systems/ShieldSystem';
+import { TeleportSystem } from '../systems/TeleportSystem';
 import { VictorySystem } from '../systems/VictorySystem';
 import { ZoltanPowerSystem } from '../systems/ZoltanPowerSystem';
 import { StoreGenerator } from '../world/StoreGenerator';
@@ -195,6 +196,7 @@ function runOnce(opts: SimulateRunOptions): RunReport {
     augments:   new AugmentSystem(),
     cloaking:   new CloakingSystem(input),
     hacking:    new HackingSystem(input),
+    teleport:   new TeleportSystem(input),
     drones:     new DroneControlSystem(input),
     hazards:    new HazardSystem(),
     shields:    new ShieldSystem(),
@@ -286,10 +288,11 @@ function runOnce(opts: SimulateRunOptions): RunReport {
   const runCombat = (): 'WON_FIGHT' | 'WON_RUN' | 'FLED' | 'DEAD' => {
     const enemyBefore = findEnemyShip(world);
     const enemyId = enemyBefore?.ship.id ?? 'unknown';
+    const fightCapS = enemyId === FLAGSHIP_ID ? 240 : MAX_FIGHT_S;
     let elapsed = 0;
     let botTimer = 0;
 
-    while (elapsed < MAX_FIGHT_S) {
+    while (elapsed < fightCapS) {
       tickSim(COMBAT_DT);
       elapsed += COMBAT_DT;
       botTimer -= COMBAT_DT;
@@ -298,9 +301,10 @@ function runOnce(opts: SimulateRunOptions): RunReport {
       if (botTimer <= 0) {
         botTimer = 0.5;
         const orders = bot.stepCombat(world);
-        if (orders.triggerCloak) input.triggerKey('KeyC');
-        if (orders.triggerHack)  input.triggerKey('KeyH');
-        if (orders.deployDrone)  input.triggerKey('KeyD');
+        if (orders.triggerCloak)    input.triggerKey('KeyC');
+        if (orders.triggerHack)     input.triggerKey('KeyH');
+        if (orders.triggerTeleport) input.triggerKey('KeyT');
+        if (orders.deployDrone)     input.triggerKey('KeyD');
         if (orders.flee && canFtlEscape(world)) {
           sys.drones.recallPlayerDrones(world);
           sys.victory.destroyEnemyShip(world);
@@ -319,6 +323,7 @@ function runOnce(opts: SimulateRunOptions): RunReport {
       sys.augments.update(world);
       sys.cloaking.update(world);
       sys.hacking.update(world);
+      sys.teleport.update(world);
       sys.hazards.update(world);
       sys.shields.update(world);
       sys.enemyAI.update(world);
