@@ -1,12 +1,16 @@
 import { Time } from '../../../engine/Time';
-import { COLOR, healthColor } from '../../../engine/ui/Theme';
+import { COLOR, healthColor, withAlpha } from '../../../engine/ui/Theme';
+import { HAZARD_ART } from '../../art/ArtPalette';
 import { drawCrewFigure } from '../../art/ArtSprites';
 import { isCrewVisible } from '../../logic/CrewVisibility';
 import { crewFaction } from '../../logic/ShipQueries';
+import { roomAt } from '../../logic/ShipRooms';
 import { Crew } from '../../components/CrewComponent';
 import { Owner } from '../../components/OwnerComponent';
 import { Position } from '../../components/PositionComponent';
+import { Room } from '../../components/RoomComponent';
 import { Selectable } from '../../components/SelectableComponent';
+import { System } from '../../components/SystemComponent';
 import type { CrewFrame } from '../../art/CrewArt';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
@@ -52,11 +56,21 @@ export class CrewRenderSystem {
       this.lastPos.set(entity, { x: pos.x, y: pos.y });
       const frame: CrewFrame = moving ? (step % 2 === 0 ? 1 : 2) : 0;
 
+      const owner = world.get(entity, Owner);
+      const faction = crewFaction(world, entity) ?? 'PLAYER';
       const feetY = pos.y + FEET_OFFSET;
       if (selectable.isSelected) {
         this.renderer.drawEllipse(pos.x, feetY, 14, 4.5, COLOR.positive, false, 2);
       }
-      drawCrewFigure(this.renderer, crew.race, crewFaction(world, entity) ?? 'PLAYER', frame, pos.x, feetY);
+      drawCrewFigure(this.renderer, crew.race, faction, frame, pos.x, feetY);
+
+      // Subtle action VFX when standing still and working (extinguishing, repairing, or melee).
+      if (!moving && owner !== undefined) {
+        const roomEntity = roomAt(world, owner.shipEntity, pos.x, pos.y);
+        if (roomEntity !== null) {
+          this.drawActionEffect(world, roomEntity, pos.x, pos.y, faction, step);
+        }
+      }
 
       if (selectable.isSelected || crew.health < crew.maxHealth) {
         const frac = Math.max(0, Math.min(1, crew.health / crew.maxHealth));
@@ -68,5 +82,29 @@ export class CrewRenderSystem {
     }
 
     for (const e of this.lastPos.keys()) if (!seen.has(e)) this.lastPos.delete(e);
+  }
+
+  /** Flickering spark/spray cues while a standing crew member extinguishes fire, repairs, or fights. */
+  private drawActionEffect(
+    world: IWorld, roomEntity: Entity, x: number, y: number, faction: 'PLAYER' | 'ENEMY', tick: number,
+  ): void {
+    const room = world.get(roomEntity, Room);
+    if (room === undefined) return;
+    if (room.hasFire) {
+      // Cool mist puffs toward the flames.
+      const dx = tick % 2 === 0 ? 10 : 13;
+      this.renderer.drawLine(x + 4, y - 4, x + dx, y - 8, withAlpha(COLOR.accent, 0.75), 2);
+      this.renderer.drawCircle(x + dx, y - 8, 2.5, withAlpha(COLOR.text, 0.55), true);
+      return;
+    }
+    const sys = world.get(roomEntity, System);
+    if ((room.hasBreach || (sys !== undefined && sys.damageAmount > 0)) && tick % 2 === 0) {
+      // Golden welding sparks.
+      const sx = x + (faction === 'PLAYER' ? 9 : -9);
+      const sy = y - 6;
+      this.renderer.drawCircle(sx, sy, 2.2, HAZARD_ART.spark, true);
+      this.renderer.drawLine(sx, sy, sx + 4, sy - 4, HAZARD_ART.spark, 1.2);
+      this.renderer.drawLine(sx, sy, sx + 4, sy + 3, HAZARD_ART.flameOuter, 1.2);
+    }
   }
 }

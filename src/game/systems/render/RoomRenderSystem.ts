@@ -12,7 +12,7 @@ import { System, type SystemComponent } from '../../components/SystemComponent';
 import { RoomHit } from '../../events/RoomHitEvent';
 import { Time } from '../../../engine/Time';
 import { SYSTEM_STATE_ART } from '../../art/ArtPalette';
-import { drawBreach, drawFlame, drawSystemIcon } from '../../art/ArtSprites';
+import { drawBreach, drawEmptyRoomInterior, drawFlame, drawRoomInterior, drawSystemIcon } from '../../art/ArtSprites';
 import { systemPipStyle } from './SystemPips';
 import type { Entity } from '../../../engine/Entity';
 import type { IRenderer } from '../../../engine/IRenderer';
@@ -73,15 +73,19 @@ export class RoomRenderSystem {
         this.renderer.drawRect(pos.x, pos.y, pw, ph, HIT_FLASH_COLOR, true);
       }
 
-      // An empty system slot (not bought yet) is drawn as a plain room, as in the original.
+      // An empty system slot (not bought yet) shows subtle deck plates; installed systems show their hardware.
       const tags: Array<{ text: string; color: string }> = [];
       const system = world.get(entity, System);
       if (system !== undefined) {
+        const powered = system.currentPower + system.zoltanBonus > 0 && system.ionDamage === 0;
+        drawRoomInterior(this.renderer, system.type, room.width, room.height, powered, pos.x, pos.y);
         if (system.damageAmount > 0) {
           this.drawDamage(pos, pw, ph, system, playerRoomsWithCrew.has(entity));
           tags.push({ text: 'DAMAGED', color: COLOR.danger });
         }
         this.drawSystemBadge(pos, pw, ph, system);
+      } else {
+        drawEmptyRoomInterior(this.renderer, room.width, room.height, pos.x, pos.y);
       }
 
       const roomOwner = world.get(entity, Owner);

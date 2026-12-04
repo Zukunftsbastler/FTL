@@ -14,6 +14,10 @@ export interface ShieldComponent extends Component {
   currentLayers: number;
   /** Integer maximum layers derived from calculateMaxShields(SHIELDS system power). */
   maxLayers: number;
+  /** Optional Zoltan / Flagship Phase 3 energy super-shield HP (blocks even missiles & beams). */
+  superShield?: number;
+  /** Maximum super-shield HP for HUD / bubble rendering. */
+  maxSuperShield?: number;
 }
 
 /** Typed key: `world.get(entity, Shield)`. */

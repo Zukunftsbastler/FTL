@@ -1,5 +1,5 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { FLAGSHIP_ID } from '../logic/FinalBattle';
+import { FLAGSHIP_FINAL_PHASE, FLAGSHIP_ID } from '../logic/FinalBattle';
 import { generateCombatReward } from '../logic/RewardGenerator';
 import { Projectile } from '../components/ProjectileComponent';
 import { Explosion } from '../components/ExplosionComponent';
@@ -34,6 +34,7 @@ export class VictorySystem {
   private triggered      = false;
   private pendingReward: Reward | null = null;
   private victoryIsCrewKill = false;
+  private flagshipPhaseCleared = false;
   /**
    * True once the enemy has been seen with at least one living crew member in this fight.
    * Dead crew entities are destroyed, so "no enemy crew left" only means a crew kill if
@@ -47,12 +48,16 @@ export class VictorySystem {
   /** True if the last victory was a crew kill (+25 % scrap). */
   wasCrewKill(): boolean { return this.victoryIsCrewKill; }
 
+  /** True if the current VICTORY overlay is a cleared Flagship phase (Phase 1 or 2). */
+  wasFlagshipPhaseClear(): boolean { return this.flagshipPhaseCleared; }
+
   /** Clears trigger state. Call before each new combat encounter. */
   reset(): void {
-    this.triggered          = false;
-    this.pendingReward      = null;
-    this.victoryIsCrewKill  = false;
-    this.enemyHadCrew       = false;
+    this.triggered            = false;
+    this.pendingReward        = null;
+    this.victoryIsCrewKill    = false;
+    this.flagshipPhaseCleared = false;
+    this.enemyHadCrew         = false;
   }
 
   // ── Combat-phase detection ────────────────────────────────────────────────
@@ -75,9 +80,12 @@ export class VictorySystem {
     if (this.isEnemyCrewDead(world)) {
       this.triggered          = true;
       this.victoryIsCrewKill  = true;
+      const run = world.resource(Run);
+      run.stats.shipsDefeated += 1;
+      run.stats.crewKills     += 1;
       const weaponIds = this.collectWeaponIds();
       this.pendingReward = generateCombatReward(
-        world.resource(Run).sectorNumber, weaponIds, 'CREW_KILL', world.resource(Settings).difficulty,
+        run.sectorNumber, weaponIds, 'CREW_KILL', world.resource(Settings).difficulty,
       );
       return this.victoryOutcome(world);
     }
@@ -86,9 +94,11 @@ export class VictorySystem {
     if (!this.isEnemyAlive(world)) {
       this.triggered         = true;
       this.victoryIsCrewKill = false;
+      const run = world.resource(Run);
+      run.stats.shipsDefeated += 1;
       const weaponIds = this.collectWeaponIds();
       this.pendingReward = generateCombatReward(
-        world.resource(Run).sectorNumber, weaponIds, 'HULL', world.resource(Settings).difficulty,
+        run.sectorNumber, weaponIds, 'HULL', world.resource(Settings).difficulty,
       );
       return this.victoryOutcome(world);
     }
@@ -163,9 +173,14 @@ export class VictorySystem {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  /** Beating the flagship ends the run; any other enemy leaves a reward. */
+  /** Beating Phase 3 of the flagship ends the run; Phase 1/2 give resupply and retreat. */
   private victoryOutcome(world: IWorld): 'VICTORY' | 'RUN_WON' {
-    return findEnemyShip(world)?.ship.id === FLAGSHIP_ID ? 'RUN_WON' : 'VICTORY';
+    if (findEnemyShip(world)?.ship.id !== FLAGSHIP_ID) return 'VICTORY';
+    const run = world.resource(Run);
+    if (run.flagshipPhase >= FLAGSHIP_FINAL_PHASE) return 'RUN_WON';
+    this.flagshipPhaseCleared = true;
+    this.pendingReward = { scrap: 60, fuel: 3, missiles: 4, droneParts: 2 };
+    return 'VICTORY';
   }
 
   private isEnemyAlive(world: IWorld): boolean {

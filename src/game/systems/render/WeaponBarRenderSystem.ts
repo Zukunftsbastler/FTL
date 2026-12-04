@@ -1,5 +1,7 @@
 import { COLOR, PIP, font } from '../../../engine/ui/Theme';
 import { chamferedRect, drawPlate } from '../../art/HudArt';
+import { drawWeaponSprite } from '../../art/ArtSprites';
+import type { WeaponArtState } from '../../art/WeaponArt';
 import { playerConsole, playerRack } from '../../logic/PlayerHud';
 import { Targeting } from '../../resources/TargetingState';
 import { weaponDisplayName } from './WeaponName';
@@ -8,9 +10,11 @@ import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
 const NAME_FONT = font('xs', 'bold');
-const CHARGE_H  = 6;
-const PAD       = 10;
-const BAR_SIZE  = 11;
+const CHARGE_H  = 5;
+const PAD       = 8;
+const BAR_SIZE  = 10;
+const SPRITE_W  = 38;
+const SPRITE_H  = 19;
 const TRENCH_W  = 6;
 const LIT_W     = 3;
 
@@ -48,26 +52,44 @@ export class WeaponBarRenderSystem {
       anchors[`weapon_${weapon.templateId}`] = s;
       const isSelected = entity === selected;
       const lit = weapon.isPowered;
+      const frac = weapon.maxCharge > 0 ? Math.min(1, weapon.charge / weapon.maxCharge) : 0;
+      const artState: WeaponArtState = !lit ? 'off' : frac >= 1 ? 'ready' : 'lit';
+
       drawPlate(this.renderer, chamferedRect(s.x, s.y, s.w, s.h, { tl: 6, br: 6 }), {
         radius: 2,
         border: isSelected ? COLOR.accent : lit ? COLOR.power : COLOR.divider,
         fillTop: isSelected ? COLOR.insetHover : COLOR.inset, fillBottom: COLOR.inset,
       });
-      this.renderer.drawText(weaponDisplayName(weapon.templateId).toUpperCase(), s.x + PAD, s.y + 19, NAME_FONT,
-        lit ? COLOR.text : COLOR.textMuted, 'left');
 
-      // One bar per power the weapon needs, right-aligned; lit while the weapon is powered.
+      // Top row: weapon name (clipped cleanly before pips) + power pips right-aligned.
+      const pipsWidth = weapon.powerRequired * (BAR_SIZE + 2);
+      const nameMaxX = s.x + s.w - PAD - pipsWidth - 4;
+      const ctx = this.renderer.getContext();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(s.x + PAD, s.y + 2, Math.max(0, nameMaxX - (s.x + PAD)), 18);
+      ctx.clip();
+      this.renderer.drawText(weaponDisplayName(weapon.templateId).toUpperCase(), s.x + PAD, s.y + 15, NAME_FONT,
+        lit ? COLOR.text : COLOR.textMuted, 'left');
+      ctx.restore();
+
       const style = weapon.userPowered ? (lit ? PIP.powered : PIP.empty) : PIP.empty;
       for (let b = 0; b < weapon.powerRequired; b++) {
-        const bx = s.x + s.w - PAD - BAR_SIZE - b * (BAR_SIZE + 3);
-        this.renderer.drawRect(bx, s.y + 9, BAR_SIZE, BAR_SIZE, style.fill, true);
-        this.renderer.drawRect(bx, s.y + 9, BAR_SIZE, BAR_SIZE, style.border, false);
+        const bx = s.x + s.w - PAD - BAR_SIZE - b * (BAR_SIZE + 2);
+        this.renderer.drawRect(bx, s.y + 6, BAR_SIZE, BAR_SIZE, style.fill, true);
+        this.renderer.drawRect(bx, s.y + 6, BAR_SIZE, BAR_SIZE, style.border, false);
       }
 
-      const barX = s.x + PAD, barW = s.w - PAD * 2, barY = s.y + s.h - PAD - CHARGE_H;
+      // Middle row: weapon sprite thumbnail + status tag.
+      drawWeaponSprite(this.renderer, weapon.templateId, artState, s.x + PAD, s.y + 21, SPRITE_W, SPRITE_H);
+      const status = !lit ? 'OFF' : frac >= 1 ? 'READY' : `${Math.round(frac * 100)}%`;
+      const statusCol = !lit ? COLOR.textDim : frac >= 1 ? COLOR.positive : COLOR.accent;
+      this.renderer.drawText(status, s.x + s.w - PAD, s.y + 34, NAME_FONT, statusCol, 'right');
+
+      // Bottom row: charge progress bar.
+      const barX = s.x + PAD, barW = s.w - PAD * 2, barY = s.y + s.h - 10;
       this.renderer.drawRect(barX, barY, barW, CHARGE_H, COLOR.powerEmpty, true);
-      if (weapon.maxCharge > 0) {
-        const frac = Math.min(1, weapon.charge / weapon.maxCharge);
+      if (frac > 0) {
         const fillW = Math.round(frac * barW);
         if (fillW > 0) this.renderer.drawRect(barX, barY, fillW, CHARGE_H, frac >= 1 ? COLOR.positive : COLOR.accent, true);
       }

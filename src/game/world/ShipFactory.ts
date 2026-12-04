@@ -94,8 +94,9 @@ export class ShipFactory {
       missiles: template.startingResources.missiles,
       droneParts: template.startingResources.droneParts,
       cargoWeapons: [],
+      droneSchematics: [...(template.startingDrones ?? [])],
       evasion: 0,
-      augments: [],
+      augments: [...(template.startingAugments ?? [])],
       ftlCharge: 0,
       automated: template.automated === true,
     };

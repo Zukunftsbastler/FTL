@@ -6,6 +6,8 @@ import { advanceRebels, delayRebels, revealAllNodes } from './StarMapNavigation'
 import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
 import { System } from '../components/SystemComponent';
+import { computePerkBonuses } from '../meta/FleetPerks';
+import { Profile } from '../resources/Profile';
 import { Run, type RunState } from '../resources/RunState';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
@@ -51,9 +53,12 @@ export function applyEventReward(world: IWorld, reward: EventReward): void {
 
   // ── Ship resources ───────────────────────────────────────────────────────
   if (reward.scrap !== undefined) {
-    // scrap_recovery_arm: 10 % more scrap per stack.
+    // scrap_recovery_arm: 10 % more scrap per stack + optional Fleet Scrap Recovery perk.
     const arms = ship.augments.filter((a) => a === 'scrap_recovery_arm').length;
-    ship.scrap = Math.max(0, ship.scrap + Math.round(reward.scrap * (1 + arms * 0.1)));
+    const perkMult = reward.scrap > 0 ? perkScrapMultiplier(world) : 1;
+    const delta = Math.round(reward.scrap * (1 + arms * 0.1) * perkMult);
+    ship.scrap = Math.max(0, ship.scrap + delta);
+    if (delta > 0) world.resource(Run).stats.scrapCollected += delta;
   }
   if (reward.fuel     !== undefined) ship.fuel     += reward.fuel;
   if (reward.missiles !== undefined) ship.missiles += reward.missiles;
@@ -118,10 +123,16 @@ export function applyCombatReward(world: IWorld, reward: Reward): void {
   if (player === null) return;
   const { entity: shipEntity, ship } = player;
 
-  ship.scrap      += reward.scrap;
+  const scrapGain = Math.round(reward.scrap * perkScrapMultiplier(world));
+  ship.scrap      += scrapGain;
+  if (scrapGain > 0) world.resource(Run).stats.scrapCollected += scrapGain;
   ship.fuel       += reward.fuel;
   ship.missiles   += reward.missiles;
   ship.droneParts += reward.droneParts;
   if (reward.weaponId !== undefined) addCargoWeapon(world.resource(Run), ship, reward.weaponId);
   if (reward.newCrew  !== undefined) ShipFactory.spawnCrewMember(world, reward.newCrew, shipEntity);
+}
+
+function perkScrapMultiplier(world: IWorld): number {
+  try { return computePerkBonuses(world.resource(Profile)).scrapMultiplier; } catch { return 1; }
 }

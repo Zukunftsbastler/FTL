@@ -1,6 +1,7 @@
 import { TILE_SIZE } from '../constants';
 import { el, g, linearGradient, polyD, radialGradient, roundedD, svgDoc, type Pt } from '../../engine/svg/Svg';
-import { HULL, ROOM, GLASS } from './ArtPalette';
+import { GLASS, ROOM, WEAPON_ART, hullPalette } from './ArtPalette';
+import { buildHullAddons, type HullAddonKind } from './HullAddonArt';
 import { ENGINE_GLOW, hullGeometry, type HullRoom } from './ShipHull';
 import type { HullSpec } from './HullStyle';
 
@@ -23,9 +24,13 @@ const PAD = 12;
  * the rooms as lit deck floors with walls. Doors, crew, systems and damage are drawn on top
  * by the game. The grid is never mirrored (it is the game's); only the body around it is.
  */
-export function buildShipArt(rooms: readonly HullRoom[], spec: HullSpec): ShipArtResult {
+export function buildShipArt(
+  rooms: readonly HullRoom[],
+  spec: HullSpec,
+  addons: ReadonlyArray<HullAddonKind> = [],
+): ShipArtResult {
   const geo  = hullGeometry(rooms, spec);
-  const pal  = HULL[spec.faction];
+  const pal  = hullPalette(spec);
   const p    = geo.params;
   // The engine glow reaches past the solid hull at the stern.
   const { maxX, minY, maxY } = geo.bounds;
@@ -96,14 +101,21 @@ export function buildShipArt(rooms: readonly HullRoom[], spec: HullSpec): ShipAr
       fill: `url(#${id('glass')})`, stroke: pal.edge, 'stroke-width': 1.5,
     });
 
-  const guns = geo.mounts.map((m) => {
+  // Flush mounting brackets on the 4 hardpoints (actual equipped weapons are drawn by WeaponMountRenderSystem).
+  const sockets = geo.mounts.map((m) => {
     const bx = tx(m.x);
     const by = ty(m.y);
     return g({},
-      el('rect', { x: bx - 9, y: m.dir < 0 ? by - 10 : by, width: 18, height: 10, rx: 3, fill: pal.plateDark, stroke: pal.edge, 'stroke-width': 1.5 }),
-      el('line', { x1: bx, y1: by + m.dir * 5, x2: bx + dirX * 20, y2: by + m.dir * 5, stroke: pal.edge, 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+      el('rect', {
+        x: bx - 7, y: m.dir < 0 ? by - 4 : by - 1, width: 14, height: 5, rx: 1.5,
+        fill: WEAPON_ART.socketFill, stroke: pal.edge, 'stroke-width': 1.2,
+      }),
+      el('circle', { cx: bx, cy: m.dir < 0 ? by - 1.5 : by + 1.5, r: 1.2, fill: pal.seam }),
     );
   });
+
+  // External hardware add-ons for installed systems & augments.
+  const addonMarkup = buildHullAddons(geo, pal, addons, { tx, ty, map, dirX });
 
   // Rooms in grid coordinates.
   const ox = geo.noseRight ? -minX + PAD : maxX + PAD - geo.cols * T;
@@ -123,14 +135,19 @@ export function buildShipArt(rooms: readonly HullRoom[], spec: HullSpec): ShipAr
     fill: 'none', stroke: ROOM.wall, 'stroke-width': 3,
   }));
 
-  const svg = svgDoc(width, height, defs, ...engines, ...fins, ...spikes, hull, ...seams, stripe, canopy, ...guns, ...deck, ...floors, ...walls);
+  const svg = svgDoc(width, height, defs, ...engines, ...fins, ...spikes, ...addonMarkup, hull, ...seams, stripe, canopy, ...sockets, ...deck, ...floors, ...walls);
   return { svg, width, height, originX: ox, originY: oy };
 }
 
-/** Cache key of a ship picture: style, faction and the exact room layout. */
-export function shipArtKey(rooms: readonly HullRoom[], spec: HullSpec): string {
-  const layout = rooms.map((r) => `${r.x},${r.y},${r.width},${r.height},${r.system === 'WEAPONS' ? 'W' : ''}`).join(';');
-  return `ship:${spec.faction}:${spec.style}:${layout}`;
+/** Cache key of a ship picture: style, faction, room layout and installed hull add-ons. */
+export function shipArtKey(
+  rooms: readonly HullRoom[],
+  spec: HullSpec,
+  addons: ReadonlyArray<HullAddonKind> = [],
+): string {
+  const layout = rooms.map((r) => `${r.x},${r.y},${r.width},${r.height}`).join(';');
+  const ext = addons.length > 0 ? `:${addons.join(',')}` : '';
+  return `ship:${spec.faction}:${spec.style}:${layout}${ext}`;
 }
 
 /** Mirrors a layout left↔right (grid coordinates); used to turn a nose-left blueprint around. */

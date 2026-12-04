@@ -12,6 +12,8 @@ import { ShieldRenderSystem } from './render/ShieldRenderSystem';
 import { TooltipRenderSystem } from './render/TooltipRenderSystem';
 import { TopBarRenderSystem } from './render/TopBarRenderSystem';
 import { WeaponBarRenderSystem } from './render/WeaponBarRenderSystem';
+import { DroneRackRenderSystem } from './render/DroneRackRenderSystem';
+import { WeaponMountRenderSystem } from './render/WeaponMountRenderSystem';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
@@ -23,9 +25,10 @@ import type { IWorld } from '../../engine/IWorld';
  */
 export class RenderSystem {
   // ── World layers ──
-  private readonly background: BackgroundRenderSystem;
-  private readonly hulls:      HullRenderSystem;
-  private readonly rooms:      RoomRenderSystem;
+  private readonly background:   BackgroundRenderSystem;
+  private readonly hulls:        HullRenderSystem;
+  private readonly weaponMounts: WeaponMountRenderSystem;
+  private readonly rooms:        RoomRenderSystem;
   private readonly doors:      DoorRenderSystem;
   private readonly crew:       CrewRenderSystem;
   private readonly drones:     DroneRenderSystem;
@@ -37,15 +40,17 @@ export class RenderSystem {
   private readonly powerPanel: PowerPanelRenderSystem;
   private readonly skillSheet: CrewSkillSheetRenderSystem;
   private readonly weaponBar:  WeaponBarRenderSystem;
+  private readonly droneRack:  DroneRackRenderSystem;
   private readonly tooltips:   TooltipRenderSystem;
 
   constructor(
     renderer: IRenderer,
     input: IInput,
   ) {
-    this.background = new BackgroundRenderSystem(renderer);
-    this.hulls      = new HullRenderSystem(renderer);
-    this.rooms      = new RoomRenderSystem(renderer);
+    this.background   = new BackgroundRenderSystem(renderer);
+    this.hulls        = new HullRenderSystem(renderer);
+    this.weaponMounts = new WeaponMountRenderSystem(renderer);
+    this.rooms        = new RoomRenderSystem(renderer);
     this.doors      = new DoorRenderSystem(renderer);
     this.crew       = new CrewRenderSystem(renderer);
     this.drones     = new DroneRenderSystem(renderer);
@@ -56,6 +61,7 @@ export class RenderSystem {
     this.powerPanel = new PowerPanelRenderSystem(renderer, input);
     this.skillSheet = new CrewSkillSheetRenderSystem(renderer);
     this.weaponBar  = new WeaponBarRenderSystem(renderer);
+    this.droneRack  = new DroneRackRenderSystem(renderer);
     this.tooltips   = new TooltipRenderSystem(renderer, input);
   }
 
@@ -63,6 +69,7 @@ export class RenderSystem {
     // ── World, back to front ──
     this.background.update(world);
     this.hulls.update(world);
+    this.weaponMounts.update(world);
     this.rooms.update(world);
     this.doors.update(world);
     this.crew.update(world);
@@ -76,6 +83,7 @@ export class RenderSystem {
     this.powerPanel.update(world);
     this.skillSheet.update(world);
     this.weaponBar.update(world);
+    this.droneRack.update(world);
     this.tooltips.update(world);
   }
 }

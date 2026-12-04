@@ -59,12 +59,13 @@ export class EnemyScaler {
                               tier1;
 
     if (pool.length > 0) {
-      const weaponSys = t.systems.find((s) => s.type === 'WEAPONS');
-      const budget    = weaponSys?.level ?? 2;
+      const weaponSys  = t.systems.find((s) => s.type === 'WEAPONS');
+      const budget     = weaponSys?.level ?? 2;
+      const maxWeapons = effectiveSector <= 2 ? 2 : effectiveSector <= 5 ? 3 : 4;
       const chosen: string[] = [];
       let usedPower = 0;
 
-      while (usedPower < budget) {
+      while (usedPower < budget && chosen.length < maxWeapons) {
         const affordable = pool.filter((w) => usedPower + w.powerCost <= budget);
         if (affordable.length === 0) break;
         const pick = affordable[Math.floor(Math.random() * affordable.length)];

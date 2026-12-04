@@ -1,5 +1,6 @@
 import { getRaceStats } from '../logic/CrewStats';
 import { Cloak, type CloakComponent } from '../components/CloakComponent';
+import { Hacking, type HackingComponent } from '../components/HackingComponent';
 import { Shield, type ShieldComponent } from '../components/ShieldComponent';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
@@ -36,9 +37,22 @@ export function createCloak(): CloakComponent {
   };
 }
 
+/** Hacking state for a ship with a HACKING system: 4–10 s active, 18 s cooldown. */
+export function createHacking(): HackingComponent {
+  return {
+    _type:         'Hacking',
+    isActive:      false,
+    durationTimer: 0,
+    cooldownTimer: 0,
+    maxDuration:   4.0,
+    maxCooldown:   18.0,
+    targetSystem:  null,
+  };
+}
+
 /**
  * Adds the ship-level state a system needs (shield layers for SHIELDS, cloak timers for
- * CLOAKING) if the ship does not have it yet. Used at spawn and when a system is bought.
+ * CLOAKING, hacking pulse for HACKING) if the ship does not have it yet.
  */
 export function attachSystemParts(world: IWorld, shipEntity: Entity, type: SystemType): void {
   if (type === 'SHIELDS' && !world.has(shipEntity, Shield)) {
@@ -46,6 +60,7 @@ export function attachSystemParts(world: IWorld, shipEntity: Entity, type: Syste
     world.addComponent(shipEntity, shield);
   }
   if (type === 'CLOAKING' && !world.has(shipEntity, Cloak)) world.addComponent(shipEntity, createCloak());
+  if (type === 'HACKING' && !world.has(shipEntity, Hacking)) world.addComponent(shipEntity, createHacking());
 }
 
 /** A crew member at full health; maximum health depends on the race (crew_stats.json). */

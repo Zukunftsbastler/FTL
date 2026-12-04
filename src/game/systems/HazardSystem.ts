@@ -97,7 +97,7 @@ export class HazardSystem {
       accuracy:         1.0,
       neverMisses:      false,
       weaponType:       'LASER',
-      visualType:       'LASER',
+      visualType:       'ASTEROID',
       ionDamage:        0,
       fireChance:       0,
       breachChance:     0,

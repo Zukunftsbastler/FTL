@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><title>FTL-Clone Balancing Report</title>
+<style>
+  body { margin:0; padding:24px; background:#0b111c; color:#e5eef8; font:14px/1.5 system-ui,sans-serif; }
+  h1 { margin:0 0 6px; font-size:22px; }
+  .sub { color:#8fa4bd; margin-bottom:20px; }
+  table { width:100%; border-collapse:collapse; background:#121b2c; border:1px solid #26354d; }
+  th, td { padding:10px 12px; border-bottom:1px solid #1e2c42; text-align:left; vertical-align:middle; }
+  th { background:#182438; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#9db4cf; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; }
+  .tag-easy { background:#163d2d; color:#57e0a0; }
+  .tag-normal { background:#163354; color:#69b8ff; }
+  .tag-hard { background:#451822; color:#ff7c8a; }
+  .funnel { display:flex; align-items:flex-end; gap:4px; height:58px; }
+  .bar-col { display:flex; flex-direction:column; align-items:center; width:20px; font-size:9px; color:#8fa4bd; }
+  .bar { width:14px; background:linear-gradient(180deg,#52b4ff,#245e99); border-radius:2px 2px 0 0; }
+  .muted { color:#9db4cf; font-size:12px; }
+</style></head><body>
+  <h1>FTL-Clone — Headless Autoplay Balancing Report</h1>
+  <div class="sub">Generiert lokal (0 LLM-Tokens) in 2133.72 s · 2026-12-04T09:00:33.737Z</div>
+  <table>
+    <thead><tr><th>Ship</th><th>Difficulty</th><th>Win Rate</th><th>Avg Sector</th><th>Beacons</th><th>Fights Won</th><th>Avg Scrap</th><th>Sector Survival Funnel</th><th>Top Killers</th></tr></thead>
+    <tbody><tr>
+      <td><strong>kestrel_a</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>65.0%</strong> (65/100)</td>
+      <td>7.10</td>
+      <td>163.1</td>
+      <td>49.7</td>
+      <td>3377</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S2: 98%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:43px" title="S3: 95%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S4: 93%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S5: 89%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S6: 84%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:35px" title="S7: 78%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S8: 73%"></div><span>S8</span></div></div></td>
+      <td class="muted">rebel_flagship (7), pirate_interceptor (6), slug_cruiser (1)</td>
+    </tr>
+<tr>
+      <td><strong>kestrel_a</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>30.0%</strong> (30/100)</td>
+      <td>5.36</td>
+      <td>95.4</td>
+      <td>29.7</td>
+      <td>1353</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S2: 93%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S3: 84%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:32px" title="S4: 71%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S5: 56%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:22px" title="S6: 48%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:20px" title="S7: 44%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S8: 40%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (36), rebel_a (9), slug_cruiser (8), rebel_flagship (5), auto_scout (2)</td>
+    </tr>
+<tr>
+      <td><strong>kestrel_a</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>4.0%</strong> (4/100)</td>
+      <td>3.58</td>
+      <td>54.6</td>
+      <td>15.2</td>
+      <td>580</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S2: 92%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S3: 64%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S4: 41%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S5: 21%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S6: 16%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S7: 13%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S8: 11%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (57), rebel_a (15), slug_cruiser (10), rebel_flagship (4), rebel_fighter (1), auto_scout (1)</td>
+    </tr>
+<tr>
+      <td><strong>kestrel_b</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>41.0%</strong> (41/100)</td>
+      <td>7.43</td>
+      <td>172.7</td>
+      <td>58.0</td>
+      <td>3573</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S4: 98%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:43px" title="S5: 95%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S6: 88%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S7: 83%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S8: 81%"></div><span>S8</span></div></div></td>
+      <td class="muted">rebel_flagship (34), pirate_interceptor (4), slug_cruiser (2), auto_scout (1)</td>
+    </tr>
+<tr>
+      <td><strong>kestrel_b</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>33.0%</strong> (33/100)</td>
+      <td>7.46</td>
+      <td>141.3</td>
+      <td>55.9</td>
+      <td>2341</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S3: 99%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S4: 99%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S5: 93%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S6: 88%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S7: 85%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S8: 83%"></div><span>S8</span></div></div></td>
+      <td class="muted">rebel_flagship (31), pirate_interceptor (18), slug_cruiser (7), rebel_a (2), auto_scout (1)</td>
+    </tr>
+<tr>
+      <td><strong>kestrel_b</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>12.0%</strong> (12/100)</td>
+      <td>6.77</td>
+      <td>111.5</td>
+      <td>44.3</td>
+      <td>1659</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S3: 92%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S4: 88%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:38px" title="S5: 84%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S6: 81%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:31px" title="S7: 69%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S8: 64%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (37), rebel_flagship (23), slug_cruiser (7), rebel_a (7), auto_scout (4), rebel_fighter (1)</td>
+    </tr>
+<tr>
+      <td><strong>engi_a</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>25.0%</strong> (25/100)</td>
+      <td>4.04</td>
+      <td>84.2</td>
+      <td>23.4</td>
+      <td>1572</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:30px" title="S2: 67%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:22px" title="S3: 49%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S4: 40%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S5: 38%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S6: 37%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S7: 37%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S8: 36%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (23), slug_cruiser (14), rebel_a (12), auto_scout (10), rebel_flagship (8), rebel_fighter (1)</td>
+    </tr>
+<tr>
+      <td><strong>engi_a</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>8.0%</strong> (8/100)</td>
+      <td>2.87</td>
+      <td>44.8</td>
+      <td>11.7</td>
+      <td>501</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S2: 74%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S3: 41%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S4: 21%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S5: 16%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S6: 14%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S7: 11%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S8: 10%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (39), auto_scout (24), slug_cruiser (11), rebel_a (10), rebel_fighter (4), rebel_flagship (1)</td>
+    </tr>
+<tr>
+      <td><strong>engi_a</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>0.0%</strong> (0/100)</td>
+      <td>1.83</td>
+      <td>22.3</td>
+      <td>4.6</td>
+      <td>157</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S2: 65%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:4px" title="S3: 8%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 4%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 3%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 3%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (47), auto_scout (21), slug_cruiser (14), rebel_a (14), auto_assault (1), rebel_fighter (1)</td>
+    </tr>
+<tr>
+      <td><strong>mantis_a</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>21.0%</strong> (21/100)</td>
+      <td>4.50</td>
+      <td>92.5</td>
+      <td>27.3</td>
+      <td>1688</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S2: 81%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:30px" title="S3: 66%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S4: 57%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:19px" title="S5: 42%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:17px" title="S6: 38%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S7: 36%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:14px" title="S8: 30%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (27), slug_cruiser (12), rebel_a (8), rebel_flagship (7), auto_scout (7), auto_assault (1)</td>
+    </tr>
+<tr>
+      <td><strong>mantis_a</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>1.0%</strong> (1/100)</td>
+      <td>2.65</td>
+      <td>39.3</td>
+      <td>9.4</td>
+      <td>342</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:35px" title="S2: 77%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:24px" title="S3: 54%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S4: 20%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S5: 6%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 4%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 2%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 2%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (41), rebel_a (17), auto_scout (16), slug_cruiser (14), rebel_fighter (4), rebel_flagship (1)</td>
+    </tr>
+<tr>
+      <td><strong>mantis_a</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>0.0%</strong> (0/100)</td>
+      <td>1.81</td>
+      <td>22.0</td>
+      <td>5.2</td>
+      <td>152</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:31px" title="S2: 69%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S3: 7%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 3%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 2%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 0%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (43), auto_scout (26), rebel_a (18), slug_cruiser (10), rebel_fighter (3)</td>
+    </tr>
+<tr>
+      <td><strong>stealth_a</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>17.0%</strong> (17/100)</td>
+      <td>3.12</td>
+      <td>59.5</td>
+      <td>15.8</td>
+      <td>954</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:27px" title="S2: 61%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S3: 36%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S4: 29%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:11px" title="S5: 25%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S6: 21%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S7: 21%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S8: 19%"></div><span>S8</span></div></div></td>
+      <td class="muted">rebel_a (24), slug_cruiser (19), pirate_interceptor (17), auto_scout (10), rebel_fighter (4), rebel_flagship (2)</td>
+    </tr>
+<tr>
+      <td><strong>stealth_a</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>3.0%</strong> (3/100)</td>
+      <td>1.95</td>
+      <td>26.2</td>
+      <td>6.7</td>
+      <td>240</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:25px" title="S2: 55%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:7px" title="S3: 16%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:4px" title="S4: 8%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 5%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 4%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 4%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 3%"></div><span>S8</span></div></div></td>
+      <td class="muted">rebel_a (34), slug_cruiser (24), pirate_interceptor (16), auto_scout (16), rebel_fighter (3)</td>
+    </tr>
+<tr>
+      <td><strong>stealth_a</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>0.0%</strong> (0/100)</td>
+      <td>1.80</td>
+      <td>20.9</td>
+      <td>4.7</td>
+      <td>139</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:29px" title="S2: 64%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S3: 13%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 3%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 0%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 0%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (30), slug_cruiser (25), rebel_a (22), auto_scout (14), rebel_fighter (7), auto_assault (1)</td>
+    </tr>
+<tr>
+      <td><strong>slug_a</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>21.0%</strong> (21/100)</td>
+      <td>3.39</td>
+      <td>66.9</td>
+      <td>20.4</td>
+      <td>1207</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:28px" title="S2: 63%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:18px" title="S3: 41%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:15px" title="S4: 33%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:13px" title="S5: 28%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:12px" title="S6: 27%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:11px" title="S7: 24%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:10px" title="S8: 23%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (42), slug_cruiser (10), auto_scout (9), rebel_a (9), rebel_flagship (1)</td>
+    </tr>
+<tr>
+      <td><strong>slug_a</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>5.0%</strong> (5/100)</td>
+      <td>2.43</td>
+      <td>36.3</td>
+      <td>10.8</td>
+      <td>415</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:23px" title="S2: 50%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:16px" title="S3: 35%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:9px" title="S4: 19%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:6px" title="S5: 14%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:5px" title="S6: 11%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S7: 7%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:3px" title="S8: 7%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (49), rebel_a (14), auto_scout (12), slug_cruiser (10), rebel_fighter (5), auto_assault (1)</td>
+    </tr>
+<tr>
+      <td><strong>slug_a</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>0.0%</strong> (0/100)</td>
+      <td>1.59</td>
+      <td>18.2</td>
+      <td>5.2</td>
+      <td>149</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:21px" title="S2: 47%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:4px" title="S3: 8%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S4: 3%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S5: 1%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S6: 0%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S7: 0%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:2px" title="S8: 0%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (58), rebel_a (17), auto_scout (13), slug_cruiser (8), rebel_fighter (1)</td>
+    </tr>
+<tr>
+      <td><strong>zoltan_a</strong></td>
+      <td><span class="tag tag-easy">EASY</span></td>
+      <td><strong>53.0%</strong> (53/100)</td>
+      <td>7.11</td>
+      <td>164.0</td>
+      <td>57.3</td>
+      <td>3544</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:43px" title="S2: 96%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:42px" title="S3: 93%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 92%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S5: 87%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:39px" title="S6: 86%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:36px" title="S7: 81%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:34px" title="S8: 76%"></div><span>S8</span></div></div></td>
+      <td class="muted">rebel_flagship (19), slug_cruiser (6), pirate_interceptor (1), rebel_a (1)</td>
+    </tr>
+<tr>
+      <td><strong>zoltan_a</strong></td>
+      <td><span class="tag tag-normal">NORMAL</span></td>
+      <td><strong>53.0%</strong> (53/100)</td>
+      <td>6.99</td>
+      <td>132.3</td>
+      <td>54.3</td>
+      <td>2344</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S2: 98%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:44px" title="S3: 97%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S4: 91%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:40px" title="S5: 89%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:37px" title="S6: 82%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S7: 73%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:31px" title="S8: 69%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (13), rebel_flagship (10), slug_cruiser (4), auto_scout (3), rebel_a (2)</td>
+    </tr>
+<tr>
+      <td><strong>zoltan_a</strong></td>
+      <td><span class="tag tag-hard">HARD</span></td>
+      <td><strong>15.0%</strong> (15/100)</td>
+      <td>5.27</td>
+      <td>84.8</td>
+      <td>30.8</td>
+      <td>1079</td>
+      <td><div class="funnel"><div class="bar-col"><div class="bar" style="height:45px" title="S1: 100%"></div><span>S1</span></div><div class="bar-col"><div class="bar" style="height:45px" title="S2: 99%"></div><span>S2</span></div><div class="bar-col"><div class="bar" style="height:41px" title="S3: 92%"></div><span>S3</span></div><div class="bar-col"><div class="bar" style="height:33px" title="S4: 74%"></div><span>S4</span></div><div class="bar-col"><div class="bar" style="height:26px" title="S5: 57%"></div><span>S5</span></div><div class="bar-col"><div class="bar" style="height:21px" title="S6: 46%"></div><span>S6</span></div><div class="bar-col"><div class="bar" style="height:14px" title="S7: 32%"></div><span>S7</span></div><div class="bar-col"><div class="bar" style="height:12px" title="S8: 27%"></div><span>S8</span></div></div></td>
+      <td class="muted">pirate_interceptor (33), rebel_a (16), slug_cruiser (10), auto_scout (6), rebel_flagship (4), rebel_fighter (1)</td>
+    </tr></tbody>
+  </table>
+</body></html>

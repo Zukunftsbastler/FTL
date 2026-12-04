@@ -9,7 +9,7 @@ import { Settings } from '../resources/Settings';
 import type { IWorld } from '../../engine/IWorld';
 import type { Difficulty } from '../../engine/GameState';
 import type { SectorTemplate } from '../data/SectorTemplate';
-import type { StarMap } from '../data/StarMap';
+import type { StarMap, StarMapNode } from '../data/StarMap';
 
 /** Pixels the rebel fleet advances per jump (or per wait) on NORMAL. */
 export const REBEL_ADVANCE = 70;
@@ -42,6 +42,17 @@ export function fleetAdvanceMultiplier(difficulty: Difficulty): number {
   return difficulty === 'EASY' ? 0.85 : difficulty === 'HARD' ? 1.1 : 1.0;
 }
 
+/** True when a beacon lies inside a nebula (slows the Rebel Fleet to 50% advance speed). */
+export function isNebulaBeacon(node: Pick<StarMapNode, 'hazard'> | undefined): boolean {
+  return node?.hazard === 'NEBULA' || node?.hazard === 'ION_STORM';
+}
+
+/** Exact pixels the Rebel Fleet advances when jumping to `targetNode` at `difficulty`. */
+export function projectedFleetAdvance(difficulty: Difficulty, targetNode: Pick<StarMapNode, 'hazard'> | undefined): number {
+  const nebulaFactor = isNebulaBeacon(targetNode) ? 0.5 : 1.0;
+  return REBEL_ADVANCE * fleetAdvanceMultiplier(difficulty) * nebulaFactor;
+}
+
 /** Hazard of the beacon the player is at, or null. */
 export function currentNodeHazard(run: RunState): string | null {
   const map = run.starMap;
@@ -71,8 +82,9 @@ export function jumpTo(world: IWorld, nodeId: number): MapOutcome | null {
   const node       = map.nodes[nodeId];
   const wasVisited = node.visibility === 'VISITED';
   player.ship.fuel -= 1;
-  map.rebelFleetX += REBEL_ADVANCE * fleetAdvanceMultiplier(world.resource(Settings).difficulty);
+  map.rebelFleetX += projectedFleetAdvance(world.resource(Settings).difficulty, node);
   run.jumpsInCurrentSector += 1;
+  run.stats.beaconsVisited += 1;
   map.currentNodeId = nodeId;
   node.visibility   = 'VISITED';
   applyIonStorm(world, player.entity, node.hazard === 'ION_STORM');

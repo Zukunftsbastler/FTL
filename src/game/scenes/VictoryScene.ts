@@ -1,5 +1,9 @@
+import { audioEngine } from '../../engine/audio/AudioEngine';
 import { COLOR } from '../../engine/ui/Theme';
+import { retreatFlagshipOnMap } from '../logic/FinalBattle';
 import { applyCombatReward } from '../logic/RewardApplier';
+import { findPlayerShip } from '../logic/ShipQueries';
+import { Run } from '../resources/RunState';
 import { VictoryScreen } from '../ui/VictoryScreen';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';
@@ -14,6 +18,11 @@ export class VictoryScene implements Scene {
     this.screen = new VictoryScreen(ctx.renderer, ctx.input);
   }
 
+  enter(): void {
+    audioEngine.setMusicMode('EXPLORE');
+    audioEngine.playSfx('victory');
+  }
+
   update(): void {
     const { world, renderer, router, systems } = this.ctx;
     renderer.clear(COLOR.backdrop);
@@ -23,6 +32,11 @@ export class VictoryScene implements Scene {
     if (reward === null) return;
     if (this.screen.draw(reward, systems.victory.wasCrewKill()) === 'COLLECT') {
       applyCombatReward(world, reward);
+      if (systems.victory.wasFlagshipPhaseClear()) {
+        const player = findPlayerShip(world);
+        if (player !== null) player.ship.currentHull = Math.min(player.ship.maxHull, player.ship.currentHull + 6);
+        retreatFlagshipOnMap(world.resource(Run));
+      }
       systems.victory.destroyEnemyShip(world);
       systems.drones.recallPlayerDrones(world); // drones return on every jump
       router.goTo('STAR_MAP');

@@ -171,14 +171,29 @@ export class ProjectileSystem {
     targetRoomEntity: number,
     proj: ProjectileComponent,
   ): boolean {
-    // Missiles pierce shields.
-    if (proj.weaponType === 'MISSILE') return false;
-
     const ownerComp = world.get(targetRoomEntity, Owner);
     if (ownerComp === undefined) return false;
 
     const shield = world.get(ownerComp.shipEntity, Shield);
     if (shield === undefined) return false;
+
+    // Zoltan / Flagship Super-Shield absorbs ALL projectiles (including missiles and ion).
+    if ((shield.superShield ?? 0) > 0) {
+      const superDmg = Math.max(1, proj.damage + proj.ionDamage * 2);
+      shield.superShield = Math.max(0, (shield.superShield ?? 0) - superDmg);
+      world.emit(ShieldHit, {
+        shipEntity: ownerComp.shipEntity,
+        x: proj.targetX,
+        y: proj.targetY,
+        weaponType: proj.weaponType,
+        layersLeft: Math.floor(shield.currentLayers),
+        fromPlayer: !proj.isEnemyOrigin,
+      });
+      return true;
+    }
+
+    // Missiles pierce regular shields.
+    if (proj.weaponType === 'MISSILE') return false;
 
     const activeLayers = Math.floor(shield.currentLayers);
     if (activeLayers < 1) return false;

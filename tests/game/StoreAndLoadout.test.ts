@@ -7,7 +7,7 @@ import { System } from '../../src/game/components/SystemComponent.ts';
 import { Weapon } from '../../src/game/components/WeaponComponent.ts';
 import { playerWeapons } from '../../src/game/logic/PlayerWeapons.ts';
 import { MAX_WEAPONS, equipFromCargo, unequipToCargo } from '../../src/game/logic/ShipLoadout.ts';
-import { buyStoreItem, purchaseBlock } from '../../src/game/logic/StorePurchase.ts';
+import { MAX_AUGMENTS, buyStoreItem, purchaseBlock } from '../../src/game/logic/StorePurchase.ts';
 import { Run } from '../../src/game/resources/RunState.ts';
 import { AssetLoader } from '../../src/utils/AssetLoader.ts';
 import type { Entity } from '../../src/engine/Entity.ts';
@@ -23,9 +23,17 @@ const WEAPONS = [
     damage: { hull: 1, system: 1, ion: 0, crew: 15 }, accuracy: 1, neverMisses: false, fireChance: 0, breachChance: 0 },
 ];
 
+const AUGMENTS = [
+  { id: 'long_ranged_scanners', name: 'Long-Ranged Scanners', description: '', cost: 30, stackable: false, effect: 'REVEAL_ADJACENT' },
+  { id: 'weapon_pre_igniter', name: 'Weapon Pre-Igniter', description: '', cost: 120, stackable: false, effect: 'PRE_IGNITE_WEAPONS' },
+];
+
 beforeAll(async () => {
-  vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => WEAPONS }));
+  vi.stubGlobal('fetch', async (url: string) => ({
+    ok: true, status: 200, json: async () => (url.includes('augments') ? AUGMENTS : WEAPONS),
+  }));
   await AssetLoader.loadJSON('weapons', 'weapons.json');
+  await AssetLoader.loadJSON('augments', 'augments.json');
   vi.unstubAllGlobals();
 });
 
@@ -119,6 +127,28 @@ describe('buyStoreItem', () => {
     expect(item !== undefined && purchaseBlock(world, item)).toBe('NO_ROOM');
     expect(buyStoreItem(world, 't')).toBe(false);
     expect(player.ship.scrap).toBe(100);
+  });
+
+  it('installs a bought augment and enforces the 3-augment cap and non-stackable uniqueness', () => {
+    stock(world,
+      { id: 'a1', label: 'Scanners', price: 30, sold: false, category: 'AUGMENT', augmentId: 'long_ranged_scanners' },
+      { id: 'a2', label: 'Scanners 2', price: 30, sold: false, category: 'AUGMENT', augmentId: 'long_ranged_scanners' },
+      { id: 'a3', label: 'Pre-Igniter', price: 20, sold: false, category: 'AUGMENT', augmentId: 'weapon_pre_igniter' },
+    );
+    expect(buyStoreItem(world, 'a1')).toBe(true);
+    expect(player.ship.augments).toEqual(['long_ranged_scanners']);
+    expect(player.ship.scrap).toBe(70);
+
+    // Duplicate non-stackable augment is blocked (FULL_AUGMENTS)
+    const dup = world.resource(Run).currentStore?.items[1];
+    expect(dup !== undefined && purchaseBlock(world, dup)).toBe('FULL_AUGMENTS');
+    expect(buyStoreItem(world, 'a2')).toBe(false);
+
+    // Fill up to MAX_AUGMENTS and verify FULL_AUGMENTS block
+    while (player.ship.augments.length < MAX_AUGMENTS) player.ship.augments.push(`filler_${player.ship.augments.length}`);
+    const third = world.resource(Run).currentStore?.items[2];
+    expect(third !== undefined && purchaseBlock(world, third)).toBe('FULL_AUGMENTS');
+    expect(buyStoreItem(world, 'a3')).toBe(false);
   });
 });
 

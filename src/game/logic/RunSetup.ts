@@ -8,7 +8,12 @@ import { hullSpecOf } from '../art/HullStyle';
 import { findPlayerShip } from './ShipQueries';
 import { stageEvent } from './EventDeck';
 import { enterSector } from './StarMapNavigation';
+import { Crew } from '../components/CrewComponent';
 import { Owner } from '../components/OwnerComponent';
+import { Reactor } from '../components/ReactorComponent';
+import { computePerkBonuses } from '../meta/FleetPerks';
+import { clearSavedRun } from '../meta/RunPersistence';
+import { Profile } from '../resources/Profile';
 import { Settings } from '../resources/Settings';
 import type { IWorld } from '../../engine/IWorld';
 import type { SectorTemplate } from '../data/SectorTemplate';
@@ -49,6 +54,7 @@ export function startNewRun(
   canvasSize: { width: number; height: number },
 ): 'EVENT' | 'STAR_MAP' {
   // ── Leftovers of the previous run (after Game Over the enemy ship is still there) ──
+  clearSavedRun();
   deps.victory.reset();
   deps.victory.destroyEnemyShip(world);
   deps.drones.recallPlayerDrones(world);
@@ -90,6 +96,33 @@ export function startNewRun(
     player.ship.fuel       += bonus.fuel;
     player.ship.missiles   += bonus.missiles;
     player.ship.droneParts += bonus.droneParts;
+
+    // Apply optional Roguelite Fleet Command Perks (zero when Purist Mode is ON or unpurchased).
+    let perks = null;
+    try { perks = computePerkBonuses(world.resource(Profile)); } catch { /* minimal test world */ }
+    if (perks !== null) {
+      player.ship.maxHull     += perks.extraHull;
+      player.ship.currentHull += perks.extraHull;
+      player.ship.scrap       += perks.extraScrap;
+      player.ship.fuel        += perks.extraFuel;
+      player.ship.missiles    += perks.extraMissiles;
+      const reactor = world.get(player.entity, Reactor);
+      if (reactor !== undefined && perks.extraReactor > 0) {
+        reactor.totalPower   += perks.extraReactor;
+        reactor.currentPower += perks.extraReactor;
+      }
+      if (perks.extraCrewSkill > 0) {
+        for (const e of world.query([Crew, Owner])) {
+          if (world.get(e, Owner)?.shipEntity !== player.entity) continue;
+          const c = world.get(e, Crew);
+          if (c !== undefined) {
+            c.skills.piloting = Math.min(2, c.skills.piloting + perks.extraCrewSkill);
+            c.skills.gunnery  = Math.min(2, c.skills.gunnery  + perks.extraCrewSkill);
+            c.skills.repair   = Math.min(2, c.skills.repair   + perks.extraCrewSkill);
+          }
+        }
+      }
+    }
   }
 
   // ── Intro event of the story, if any ──────────────────────────────────────

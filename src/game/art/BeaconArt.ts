@@ -1,7 +1,7 @@
 import { el, g, radialGradient, svgDoc } from '../../engine/svg/Svg';
 
 /** What a beacon on the star map holds, as far as the player knows. */
-export type BeaconKind = 'UNKNOWN' | 'EVENT' | 'COMBAT' | 'STORE' | 'DISTRESS' | 'EXIT' | 'VISITED';
+export type BeaconKind = 'UNKNOWN' | 'EVENT' | 'COMBAT' | 'STORE' | 'DISTRESS' | 'QUEST' | 'EXIT' | 'VISITED';
 
 /** Size of a beacon picture; the beacon is centred in it. */
 export const BEACON_SIZE = 48;
@@ -52,6 +52,9 @@ function mark(kind: BeaconKind, color: string): string {
       return g({},
         el('path', { d: `M${C + 12} ${C - 9} Q${C + 17} ${C} ${C + 12} ${C + 9}`, ...s, 'stroke-width': 1.6 }),
         el('path', { d: `M${C + 16} ${C - 13} Q${C + 23} ${C} ${C + 16} ${C + 13}`, ...s, 'stroke-width': 1.6, 'stroke-opacity': 0.6 }));
+    case 'QUEST':
+      return g({},
+        el('path', { d: `M${C} ${C - 19} L${C + 5} ${C - 13} L${C} ${C - 7} L${C - 5} ${C - 13} Z`, fill: color, stroke: DARK, 'stroke-width': 1 }));
     case 'EXIT':
       return g({},
         el('path', { d: `M${C + 13} ${C - 7} L${C + 19} ${C} L${C + 13} ${C + 7}`, ...s }),

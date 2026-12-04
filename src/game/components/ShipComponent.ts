@@ -8,8 +8,8 @@ export interface ShipComponent extends Component {
   readonly id: string;
   /** Human-readable ship name (e.g. 'Kestrel Cruiser (Type A)'). */
   readonly name: string;
-  /** Maximum hull hit points; game over when currentHull reaches 0. */
-  readonly maxHull: number;
+  /** Maximum hull hit points (base template + optional Fleet Bulkheads perk); game over at 0. */
+  maxHull: number;
   /** Mutable current hull — reduced by enemy fire, repaired by scrap/events. */
   currentHull: number;
   /** Fuel units remaining — consumed when jumping between sectors. */
@@ -22,6 +22,8 @@ export interface ShipComponent extends Component {
   droneParts: number;
   /** Weapon IDs collected as loot but not yet equipped (cargo hold). */
   cargoWeapons: string[];
+  /** Drone schematic IDs installed in the drone bay (max 3; deployed with 'D'). */
+  droneSchematics?: string[];
   /**
    * Current evasion stat (0.0 – 1.0).
    * Recomputed each frame by EvasionSystem (engines, pilot, crew); CloakingSystem adds on top.

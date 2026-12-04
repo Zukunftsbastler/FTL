@@ -22,7 +22,7 @@ export interface StarMapNode {
   readonly y: number;
   label:      string;
   isExit:     boolean;
-  readonly hazard: HazardType | null;
+  hazard:     HazardType | null;
   visibility: NodeVisibility;
   nodeType:   NodeType;
 }

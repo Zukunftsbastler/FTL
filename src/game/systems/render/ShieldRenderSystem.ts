@@ -1,4 +1,5 @@
 import { Time } from '../../../engine/Time';
+import { COLOR, withAlpha } from '../../../engine/ui/Theme';
 import { TILE_SIZE } from '../../constants';
 import { drawSvg } from '../../../engine/svg/DrawSvg';
 import { hullSpecOf } from '../../art/HullStyle';
@@ -68,7 +69,9 @@ export class ShieldRenderSystem {
       if (shield === undefined || faction === undefined || ship === undefined) continue;
 
       const bubbles = Math.floor(shield.currentLayers);
-      if (bubbles < 1) continue;
+      const superHp = shield.superShield ?? 0;
+      const superMax = shield.maxSuperShield ?? 0;
+      if (bubbles < 1 && superHp <= 0) continue;
 
       const rooms: RoomComponent[] = [];
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -108,6 +111,31 @@ export class ShieldRenderSystem {
         drawSvg(this.renderer, `shield:${id}:${drawW}x${drawH}`, () => ({
           svg: buildShieldArt(drawW, drawH, id), width: drawW + SHIELD_ART_PAD * 2, height: drawH + SHIELD_ART_PAD * 2,
         }), cx - drawW / 2 - SHIELD_ART_PAD, cy - drawH / 2 - SHIELD_ART_PAD);
+      }
+      // Emerald Zoltan / Flagship Super-Shield outer barrier & pip bar
+      if (superHp > 0 && superMax > 0) {
+        const extra = Math.max(bubbles, 1) * SHIELD_LAYER_STEP + 5;
+        const rx = (baseW + extra * 2) / 2;
+        const ry = (baseH + extra * 2) / 2;
+        ctx.globalAlpha = Math.min(1, (isFlashing ? 0.95 : 0.72) + pulse);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(COLOR.positive, 0.08);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = COLOR.positive;
+        ctx.stroke();
+
+        // Compact super-shield HP pips centered below the top rim
+        const pipW = 10; const pipH = 5; const gap = 3;
+        const rowW = superMax * pipW + (superMax - 1) * gap;
+        const px0 = Math.round(cx - rowW / 2);
+        const py0 = Math.round(cy - ry - 10);
+        ctx.globalAlpha = 0.92;
+        for (let p = 0; p < superMax; p++) {
+          ctx.fillStyle = p < superHp ? COLOR.positive : withAlpha(COLOR.positive, 0.22);
+          ctx.fillRect(px0 + p * (pipW + gap), py0, pipW, pipH);
+        }
       }
       ctx.restore();
     }

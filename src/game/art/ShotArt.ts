@@ -12,6 +12,8 @@ export const BOLT_H = 16;
 export const ION_SIZE = 24;
 export const MISSILE_W = 34;
 export const MISSILE_H = 14;
+export const FLAK_SIZE = 22;
+export const ASTEROID_SIZE = 28;
 
 /** A laser bolt: a long glowing capsule with a white-hot core, brightest at its head. */
 export function buildBoltArt(faction: FactionComponent['id']): string {
@@ -56,5 +58,38 @@ export function buildMissileArt(faction: FactionComponent['id']): string {
     // Body and nose.
     el('path', { d: `M12 ${cy - 2.6} H27 Q33 ${cy} 27 ${cy + 2.6} H12 Z`, fill: 'url(#body)' }),
     el('rect', { x: 22, y: cy - 2.6, width: 2.2, height: 5.2, fill: band }),
+  );
+}
+
+/** A tumbling flak scrap cluster (two rotation variants). */
+export function buildFlakArt(frame: 0 | 1 = 0): string {
+  const c = FLAK_SIZE / 2;
+  const turn = frame === 0 ? 0 : 90;
+  return svgDoc(FLAK_SIZE, FLAK_SIZE,
+    g({ transform: `rotate(${turn} ${c} ${c})` },
+      el('path', { d: 'M5 6 L11 4 L12 9 L6 10 Z', fill: SHOT_ART.flak, stroke: SHOT_ART.flakDark, 'stroke-width': 1 }),
+      el('path', { d: 'M12 11 L18 9 L19 15 L13 16 Z', fill: SHOT_ART.missileBody, stroke: SHOT_ART.flakDark, 'stroke-width': 1 }),
+      el('path', { d: 'M4 14 L9 12 L10 18 L5 19 Z', fill: SHOT_ART.flakDark, stroke: SHOT_ART.flak, 'stroke-width': 0.8 }),
+      el('circle', { cx: 15, cy: 6, r: 1.5, fill: SHOT_ART.exhaust }),
+    ),
+  );
+}
+
+/** A jagged cratered asteroid boulder with a hot leading rim. */
+export function buildAsteroidArt(frame: 0 | 1 = 0): string {
+  const c = ASTEROID_SIZE / 2;
+  const turn = frame === 0 ? 0 : 60;
+  return svgDoc(ASTEROID_SIZE, ASTEROID_SIZE,
+    el('defs', {}, linearGradient('rock', [[0, SHOT_ART.asteroid], [1, SHOT_ART.asteroidDark]])),
+    g({ transform: `rotate(${turn} ${c} ${c})` },
+      el('path', {
+        d: 'M7 5 L15 3 L23 7 L25 15 L20 23 L11 25 L4 19 L3 11 Z',
+        fill: 'url(#rock)', stroke: SHOT_ART.asteroidDark, 'stroke-width': 1.6, 'stroke-linejoin': 'round',
+      }),
+      el('circle', { cx: 11, cy: 11, r: 3.2, fill: SHOT_ART.asteroidDark, opacity: 0.6 }),
+      el('circle', { cx: 18, cy: 16, r: 2.3, fill: SHOT_ART.asteroidDark, opacity: 0.5 }),
+      el('circle', { cx: 10, cy: 19, r: 1.6, fill: SHOT_ART.asteroidDark, opacity: 0.5 }),
+      el('path', { d: 'M16 4 L23 8 L24 14', fill: 'none', stroke: SHOT_ART.exhaust, 'stroke-width': 1.5, opacity: 0.75, 'stroke-linecap': 'round' }),
+    ),
   );
 }

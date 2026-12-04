@@ -3,7 +3,9 @@ import { ShipFactory } from '../world/ShipFactory';
 import { computeSafeZone, computeShipOrigin, shipFootprint } from './CombatLayout';
 import { hullSpecOf } from '../art/HullStyle';
 import { EnemyScaler } from './EnemyScaler';
-import { findPlayerShip, ownedBy } from './ShipQueries';
+import { FLAGSHIP_ID, buildFlagshipTemplate, flagshipPhaseConfig } from './FinalBattle';
+import { findEnemyShip, findPlayerShip, ownedBy } from './ShipQueries';
+import { Shield } from '../components/ShieldComponent';
 import { Weapon } from '../components/WeaponComponent';
 import { Run } from '../resources/RunState';
 import { Settings } from '../resources/Settings';
@@ -38,19 +40,48 @@ export function startEncounter(
   const player = findPlayerShip(world);
   if (player !== null) player.ship.ftlCharge = 0;
 
-  // Enemy: scale the template to the current sector and place it in its half of the screen.
+  // Enemy: scale normal ships to the current sector; use 3-phase boss config for Rebel Flagship.
+  const run        = world.resource(Run);
   const allShips   = AssetLoader.getJSON<ShipTemplate[]>('ships') ?? [];
   const allWeapons = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
   const rawEnemy   = allShips.find((s) => s.id === enemyTemplateId);
-  const scaled     = rawEnemy !== undefined
-    ? EnemyScaler.scaleEnemy(rawEnemy, world.resource(Run).sectorNumber, allWeapons, world.resource(Settings).difficulty)
-    : undefined;
+  const isFlagship = enemyTemplateId === FLAGSHIP_ID;
+  const scaled     = rawEnemy === undefined ? undefined
+    : isFlagship
+      ? buildFlagshipTemplate(rawEnemy, run.flagshipPhase)
+      : EnemyScaler.scaleEnemy(rawEnemy, run.sectorNumber, allWeapons, world.resource(Settings).difficulty);
   const origin = computeShipOrigin(
     'ENEMY',
     shipFootprint(scaled?.rooms ?? [], hullSpecOf(enemyTemplateId, 'ENEMY')),
     computeSafeZone(canvasSize.width, canvasSize.height),
   );
   ShipFactory.spawnShip(world, enemyTemplateId, origin.x, origin.y, 'ENEMY', scaled);
+
+  // Flagship phase surge timer & Phase 3 Zoltan Super-Shield.
+  if (isFlagship) {
+    const cfg = flagshipPhaseConfig(run.flagshipPhase);
+    run.flagshipSurgeTimer = cfg.surgeInterval;
+    if (cfg.superShield > 0) {
+      const enemy = findEnemyShip(world);
+      const enemyShield = enemy !== null ? world.get(enemy.entity, Shield) : undefined;
+      if (enemyShield !== undefined) {
+        enemyShield.superShield    = cfg.superShield;
+        enemyShield.maxSuperShield = cfg.superShield;
+      }
+    }
+  } else {
+    run.flagshipSurgeTimer = 0;
+  }
+
+  // Player zoltan_shield augment: 5-point energy super-shield at the start of every fight.
+  if (player !== null) {
+    const playerShield = world.get(player.entity, Shield);
+    if (playerShield !== undefined) {
+      const hasZoltan = player.ship.augments.includes('zoltan_shield');
+      playerShield.superShield    = hasZoltan ? 5 : 0;
+      playerShield.maxSuperShield = hasZoltan ? 5 : 0;
+    }
+  }
 
   // Stale targets from the previous fight point at destroyed rooms.
   for (const entity of world.query([Weapon])) {

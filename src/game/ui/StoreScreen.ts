@@ -1,28 +1,68 @@
-import { purchaseBlock } from '../logic/StorePurchase';
+import { AssetLoader } from '../../utils/AssetLoader';
+import {
+  augmentSellPrice, droneSellPrice, purchaseBlock, weaponSellPrice,
+} from '../logic/StorePurchase';
+import { playerWeapons } from '../logic/PlayerWeapons';
 import { findPlayerShip } from '../logic/ShipQueries';
+import { buildLivePlayerShipPreview } from '../logic/PlayerShipPreview';
+import { drawConfiguredShip, type ShipHoverPreview } from '../art/ConfiguredShip';
+import {
+  drawAugmentIcon, drawCrewFigure, drawDrone, drawResourcePack, drawSystemModule, drawWeaponSprite,
+} from '../art/ArtSprites';
+import { chamferedRect, drawPlate } from '../../engine/ui/SvgPlate';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { COLOR, CONTROL, PANEL, SPACE, baselineOffset, font } from '../../engine/ui/Theme';
 import {
-  PILL_GAP, PILL_H,
-  drawButton, drawFooterButton, drawPanel, drawPill, drawResourceTabsRight, drawScreenTitle, inside,
+  drawButton, drawFooterButton, drawPanel, drawResourceTabsRight, drawScreenTitle, inside,
   type Rect,
 } from './PanelWidgets';
+import type { Entity } from '../../engine/Entity';
 import type { IInput } from '../../engine/IInput';
 import type { IRenderer } from '../../engine/IRenderer';
 import type { IWorld } from '../../engine/IWorld';
+import type { AugmentTemplate } from '../data/AugmentTemplate';
+import type { DroneTemplate } from '../data/DroneTemplate';
 import type { StoreInventory, StoreItem } from '../data/StoreInventory';
+import type { SystemType } from '../data/SystemType';
+import type { WeaponTemplate } from '../data/WeaponTemplate';
 
-const PAD = SPACE.md;
+const PAD        = SPACE.md;
 const PRICE_FONT = font('sm', 'semibold');
+const TITLE_FONT = font('sm', 'bold');
+const SUB_FONT   = font('xs');
+const BADGE_FONT = font('xs', 'bold');
+
+const RES_CARD_H  = 46;
+const GEAR_CARD_H = 58;
+const CARD_GAP    = SPACE.xs + 2;
+
+const SYSTEM_BLURB: Partial<Record<SystemType, string>> = {
+  CLOAKING:      '+60% evasion, freezes enemy charge',
+  TELEPORTER:    'Beam crew onto enemy vessels',
+  DRONE_CONTROL: 'Deploy combat & repair drones',
+  MEDBAY:        'Heals crew standing inside',
+  SHIELDS:       'Projects rechargeable shield layers',
+  SENSORS:       'Reveals enemy interiors & crew',
+  DOORS:         'Reinforces & locks bulkheads',
+  HACKING:       'Disrupts enemy systems (1 drone part)',
+};
 
 export type StoreAction =
   | { readonly kind: 'BUY'; readonly itemId: string }
+  | { readonly kind: 'SELL_CARGO_WEAPON'; readonly index: number }
+  | { readonly kind: 'SELL_EQUIPPED_WEAPON'; readonly weaponEntity: Entity }
+  | { readonly kind: 'SELL_DRONE'; readonly index: number }
+  | { readonly kind: 'SELL_AUGMENT'; readonly index: number }
   | { readonly kind: 'LEAVE' };
 
-/** Store: resources, weapons and systems in three panels. Returns BUY or LEAVE. */
+/**
+ * Visual Store screen: live ship bay at top (with hover installation preview) and BUY / SELL
+ * tabs below covering Resources, Weapons, Drones, Systems, Augments, and Crew hiring.
+ */
 export class StoreScreen {
   private readonly renderer: IRenderer;
   private readonly input: IInput;
+  private mode: 'BUY' | 'SELL' = 'BUY';
 
   constructor(renderer: IRenderer, input: IInput) {
     this.renderer = renderer;
@@ -33,7 +73,8 @@ export class StoreScreen {
   draw(world: IWorld, inventory: StoreInventory): StoreAction | null {
     const r = this.renderer;
     const { width, height } = r.getCanvasSize();
-    const ship = findPlayerShip(world)?.ship;
+    const player = findPlayerShip(world);
+    const ship   = player?.ship;
     if (ship === undefined) return { kind: 'LEAVE' };
 
     const mouse   = this.input.getMousePosition();
@@ -41,62 +82,333 @@ export class StoreScreen {
     let action: StoreAction | null = null;
 
     drawScreenTitle(r, 'STORE');
+
+    // BUY / SELL mode tabs right beside the title
+    const buyTab: Rect  = { x: 168, y: 14, w: 78, h: 30 };
+    const sellTab: Rect = { x: 252, y: 14, w: 112, h: 30 };
+    drawButton(r, 'BUY', buyTab, this.mode === 'BUY' ? CONTROL.selected : inside(mouse, buyTab) ? CONTROL.hover : CONTROL.idle);
+    drawButton(r, 'SELL (50%)', sellTab, this.mode === 'SELL' ? CONTROL.selected : inside(mouse, sellTab) ? CONTROL.hover : CONTROL.idle);
+    if (clicked && inside(mouse, buyTab))  this.mode = 'BUY';
+    if (clicked && inside(mouse, sellTab)) this.mode = 'SELL';
+
     drawResourceTabsRight(r, [
       ['SCRAP', String(ship.scrap)], ['FUEL', String(ship.fuel)],
-      ['MISSILE', String(ship.missiles)], ['HULL', `${Math.ceil(ship.currentHull)}/${ship.maxHull}`],
+      ['MISSILE', String(ship.missiles)], ['DRONE', String(ship.droneParts)],
+      ['HULL', `${Math.ceil(ship.currentHull)}/${ship.maxHull}`],
     ], width - 10, 14);
 
-    const PY = 76;
-    const PH = height - PY - 64;
-    const resources = inventory.items.filter((it) => it.category === 'RESOURCE');
-    const weapons   = inventory.items.filter((it) => it.category === 'WEAPON');
-    const systems   = inventory.items.filter((it) => it.category === 'SYSTEM');
+    // ── Layout: upper live ship preview bay + lower 3-column shop floor ──────
+    const BAY_Y = 64;
+    const BAY_H = Math.max(138, Math.min(182, Math.round(height * 0.22)));
+    const PY    = BAY_Y + BAY_H + 10;
+    const PH    = height - PY - 62;
+
+    const resources   = inventory.items.filter((it) => it.category === 'RESOURCE');
+    const gearOffers  = inventory.items.filter((it) => it.category === 'WEAPON' || it.category === 'DRONE');
+    const rightOffers = inventory.items.filter((it) => it.category === 'SYSTEM' || it.category === 'AUGMENT' || it.category === 'CREW');
 
     const LP_X = 10;
-    const LP_W = 210;
-    const CP_W = weapons.length > 0 ? 320 : 0;
-    const CP_X = LP_X + LP_W + (CP_W > 0 ? 8 : 0);
-    const RP_W = systems.length > 0 ? Math.max(200, width - CP_X - CP_W - 18) : 0;
-    const RP_X = CP_X + CP_W + (RP_W > 0 ? 8 : 0);
+    const LP_W = this.mode === 'BUY' ? 278 : Math.round((width - 36) / 3);
+    const remW = width - LP_X - LP_W - 26;
+    const CP_W = this.mode === 'BUY' ? Math.round(remW * 0.50) : LP_W;
+    const CP_X = LP_X + LP_W + 8;
+    const RP_W = Math.max(220, width - CP_X - CP_W - 18);
+    const RP_X = CP_X + CP_W + 8;
 
-    const column = (title: string, items: StoreItem[], x: number, w: number): void => {
-      drawPanel(r, title, x, PY, w, PH);
-      let y = PY + PANEL.headerHeight + SPACE.sm;
-      for (const item of items) {
-        if (this.itemRow(world, item, x, y, w, mouse) && clicked) action = { kind: 'BUY', itemId: item.id };
-        y += PILL_H + PILL_GAP;
+    // Detect hover across BUY cards so the live ship bay previews installations.
+    let hoverPreview: ShipHoverPreview | null = null;
+    if (this.mode === 'BUY') {
+      const detectHover = (items: StoreItem[], x: number, w: number, cardH: number): void => {
+        let y = PY + PANEL.headerHeight + SPACE.sm;
+        for (const item of items) {
+          if (!item.sold && inside(mouse, { x: x + PAD, y, w: w - PAD * 2, h: cardH })) {
+            if (item.category === 'WEAPON' && item.weaponId !== undefined) {
+              hoverPreview = { kind: 'WEAPON', weaponId: item.weaponId };
+            } else if (item.category === 'SYSTEM' && item.systemType !== undefined) {
+              hoverPreview = { kind: 'SYSTEM', systemType: item.systemType };
+            } else if (item.category === 'AUGMENT' && item.augmentId !== undefined) {
+              hoverPreview = { kind: 'AUGMENT', augmentId: item.augmentId };
+            }
+          }
+          y += cardH + CARD_GAP;
+        }
+      };
+      detectHover(gearOffers, CP_X, CP_W, GEAR_CARD_H);
+      detectHover(rightOffers, RP_X, RP_W, GEAR_CARD_H);
+    }
+
+    // ── Live Ship Bay ────────────────────────────────────────────────────────
+    const bayTitle = this.mode === 'SELL'
+      ? 'SELL SURPLUS GEAR FOR 50% SCRAP VALUE'
+      : hoverPreview !== null
+        ? 'YOUR SHIP  ·  INSTALLATION PREVIEW'
+        : 'YOUR SHIP  ·  HOVER WEAPONS, SYSTEMS OR AUGMENTS TO PREVIEW';
+    drawPanel(r, bayTitle, LP_X, BAY_Y, width - 20, BAY_H);
+    const shipSpec = buildLivePlayerShipPreview(world, hoverPreview);
+    if (shipSpec !== null) {
+      const innerY = BAY_Y + PANEL.headerHeight + 6;
+      const innerH = BAY_H - PANEL.headerHeight - 12;
+      const shipAreaW = width - 260;
+      drawConfiguredShip(r, shipSpec, LP_X + shipAreaW / 2 + 10, innerY + innerH / 2, shipAreaW - 40, innerH - 8);
+
+      const infoX = LP_X + shipAreaW + 10;
+      r.drawLine(infoX - 10, innerY, infoX - 10, innerY + innerH, COLOR.divider, 1);
+      r.drawText(`WEAPONS (${shipSpec.weapons.length}/4) · DRONES (${ship.droneSchematics?.length ?? 0}/3)`,
+        infoX, innerY + 13, BADGE_FONT, COLOR.textDim, 'left');
+      shipSpec.weapons.forEach((wId, i) => {
+        drawWeaponSprite(r, wId, 'lit', infoX + (i % 2) * 52, innerY + 20 + Math.floor(i / 2) * 24, 42, 20);
+      });
+      if (ship.augments.length > 0) {
+        r.drawText(`AUGMENTS (${ship.augments.length}/3)`, infoX, innerY + 78, BADGE_FONT, COLOR.textDim, 'left');
+        ship.augments.slice(0, 3).forEach((augId, i) => {
+          drawAugmentIcon(r, augId, infoX + i * 30, innerY + 84, 24);
+        });
       }
-    };
-    column('RESOURCES', resources, LP_X, LP_W);
-    if (CP_W > 0) column('WEAPONS', weapons, CP_X, CP_W);
-    if (RP_W > 0 && RP_X + RP_W <= width) column('SYSTEMS', systems, RP_X, RP_W);
+    }
+
+    const allWeapons  = AssetLoader.getJSON<WeaponTemplate[]>('weapons') ?? [];
+    const allAugments = AssetLoader.getJSON<AugmentTemplate[]>('augments') ?? [];
+    const allDrones   = AssetLoader.getJSON<DroneTemplate[]>('drones') ?? [];
+
+    if (this.mode === 'BUY') {
+      const drawColumn = (title: string, items: StoreItem[], x: number, w: number, cardH: number): void => {
+        drawPanel(r, title, x, PY, w, PH);
+        const effH = items.length > 0 ? Math.min(cardH, Math.max(44, Math.floor((PH - PANEL.headerHeight - 16 - (items.length - 1) * CARD_GAP) / items.length))) : cardH;
+        let y = PY + PANEL.headerHeight + SPACE.sm;
+        for (const item of items) {
+          if (y + effH > PY + PH - 4) break;
+          if (this.itemCard(world, item, x + PAD, y, w - PAD * 2, effH, mouse, allWeapons, allAugments, allDrones) && clicked) {
+            action = { kind: 'BUY', itemId: item.id };
+          }
+          y += effH + CARD_GAP;
+        }
+      };
+
+      drawColumn('RESOURCES', resources, LP_X, LP_W, RES_CARD_H);
+      drawColumn('WEAPONS & DRONES', gearOffers, CP_X, CP_W, GEAR_CARD_H);
+      drawColumn('SYSTEMS, AUGMENTS & CREW', rightOffers, RP_X, RP_W, GEAR_CARD_H);
+    } else {
+      const sellAction = this.drawSellFloor(world, LP_X, LP_W, CP_X, CP_W, RP_X, RP_W, PY, PH, mouse, clicked, allWeapons, allDrones, allAugments);
+      if (sellAction !== null) action = sellAction;
+    }
 
     const leave = drawFooterButton(r, '← Leave Store', mouse);
     if (clicked && inside(mouse, leave)) action = { kind: 'LEAVE' };
     return action;
   }
 
-  /** Draws one item row. Returns true if the mouse is over an enabled BUY button. */
-  private itemRow(world: IWorld, item: StoreItem, x: number, y: number, w: number, mouse: { x: number; y: number }): boolean {
-    const r   = this.renderer;
+  private drawSellFloor(
+    world: IWorld,
+    lx: number, lw: number, cx: number, cw: number, rx: number, rw: number, py: number, ph: number,
+    mouse: { x: number; y: number }, clicked: boolean,
+    allWeapons: readonly WeaponTemplate[], allDrones: readonly DroneTemplate[], allAugments: readonly AugmentTemplate[],
+  ): StoreAction | null {
+    const r = this.renderer;
+    const ship = findPlayerShip(world)?.ship;
+    if (ship === undefined) return null;
+    let action: StoreAction | null = null;
+
+    // Column 1: Cargo & Equipped Weapons
+    drawPanel(r, 'SELL WEAPONS', lx, py, lw, ph);
+    let wy = py + PANEL.headerHeight + SPACE.sm;
+    ship.cargoWeapons.forEach((wId, idx) => {
+      if (wy + 48 > py + ph - 4) return;
+      const name = allWeapons.find((w) => w.id === wId)?.name ?? wId;
+      if (this.sellCard(lx + PAD, wy, lw - PAD * 2, 46, name, 'CARGO', weaponSellPrice(wId), mouse,
+        (ax, ay) => drawWeaponSprite(r, wId, 'lit', ax, ay + 6, 40, 20)) && clicked) {
+        action = { kind: 'SELL_CARGO_WEAPON', index: idx };
+      }
+      wy += 52;
+    });
+    for (const pw of playerWeapons(world)) {
+      if (wy + 48 > py + ph - 4) break;
+      const name = allWeapons.find((w) => w.id === pw.weapon.templateId)?.name ?? pw.weapon.templateId;
+      if (this.sellCard(lx + PAD, wy, lw - PAD * 2, 46, name, 'EQUIPPED', weaponSellPrice(pw.weapon.templateId), mouse,
+        (ax, ay) => drawWeaponSprite(r, pw.weapon.templateId, 'lit', ax, ay + 6, 40, 20)) && clicked) {
+        action = { kind: 'SELL_EQUIPPED_WEAPON', weaponEntity: pw.entity };
+      }
+      wy += 52;
+    }
+
+    // Column 2: Drone Schematics
+    drawPanel(r, 'SELL DRONE SCHEMATICS', cx, py, cw, ph);
+    let dy = py + PANEL.headerHeight + SPACE.sm;
+    const schematics = ship.droneSchematics ?? [];
+    if (schematics.length === 0) {
+      r.drawText('No drone schematics installed.', cx + PAD, dy + 16, SUB_FONT, COLOR.textDim, 'left');
+    } else {
+      schematics.forEach((dId, idx) => {
+        if (dy + 48 > py + ph - 4) return;
+        const tpl = allDrones.find((d) => d.id === dId);
+        const mark: 1 | 2 = dId.endsWith('_2') ? 2 : 1;
+        if (this.sellCard(cx + PAD, dy, cw - PAD * 2, 46, tpl?.name ?? dId, 'DRONE', droneSellPrice(dId), mouse,
+          (ax, ay) => drawDrone(r, tpl?.type ?? 'EXTERNAL_COMBAT', 'PLAYER', ax + 18, ay + 16, 0, mark)) && clicked) {
+          action = { kind: 'SELL_DRONE', index: idx };
+        }
+        dy += 52;
+      });
+    }
+
+    // Column 3: Augments
+    drawPanel(r, 'SELL AUGMENTS', rx, py, rw, ph);
+    let ay = py + PANEL.headerHeight + SPACE.sm;
+    if (ship.augments.length === 0) {
+      r.drawText('No augments installed.', rx + PAD, ay + 16, SUB_FONT, COLOR.textDim, 'left');
+    } else {
+      ship.augments.forEach((augId, idx) => {
+        if (ay + 48 > py + ph - 4) return;
+        const name = allAugments.find((a) => a.id === augId)?.name ?? augId;
+        if (this.sellCard(rx + PAD, ay, rw - PAD * 2, 46, name, 'AUGMENT', augmentSellPrice(augId), mouse,
+          (ix, iy) => drawAugmentIcon(r, augId, ix + 4, iy + 2, 28)) && clicked) {
+          action = { kind: 'SELL_AUGMENT', index: idx };
+        }
+        ay += 52;
+      });
+    }
+    return action;
+  }
+
+  private sellCard(
+    x: number, y: number, w: number, h: number, label: string, tag: string, refund: number,
+    mouse: { x: number; y: number }, drawIcon: (ax: number, ay: number) => void,
+  ): boolean {
+    const r = this.renderer;
     const ctx = r.getContext();
-    const button: Rect = { x: x + w - PAD - 44, y: y + 2, w: 42, h: 20 };
+    const hovered = inside(mouse, { x, y, w, h });
+    drawPlate(ctx, chamferedRect(x, y, w, h, { tl: 6, br: 6 }), {
+      radius: 2, border: hovered ? COLOR.warning : COLOR.border, borderWidth: 1,
+      fillTop: hovered ? COLOR.insetHover : COLOR.inset, fillBottom: COLOR.inset, shadow: false,
+    });
+    drawIcon(x + 8, y + 7);
+    const btn: Rect = { x: x + w - 82, y: y + Math.round((h - 24) / 2), w: 74, h: 24 };
+    drawButton(r, `SELL +${refund}⚙`, btn, inside(mouse, btn) ? CONTROL.selected : CONTROL.danger);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 54, y + 2, Math.max(20, btn.x - (x + 60)), h - 4);
+    ctx.clip();
+    r.drawText(label, x + 54, y + 18, TITLE_FONT, COLOR.text, 'left');
+    r.drawText(tag, x + 54, y + 34, SUB_FONT, COLOR.textMuted, 'left');
+    ctx.restore();
+    return inside(mouse, btn);
+  }
+
+  /** Draws one illustrated BUY product card. Returns true if mouse is over its active BUY button. */
+  private itemCard(
+    world: IWorld, item: StoreItem, x: number, y: number, w: number, h: number,
+    mouse: { x: number; y: number }, allWeapons: readonly WeaponTemplate[],
+    allAugments: readonly AugmentTemplate[], allDrones: readonly DroneTemplate[],
+  ): boolean {
+    const r = this.renderer;
+    const ctx = r.getContext();
+    const hovered = !item.sold && inside(mouse, { x, y, w, h });
+    const block   = purchaseBlock(world, item);
+
+    drawPlate(ctx, chamferedRect(x, y, w, h, { tl: 6, br: 6 }), {
+      radius: 2,
+      border: item.sold ? COLOR.divider : hovered ? COLOR.accent : COLOR.border,
+      borderWidth: 1,
+      fillTop: hovered ? COLOR.insetHover : COLOR.inset,
+      fillBottom: COLOR.inset,
+      shadow: false,
+    });
+
+    const isWeapon = item.category === 'WEAPON' && item.weaponId !== undefined;
+    const artW = isWeapon ? 52 : 34;
+    const artH = isWeapon ? 26 : 34;
+    const artX = x + 8;
+    const artY = y + Math.round((h - artH) / 2);
+
+    r.drawRect(artX - 2, artY - 2, artW + 4, artH + 4, COLOR.panelBottom, true);
+    r.drawRect(artX - 2, artY - 2, artW + 4, artH + 4, COLOR.divider, false);
+
+    if (item.category === 'RESOURCE' && item.resourceType !== undefined) {
+      drawResourcePack(r, item.resourceType, item.resourceAmount ?? 1, artX + 1, artY + 1, 32);
+    } else if (isWeapon && item.weaponId !== undefined) {
+      drawWeaponSprite(r, item.weaponId, item.sold ? 'off' : hovered ? 'ready' : 'lit', artX, artY, artW, artH);
+    } else if (item.category === 'SYSTEM' && item.systemType !== undefined) {
+      drawSystemModule(r, item.systemType, artX + 1, artY + 1, 32);
+    } else if (item.category === 'AUGMENT' && item.augmentId !== undefined) {
+      drawAugmentIcon(r, item.augmentId, artX + 1, artY + 1, 32);
+    } else if (item.category === 'DRONE' && item.droneId !== undefined) {
+      const tpl = allDrones.find((d) => d.id === item.droneId);
+      const mark: 1 | 2 = item.droneId.endsWith('_2') ? 2 : 1;
+      drawDrone(r, tpl?.type ?? 'EXTERNAL_COMBAT', 'PLAYER', artX + 17, artY + 17, 0, mark);
+    } else if (item.category === 'CREW' && item.crewRace !== undefined) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(artX, artY, artW, artH);
+      ctx.clip();
+      drawCrewFigure(r, item.crewRace, 'PLAYER', 0, artX + artW / 2, artY + 54, 1.25);
+      ctx.restore();
+    }
+
+    const btnW = 50;
+    const btnH = 24;
+    const button: Rect = { x: x + w - 8 - btnW, y: y + Math.round((h - btnH) / 2), w: btnW, h: btnH };
+    const textX = artX + artW + 10;
+
     if (item.sold) {
-      drawPill(r, item.label, x + PAD, y, button.x - SPACE.sm - x - PAD, 'muted');
-      r.drawText('SOLD', button.x + button.w, y + PILL_H / 2 + baselineOffset('xs'), font('xs', 'bold'), COLOR.textDim, 'right');
+      r.drawText(item.label, textX, y + h / 2 + baselineOffset('sm'), TITLE_FONT, COLOR.textDim, 'left');
+      r.drawText('SOLD', button.x + button.w, y + h / 2 + baselineOffset('xs'), BADGE_FONT, COLOR.textDim, 'right');
       return false;
     }
 
-    const block = purchaseBlock(world, item);
     const priceLabel = `${item.price}⚙`;
     const priceW = r.measureText(priceLabel, PRICE_FONT) + SPACE.sm * 2;
     const priceX = button.x - SPACE.xs - priceW;
-    drawPill(r, item.label, x + PAD, y, priceX - SPACE.xs - x - PAD);
-    UIRenderer.drawPill(ctx, priceX, y + 2, priceW, 20, block === 'SCRAP' ? CONTROL.danger.fill : COLOR.inset);
-    r.drawText(priceLabel, priceX + SPACE.sm, y + PILL_H / 2 + baselineOffset('sm'), PRICE_FONT,
+    const priceY = y + Math.round((h - 22) / 2);
+
+    UIRenderer.drawPill(ctx, priceX, priceY, priceW, 22, block === 'SCRAP' ? CONTROL.danger.fill : COLOR.panelBottom);
+    r.drawText(priceLabel, priceX + SPACE.sm, priceY + 11 + baselineOffset('sm'), PRICE_FONT,
       block === 'SCRAP' ? COLOR.danger : COLOR.scrap, 'left');
 
-    drawButton(r, block === 'NO_ROOM' ? 'FULL' : 'BUY', button, block === null ? CONTROL.confirm : CONTROL.disabled);
+    const isFull = block === 'NO_ROOM' || block === 'FULL_AUGMENTS' || block === 'FULL_CREW' || block === 'FULL_DRONES';
+    drawButton(r, isFull ? 'FULL' : 'BUY', button,
+      block === null ? (inside(mouse, button) ? CONTROL.selected : CONTROL.confirm) : CONTROL.disabled);
+
+    const textMaxW = Math.max(20, priceX - textX - 8);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(textX, y + 2, textMaxW, h - 4);
+    ctx.clip();
+
+    const subtitle = this.itemSubtitle(item, allWeapons, allAugments, allDrones);
+    if (subtitle === '') {
+      r.drawText(item.label, textX, y + h / 2 + baselineOffset('sm'), TITLE_FONT, COLOR.text, 'left');
+    } else {
+      r.drawText(item.label, textX, y + Math.round(h * 0.39), TITLE_FONT, COLOR.text, 'left');
+      r.drawText(subtitle, textX, y + Math.round(h * 0.74), SUB_FONT, COLOR.textMuted, 'left');
+    }
+    ctx.restore();
+
     return block === null && inside(mouse, button);
+  }
+
+  private itemSubtitle(
+    item: StoreItem, allWeapons: readonly WeaponTemplate[],
+    allAugments: readonly AugmentTemplate[], allDrones: readonly DroneTemplate[],
+  ): string {
+    if (item.category === 'WEAPON' && item.weaponId !== undefined) {
+      const tpl = allWeapons.find((w) => w.id === item.weaponId);
+      if (tpl === undefined) return '';
+      const dmg = tpl.damage.ion > 0 ? `${tpl.damage.ion} ION` : `${tpl.projectiles}×${tpl.damage.hull} DMG`;
+      const msl = tpl.missileCost > 0 ? ` · ${tpl.missileCost} MSL` : '';
+      return `${tpl.type} · ${tpl.powerCost}⚡ · ${dmg} · ${tpl.cooldown}s${msl}`;
+    }
+    if (item.category === 'DRONE' && item.droneId !== undefined) {
+      const tpl = allDrones.find((d) => d.id === item.droneId);
+      return tpl !== undefined ? `DRONE · ${tpl.powerCost}⚡ · ${tpl.description}` : 'Drone schematic';
+    }
+    if (item.category === 'CREW' && item.crewRace !== undefined) {
+      return `CREW · ${item.crewRace} ${item.crewClass ?? ''}`;
+    }
+    if (item.category === 'SYSTEM' && item.systemType !== undefined) {
+      return SYSTEM_BLURB[item.systemType] ?? 'Ship system module';
+    }
+    if (item.category === 'AUGMENT' && item.augmentId !== undefined) {
+      const tpl = allAugments.find((a) => a.id === item.augmentId);
+      return tpl !== undefined ? `AUGMENT · ${tpl.description}` : 'Ship augmentation';
+    }
+    return '';
   }
 }

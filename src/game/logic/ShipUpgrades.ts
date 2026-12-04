@@ -2,6 +2,7 @@ import { syncCapacity } from './SystemDamage';
 import { Reactor, type ReactorComponent } from '../components/ReactorComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
 import { REACTOR_MAX_POWER, SYSTEM_UPGRADE_COSTS, reactorUpgradeCostAt } from '../data/SystemUpgrades';
+import { Run } from '../resources/RunState';
 import { findPlayerShip, ownedBy } from './ShipQueries';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
@@ -30,6 +31,7 @@ export function upgradeSystem(world: IWorld, systemEntity: Entity): boolean {
   player.ship.scrap -= cost;
   sys.level += 1;
   syncCapacity(world, systemEntity);
+  world.resource(Run).stats.upgradesBought += 1;
   return true;
 }
 
@@ -42,5 +44,6 @@ export function upgradeReactor(world: IWorld): boolean {
   player.ship.scrap    -= cost;
   reactor.totalPower   += 1;
   reactor.currentPower += 1;
+  world.resource(Run).stats.upgradesBought += 1;
   return true;
 }

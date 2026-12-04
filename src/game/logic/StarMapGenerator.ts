@@ -25,37 +25,52 @@ export function pickRandomSector(rng: () => number = Math.random): SectorTemplat
 }
 
 /**
- * Generates the beacon map of one sector for a canvas of `width` × `height`.
+ * Generates a branching, multi-lane beacon map for one sector (`width` × `height`).
  *
- * Guarantees: 16–22 beacons, START far left (visited), EXIT far right (visible); ids grow
- * left to right and consecutive beacons are connected (a path START → EXIT always exists);
- * extra edges never cross; START has at least two connections; 1–5 stores, one of them among
- * the last three beacons before the EXIT; distress beacons are visible from the start.
+ * Guarantees:
+ * - 16–22 beacons arranged in 5–6 columns × 2–4 vertical lanes (upper / middle / lower routes)
+ * - START far left (visited, ≥ 2 opening branches), EXIT far right (visible)
+ * - Connected planar graph (no crossing edges among non-START edges; START → EXIT always reachable)
+ * - 1 contiguous Nebula cluster (2–4 beacons where the rebel fleet slows to 50%)
+ * - 1–5 stores, one among the last three beacons before the EXIT; distress calls visible from start.
  */
 export function generateStarMap(
   sector: SectorTemplate | null, width: number, height: number, rng: () => number = Math.random,
 ): StarMap {
   const hazardChance  = sector?.hazardChance  ?? 0.15;
   const hostileChance = sector?.hostileChance ?? 0.25;
-  const n          = 16 + Math.floor(rng() * 7);
-  const maxJump    = Math.min(Math.round(width / 6), 260);
-  const usableW    = width - 2 * MARGIN_X;
-  const usableH    = height - MARGIN_TOP - MARGIN_BOT;
-  const slotW      = usableW / (n - 1);
+  const n             = 16 + Math.floor(rng() * 7); // 16..22
+  const innerCount    = n - 2;
+  const usableW       = width - 2 * MARGIN_X;
+  const usableH       = height - MARGIN_TOP - MARGIN_BOT;
+
+  // Arrange intermediate beacons into 5–6 distinct columns with 2–4 vertical lane slots each.
+  const cols = innerCount >= 18 ? 6 : 5;
+  const colCounts = Array.from({ length: cols }, (_, c) =>
+    Math.floor(innerCount / cols) + (c < innerCount % cols ? 1 : 0),
+  );
+  const colW = usableW / (cols + 1);
 
   const nodes: StarMapNode[] = [];
   nodes.push(beacon(MARGIN_X, Math.round(height / 2), null, 'EVENT'));
-  for (let i = 1; i < n - 1; i++) {
-    const jitter = (rng() - 0.5) * slotW * 0.7;
-    const x = Math.round(Math.max(MARGIN_X + 20, Math.min(width - MARGIN_X - 20, MARGIN_X + (i / (n - 1)) * usableW + jitter)));
-    const y = Math.round(MARGIN_TOP + rng() * usableH);
-    const hazard: HazardType | null = rng() < hazardChance ? HAZARD_TYPES[Math.floor(rng() * HAZARD_TYPES.length)] : null;
-    const r = rng();
-    const type: NodeType = r < hostileChance ? 'COMBAT'
-      : r < hostileChance + STORE_CHANCE ? 'STORE'
-      : r < hostileChance + STORE_CHANCE + DISTRESS_CHANCE ? 'DISTRESS'
-      : 'EVENT';
-    nodes.push(beacon(x, y, hazard, type));
+
+  for (let c = 0; c < cols; c++) {
+    const k = colCounts[c];
+    const baseX = MARGIN_X + (c + 1) * colW;
+    const laneH = usableH / Math.max(1, k);
+    for (let lane = 0; lane < k; lane++) {
+      const jx = (rng() - 0.5) * colW * 0.42;
+      const jy = (rng() - 0.5) * laneH * 0.45;
+      const x  = Math.round(Math.max(MARGIN_X + 32, Math.min(width - MARGIN_X - 32, baseX + jx)));
+      const y  = Math.round(Math.max(MARGIN_TOP, Math.min(height - MARGIN_BOT, MARGIN_TOP + (lane + 0.5) * laneH + jy)));
+      const hazard: HazardType | null = rng() < hazardChance ? HAZARD_TYPES[Math.floor(rng() * HAZARD_TYPES.length)] : null;
+      const r = rng();
+      const type: NodeType = r < hostileChance ? 'COMBAT'
+        : r < hostileChance + STORE_CHANCE ? 'STORE'
+        : r < hostileChance + STORE_CHANCE + DISTRESS_CHANCE ? 'DISTRESS'
+        : 'EVENT';
+      nodes.push(beacon(x, y, hazard, type));
+    }
   }
   nodes.push(beacon(width - MARGIN_X, Math.round(height / 2), null, 'EVENT'));
 
@@ -64,26 +79,44 @@ export function generateStarMap(
   nodes.forEach((node, i) => {
     node.id    = i;
     node.label = `Beacon ${i}`;
-    // Distress calls are broadcast: always visible.
     node.visibility = node.nodeType === 'DISTRESS' ? 'VISIBLE' : 'HIDDEN';
   });
   const start = nodes[0];
   const exit  = nodes[n - 1];
-  start.label = 'START'; start.visibility = 'VISITED'; start.nodeType = 'EVENT';
-  exit.visibility = 'VISIBLE'; exit.isExit = true;
-  // In the last sector the flagship waits at the exit (logic/FinalBattle).
+  start.label = 'START'; start.visibility = 'VISITED'; start.nodeType = 'EVENT'; start.hazard = null;
+  exit.visibility = 'VISIBLE'; exit.isExit = true; exit.hazard = null;
   exit.label    = sector?.type === 'BOSS' ? 'FLAGSHIP' : 'EXIT';
   exit.nodeType = sector?.type === 'BOSS' ? 'COMBAT' : 'EVENT';
 
   placeStores(nodes.slice(1, n - 1), rng);
+  seedNebulaCluster(nodes.slice(1, n - 1), sector?.type === 'NEBULA', rng);
 
-  const map: StarMap = { sector, nodes, edges: buildEdges(nodes, maxJump, rng), currentNodeId: 0, rebelFleetX: REBEL_START_X };
+  const maxJump = Math.min(Math.round(width / 4.2), 320);
+  const map: StarMap = {
+    sector, nodes, edges: buildBranchingEdges(nodes, maxJump, rng),
+    currentNodeId: 0, rebelFleetX: REBEL_START_X,
+  };
   revealAdjacent(map, 0);
   return map;
 }
 
 function beacon(x: number, y: number, hazard: HazardType | null, nodeType: NodeType): StarMapNode {
   return { id: 0, x, y, label: '', isExit: false, hazard, visibility: 'HIDDEN', nodeType };
+}
+
+/** Seeds a contiguous 2–4 beacon Nebula cluster (more in NEBULA sectors) as a fleet-slowdown route. */
+function seedNebulaCluster(intermediate: StarMapNode[], isNebulaSector: boolean, rng: () => number): void {
+  if (intermediate.length < 4) return;
+  const seed = intermediate[Math.floor(rng() * intermediate.length)];
+  const clusterSize = isNebulaSector ? 5 : (2 + Math.floor(rng() * 3));
+  const byDist = [...intermediate]
+    .sort((a, b) => ((a.x - seed.x) ** 2 + (a.y - seed.y) ** 2) - ((b.x - seed.x) ** 2 + (b.y - seed.y) ** 2));
+  for (let i = 0; i < Math.min(clusterSize, byDist.length); i++) {
+    const node = byDist[i];
+    if (node.hazard === null) {
+      node.hazard = rng() < 0.25 ? 'ION_STORM' : 'NEBULA';
+    }
+  }
 }
 
 /** At least one store, one among the last three beacons, at most MAX_STORES. */
@@ -101,53 +134,125 @@ function placeStores(intermediate: StarMapNode[], rng: () => number): void {
   if (!nearExit.some((node) => node.nodeType === 'STORE')) makeStore(nearExit);
   while (stores.length > MAX_STORES) {
     const idx = Math.floor(rng() * stores.length);
-    // Keep the store near the exit.
     if (nearExit.includes(stores[idx]) && nearExit.filter((s) => s.nodeType === 'STORE').length === 1) continue;
     stores[idx].nodeType = 'EVENT';
     stores.splice(idx, 1);
   }
 }
 
-/** Spine (consecutive beacons) plus random non-crossing edges within jump range. */
-function buildEdges(nodes: StarMapNode[], maxJump: number, rng: () => number): Array<[number, number]> {
+/**
+ * Builds a planar branching multi-lane graph (distinct upper / middle / lower routes +
+ * cross-lane bridges) without edge crossings among non-START edges.
+ */
+function buildBranchingEdges(nodes: StarMapNode[], maxJump: number, rng: () => number): Array<[number, number]> {
+  const n     = nodes.length;
   const edges: Array<[number, number]> = [];
   const keys  = new Set<string>();
-  const add = (a: number, b: number): void => {
+  const deg   = new Array<number>(n).fill(0);
+
+  const dist2 = (a: number, b: number): number =>
+    (nodes[a].x - nodes[b].x) ** 2 + (nodes[a].y - nodes[b].y) ** 2;
+  const crossesAny = (a: number, b: number): boolean =>
+    edges.some(([c, d]) => edgesCross(nodes, a, b, c, d));
+
+  const tryAdd = (a: number, b: number, allowCross = false): boolean => {
     const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
-    if (a === b || keys.has(key)) return;
+    if (a === b || keys.has(key)) return false;
+    if (!allowCross && crossesAny(a, b)) return false;
     keys.add(key);
     edges.push([a, b]);
+    deg[a] += 1;
+    deg[b] += 1;
+    return true;
   };
-  const crossesAny = (a: number, b: number): boolean => edges.some(([c, d]) => edgesCross(nodes, a, b, c, d));
-  const n = nodes.length;
 
-  for (let i = 0; i < n - 1; i++) add(i, i + 1);
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 2; j < n; j++) {
-      const dx = nodes[i].x - nodes[j].x;
-      const dy = nodes[i].y - nodes[j].y;
-      if (dx * dx + dy * dy > maxJump * maxJump) continue;
-      if (rng() > 0.55) continue; // ~45 % when in range
-      if (!crossesAny(i, j)) add(i, j);
+  // 1. Connect each node forward to its 1–2 closest non-crossing rightward neighbours (forms clean lanes).
+  const maxD2 = maxJump * maxJump;
+  for (let i = 0; i < n - 1; i++) {
+    const forward = nodes
+      .slice(i + 1)
+      .filter((t) => t.x > nodes[i].x + 25 && dist2(i, t.id) <= maxD2)
+      .sort((a, b) => dist2(i, a.id) - dist2(i, b.id));
+    const want = i === 0 ? 3 : (rng() < 0.55 ? 2 : 1);
+    let added = 0;
+    for (const target of forward) {
+      if (added >= want) break;
+      if (tryAdd(i, target.id)) added += 1;
     }
   }
 
-  // START needs a second connection: the nearest beacon that doesn't cross, else the nearest.
-  const startDegree = (): number => edges.filter(([a, b]) => a === 0 || b === 0).length;
-  if (startDegree() < 2) {
-    const byDistance = nodes.slice(2)
-      .map((node) => ({ id: node.id, d2: (node.x - nodes[0].x) ** 2 + (node.y - nodes[0].y) ** 2 }))
-      .sort((a, b) => a.d2 - b.d2);
-    const planar = byDistance.find((c) => !crossesAny(0, c.id));
-    const pick   = planar ?? byDistance[0];
-    if (pick !== undefined) add(0, pick.id);
+  // 2. Connect EXIT backward to 2–3 nearest nodes so multiple lanes converge on EXIT.
+  const nearExit = nodes
+    .slice(1, n - 1)
+    .sort((a, b) => dist2(n - 1, a.id) - dist2(n - 1, b.id));
+  let exitAdded = deg[n - 1];
+  for (const cand of nearExit) {
+    if (exitAdded >= 3) break;
+    if (tryAdd(cand.id, n - 1)) exitAdded += 1;
   }
+
+  // 3. Add occasional vertical lane-switch bridges (keeps strategy rich without turning into spaghetti).
+  for (let i = 1; i < n - 1; i++) {
+    for (let j = i + 1; j < n - 1; j++) {
+      if (deg[i] >= 4 || deg[j] >= 4) continue;
+      const dx = Math.abs(nodes[i].x - nodes[j].x);
+      if (dx < 90 && dist2(i, j) <= maxD2 * 0.75 && rng() < 0.35) {
+        tryAdd(i, j);
+      }
+    }
+  }
+
+  // 4. Guarantee full graph connectivity (connect any isolated component via shortest non-crossing edge).
+  const componentOf = (startId: number): Set<number> => {
+    const seen = new Set<number>([startId]);
+    const q = [startId];
+    while (q.length > 0) {
+      const u = q.shift()!;
+      for (const [a, b] of edges) {
+        const v = a === u ? b : b === u ? a : -1;
+        if (v !== -1 && !seen.has(v)) { seen.add(v); q.push(v); }
+      }
+    }
+    return seen;
+  };
+
+  for (let safety = 0; safety < n; safety++) {
+    const comp = componentOf(0);
+    if (comp.size === n) break;
+    let bestPair: [number, number] | null = null;
+    let bestD2 = Infinity;
+    for (const u of comp) {
+      for (let v = 0; v < n; v++) {
+        if (comp.has(v)) continue;
+        const d = dist2(u, v);
+        if (d < bestD2 && !crossesAny(u, v)) { bestD2 = d; bestPair = [u, v]; }
+      }
+    }
+    if (bestPair !== null) {
+      tryAdd(bestPair[0], bestPair[1]);
+    } else {
+      // Fallback: connect via START if strictly needed
+      const unreached = Array.from({ length: n }, (_, k) => k).find((k) => !comp.has(k));
+      if (unreached !== undefined) tryAdd(0, unreached, true);
+    }
+  }
+
+  // 5. Ensure START has at least 2 opening connections.
+  if (deg[0] < 2) {
+    const byDist = nodes.slice(1)
+      .map((node) => ({ id: node.id, d2: dist2(0, node.id) }))
+      .sort((a, b) => a.d2 - b.d2);
+    for (const c of byDist) {
+      if (deg[0] >= 2) break;
+      if (!tryAdd(0, c.id)) tryAdd(0, c.id, true);
+    }
+  }
+
   return edges;
 }
 
 // ── Segment intersection ─────────────────────────────────────────────────────
 
-/** Edges sharing an endpoint never count as crossing. */
 function edgesCross(nodes: StarMapNode[], a: number, b: number, c: number, d: number): boolean {
   if (a === c || a === d || b === c || b === d) return false;
   return segmentsIntersect(nodes[a], nodes[b], nodes[c], nodes[d]);
@@ -155,12 +260,10 @@ function edgesCross(nodes: StarMapNode[], a: number, b: number, c: number, d: nu
 
 type P = { readonly x: number; readonly y: number };
 
-/** Signed area of (a, b, c): > 0 counter-clockwise, < 0 clockwise, 0 collinear. */
 function orient(a: P, b: P, c: P): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
-/** For collinear p, q, r: true if q lies on segment pr. */
 function onSegment(p: P, q: P, r: P): boolean {
   return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x)
       && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y);

@@ -14,6 +14,28 @@ export interface HullMargins {
   readonly bottom: number;
 }
 
+/** One external weapon mount bracket in the nose-right frame. */
+export interface HullMount {
+  readonly x: number;
+  readonly y: number;
+  /** -1 = dorsal (top edge), +1 = ventral (bottom edge). */
+  readonly dir: 1 | -1;
+}
+
+/** One weapon hardpoint in screen/world pixels for a ship positioned at grid origin (originX, originY). */
+export interface WorldHardpoint {
+  /** Mount anchor point on the hull edge. */
+  readonly x: number;
+  readonly y: number;
+  /** Tip of the weapon barrel where projectiles/beams spawn. */
+  readonly muzzleX: number;
+  readonly muzzleY: number;
+  /** -1 = top hull edge, +1 = bottom hull edge. */
+  readonly dir: 1 | -1;
+  /** +1 = pointing right (player), -1 = pointing left (enemy). */
+  readonly facing: 1 | -1;
+}
+
 /** An engine pod: rectangle and centre line, in the nose-right frame. */
 export interface HullPod { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly cy: number }
 
@@ -31,7 +53,8 @@ export interface HullGeometry {
   readonly fins: ReadonlyArray<readonly Pt[]>;
   readonly spikes: ReadonlyArray<readonly Pt[]>;
   readonly pods: readonly HullPod[];
-  readonly mounts: ReadonlyArray<{ readonly x: number; readonly y: number; readonly dir: 1 | -1 }>;
+  /** Four weapon hardpoints (slots 0–3: front-top, front-bottom, mid-top, mid-bottom). */
+  readonly mounts: readonly HullMount[];
   /** Hull top/bottom edge per column, nose-right order. */
   readonly edges: ReadonlyArray<{ readonly top: number; readonly bot: number }>;
   readonly frontX: number;
@@ -151,13 +174,21 @@ export function hullGeometry(rooms: readonly HullRoom[], spec: HullSpec): HullGe
     return { x: rearX - podLen + 8, y: cy - podH / 2, w: podLen, h: podH, cy };
   });
 
-  // Weapon mounts on the hull edge above and below the weapons room.
-  const weapons = rooms.find((r) => r.system === 'WEAPONS');
-  const mounts: Array<{ x: number; y: number; dir: 1 | -1 }> = [];
-  if (weapons !== undefined) {
-    const centre = noseRight ? weapons.x + weapons.width / 2 : W - (weapons.x + weapons.width / 2);
-    const c = col(Math.floor(centre));
-    mounts.push({ x: centre * T, y: c.top, dir: -1 }, { x: centre * T, y: c.bot, dir: 1 });
+  // Four weapon hardpoints along the hull edges (front pair, then mid pair) for MAX_WEAPONS = 4.
+  const mounts: HullMount[] = [];
+  const frontColIdx = Math.max(0, Math.min(W - 1, Math.round((W - 1) * 0.78)));
+  const midColIdx   = Math.max(0, Math.min(W - 1, Math.round((W - 1) * 0.38)));
+  const pairCols    = frontColIdx === midColIdx ? [frontColIdx] : [frontColIdx, midColIdx];
+  for (const ci of pairCols) {
+    const c = col(ci);
+    const mx = (ci + 0.5) * T;
+    mounts.push({ x: mx, y: c.top, dir: -1 }, { x: mx, y: c.bot, dir: 1 });
+  }
+  // Short ships (1-2 cols) still get 4 distinct slots by offsetting the second pair slightly aft.
+  while (mounts.length < 4) {
+    const c = col(0);
+    const mx = Math.max(8, T * 0.25);
+    mounts.push({ x: mx, y: c.top, dir: -1 }, { x: mx, y: c.bot, dir: 1 });
   }
 
   const xs = [...outline.map((q) => q.x), ...fins.flat().map((q) => q.x), ...pods.map((q) => q.x)];
@@ -187,4 +218,37 @@ export function hullMargins(rooms: readonly HullRoom[], spec: HullSpec): HullMar
     top:    -g.bounds.minY,
     bottom: g.bounds.maxY - gridH,
   };
+}
+
+/** Barrel reach forward from a hardpoint bracket to its muzzle tip (px). */
+export const HARDPOINT_MUZZLE_REACH = 26;
+/** Vertical offset from the hull edge to the centreline of a mounted weapon (px). */
+export const HARDPOINT_OFFSET_Y = 7;
+
+/**
+ * Screen/world coordinates of a ship's 4 weapon hardpoints, given grid tile (0,0) at (originX, originY).
+ * Shared by `WeaponMountRenderSystem`, `ConfiguredShip` previews, and `CombatSystem` muzzle origins.
+ */
+export function shipHardpoints(
+  rooms: readonly HullRoom[],
+  spec: HullSpec,
+  originX: number,
+  originY: number,
+): WorldHardpoint[] {
+  const geo = hullGeometry(rooms, spec);
+  const gridW = geo.cols * T;
+  const facing: 1 | -1 = geo.noseRight ? 1 : -1;
+  return geo.mounts.map((m) => {
+    const x = geo.noseRight ? originX + m.x : originX + gridW - m.x;
+    const y = originY + m.y;
+    const cy = y + m.dir * HARDPOINT_OFFSET_Y;
+    return {
+      x,
+      y,
+      muzzleX: x + facing * HARDPOINT_MUZZLE_REACH,
+      muzzleY: cy,
+      dir: m.dir,
+      facing,
+    };
+  });
 }

@@ -1,3 +1,7 @@
+import { Time } from '../../engine/Time';
+import { TILE_SIZE } from '../constants';
+import { WeaponFired } from '../events/WeaponFiredEvent';
+import { FLAGSHIP_ID, flagshipPhaseConfig } from '../logic/FinalBattle';
 import { roomAt } from '../logic/ShipRooms';
 import { repowerShip } from '../logic/ShipPowerPlan';
 import { Boarder } from '../components/BoarderComponent';
@@ -6,9 +10,11 @@ import { Oxygen } from '../components/OxygenComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Pathfinding, type PathfindingComponent } from '../components/PathfindingComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
+import type { ProjectileComponent } from '../components/ProjectileComponent';
 import { Room } from '../components/RoomComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
+import { Run } from '../resources/RunState';
 import { crewFaction, ownedBy, findPlayerShip, findEnemyShip } from '../logic/ShipQueries';
 import { findCrewPath } from '../logic/ShipPaths';
 import type { IWorld } from '../../engine/IWorld';
@@ -57,6 +63,50 @@ export class EnemyAISystem {
 
     // ── 4. Enemy crew AI ────────────────────────────────────────────────────
     this.runCrewAI(world, enemyShipEntity);
+
+    // ── 5. Rebel Flagship Phase 2 (Drone Surge) & Phase 3 (Power Surge) ─────
+    this.runFlagshipSurge(world, enemyShipEntity, playerShipEntity);
+  }
+
+  private runFlagshipSurge(world: IWorld, enemyShipEntity: number, playerShipEntity: number): void {
+    const enemy = findEnemyShip(world);
+    if (enemy === null || enemy.ship.id !== FLAGSHIP_ID) return;
+    const run = world.resource(Run);
+    const cfg = flagshipPhaseConfig(run.flagshipPhase);
+    if (cfg.surgeInterval <= 0 || cfg.surgeShots <= 0) return;
+
+    run.flagshipSurgeTimer -= Time.deltaTime;
+    if (run.flagshipSurgeTimer > 0) return;
+    run.flagshipSurgeTimer = cfg.surgeInterval;
+
+    // Pick origin near enemy ship nose and fire a multi-shot laser burst at random player rooms.
+    const enemyRooms = ownedBy(world, enemyShipEntity, [Room, Position]);
+    const playerRooms = ownedBy(world, playerShipEntity, [Room, Position]);
+    if (enemyRooms.length === 0 || playerRooms.length === 0) return;
+    const srcPos = world.get(enemyRooms[0], Position)!;
+    const ox = srcPos.x;
+    const oy = srcPos.y + TILE_SIZE;
+
+    for (let i = 0; i < cfg.surgeShots; i++) {
+      const targetEntity = playerRooms[Math.floor(Math.random() * playerRooms.length)];
+      const tr = world.get(targetEntity, Room)!;
+      const tp = world.get(targetEntity, Position)!;
+      const tx = tp.x + (tr.width * TILE_SIZE) / 2;
+      const ty = tp.y + (tr.height * TILE_SIZE) / 2;
+      const projE = world.createEntity();
+      const proj: ProjectileComponent = {
+        _type: 'Projectile', originX: ox, originY: oy + (i - cfg.surgeShots / 2) * 14,
+        targetX: tx, targetY: ty, speed: 540, damage: 1,
+        targetRoomEntity: targetEntity, isEnemyOrigin: true,
+        accuracy: 0.9, neverMisses: false, weaponType: 'LASER', visualType: 'LASER',
+        ionDamage: 0, fireChance: 0.1, breachChance: 0,
+        history: [], accuracyRolled: false, missMarker: null,
+      };
+      const pos: PositionComponent = { _type: 'Position', x: proj.originX, y: proj.originY };
+      world.addComponent(projE, proj);
+      world.addComponent(projE, pos);
+    }
+    world.emit(WeaponFired, { weaponEntity: enemyShipEntity, shipEntity: enemyShipEntity, x: ox, y: oy, weaponType: 'LASER' });
   }
 
   // ── Weapon powering ───────────────────────────────────────────────────────

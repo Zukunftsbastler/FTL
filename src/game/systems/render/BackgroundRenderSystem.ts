@@ -1,4 +1,6 @@
 import { Time } from '../../../engine/Time';
+import { COLOR, withAlpha } from '../../../engine/ui/Theme';
+import { currentNodeHazard } from '../../logic/StarMapNavigation';
 import { Run } from '../../resources/RunState';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
@@ -33,8 +35,41 @@ export class BackgroundRenderSystem {
   }
 
   update(world: IWorld): void {
-    this.drawPlanet(world.resource(Run).cachedPlanet);
+    // Draw distant stars behind the planet, then atmospheric hazard backdrops.
     this.drawStarfield();
+    this.drawPlanet(world.resource(Run).cachedPlanet);
+    this.drawHazardBackdrop(currentNodeHazard(world.resource(Run)));
+  }
+
+  /** Environmental backdrop cues for SOLAR_FLARE, ION_STORM, NEBULA and ASTEROIDS. */
+  private drawHazardBackdrop(hazard: string | null): void {
+    if (hazard === null) return;
+    const { width, height } = this.renderer.getCanvasSize();
+    const ctx = this.renderer.getContext();
+    const t = Time.totalTime;
+    ctx.save();
+    if (hazard === 'SOLAR_FLARE') {
+      const pulse = 0.85 + Math.sin(t * 2.2) * 0.15;
+      const gx = width * 0.92;
+      const gy = height * 0.14;
+      const grad = ctx.createRadialGradient(gx, gy, 18, gx, gy, 240 * pulse);
+      grad.addColorStop(0, withAlpha(COLOR.warning, 0.55));
+      grad.addColorStop(0.45, withAlpha(COLOR.enemy, 0.22));
+      grad.addColorStop(1, withAlpha(COLOR.enemy, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    } else if (hazard === 'ION_STORM' || hazard === 'NEBULA') {
+      const tint = hazard === 'ION_STORM' ? COLOR.ion : COLOR.nebula;
+      const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 40, width * 0.5, height * 0.45, width * 0.65);
+      grad.addColorStop(0, withAlpha(tint, 0.14));
+      grad.addColorStop(1, withAlpha(tint, 0.03));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+      if (hazard === 'ION_STORM' && Math.sin(t * 7.3) > 0.94) {
+        this.renderer.drawRect(0, 0, width, height, withAlpha(COLOR.ion, 0.08), true);
+      }
+    }
+    ctx.restore();
   }
 
   private drawPlanet(pc: HTMLCanvasElement | null): void {

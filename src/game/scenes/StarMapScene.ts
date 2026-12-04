@@ -1,7 +1,9 @@
+import { audioEngine } from '../../engine/audio/AudioEngine';
 import { COLOR } from '../../engine/ui/Theme';
 import { startEncounter } from '../logic/EncounterSetup';
 import { stageEvent, stageRandomEvent } from '../logic/EventDeck';
 import { assignQuestNodes, enterSector, jumpTo, waitForRescue, type MapOutcome } from '../logic/StarMapNavigation';
+import { saveActiveRun } from '../meta/RunPersistence';
 import { Run } from '../resources/RunState';
 import { StarMapScreen } from '../ui/StarMapScreen';
 import type { Scene } from './Scene';
@@ -15,6 +17,11 @@ export class StarMapScene implements Scene {
   constructor(ctx: SceneContext) {
     this.ctx    = ctx;
     this.screen = new StarMapScreen(ctx.renderer, ctx.input);
+  }
+
+  enter(): void {
+    audioEngine.setMusicMode('EXPLORE');
+    saveActiveRun(this.ctx.world);
   }
 
   update(): void {
@@ -36,7 +43,10 @@ export class StarMapScene implements Scene {
     if (action === null) return;
     if (action.kind === 'OPEN_SHIP') { router.goTo('UPGRADE'); return; }
     const outcome = action.kind === 'JUMP' ? jumpTo(world, action.nodeId) : waitForRescue(world);
-    if (outcome !== null) this.arrive(outcome);
+    if (outcome !== null) {
+      if (action.kind === 'JUMP') audioEngine.playSfx('jump');
+      this.arrive(outcome);
+    }
   }
 
   private arrive(outcome: MapOutcome): void {

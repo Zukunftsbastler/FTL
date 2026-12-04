@@ -1,3 +1,4 @@
+import { AudioSystem } from '../systems/AudioSystem';
 import { AugmentSystem } from '../systems/AugmentSystem';
 import { CloakingSystem } from '../systems/CloakingSystem';
 import { CombatSystem } from '../systems/CombatSystem';
@@ -10,6 +11,7 @@ import { EvasionSystem } from '../systems/EvasionSystem';
 import { ExplosionRenderSystem } from '../systems/ExplosionRenderSystem';
 import { ExplosionSystem } from '../systems/ExplosionSystem';
 import { FtlDriveSystem } from '../systems/FtlDriveSystem';
+import { HackingSystem } from '../systems/HackingSystem';
 import { HazardSystem } from '../systems/HazardSystem';
 import { ManningSystem } from '../systems/ManningSystem';
 import { MovementSystem } from '../systems/MovementSystem';
@@ -49,6 +51,7 @@ export interface GameSystems {
   readonly teleport:   TeleportSystem;
   readonly drones:     DroneControlSystem;
   readonly cloaking:   CloakingSystem;
+  readonly hacking:    HackingSystem;
   // ── Player orders (execute the intents the input systems emitted) ──
   readonly powerAllocation: PowerAllocationSystem;
   readonly weaponCommands:  WeaponCommandSystem;
@@ -71,6 +74,7 @@ export interface GameSystems {
   readonly repair:     RepairSystem;
   readonly victory:    VictorySystem;
   readonly ftlDrive:   FtlDriveSystem;
+  readonly audio:      AudioSystem;
   readonly tutorialTriggers: TutorialTriggerSystem;
   // ── Rendering ──
   readonly render:            RenderSystem;
@@ -105,6 +109,7 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     teleport:   new TeleportSystem(input),
     drones,
     cloaking:   new CloakingSystem(input),
+    hacking:    new HackingSystem(input),
     powerAllocation: new PowerAllocationSystem(),
     weaponCommands:  new WeaponCommandSystem(),
     shipLayout: new ShipLayoutSystem(),
@@ -125,6 +130,7 @@ export function createGameSystems(renderer: IRenderer, input: IInput): GameSyste
     repair:     new RepairSystem(),
     victory:    new VictorySystem(),
     ftlDrive:   new FtlDriveSystem(),
+    audio:      new AudioSystem(),
     tutorialTriggers: new TutorialTriggerSystem(),
     render,
     projectileRender: new ProjectileRenderSystem(renderer),

@@ -1,14 +1,29 @@
+import { AssetLoader } from '../../utils/AssetLoader';
+import { Crew } from '../components/CrewComponent';
 import { Room } from '../components/RoomComponent';
 import { System, type SystemComponent } from '../components/SystemComponent';
+import { Weapon } from '../components/WeaponComponent';
+import type { AugmentTemplate } from '../data/AugmentTemplate';
+import type { DroneTemplate } from '../data/DroneTemplate';
+import type { WeaponTemplate } from '../data/WeaponTemplate';
+import { ShipFactory } from '../world/ShipFactory';
 import { attachSystemParts } from '../world/ShipParts';
-import { findPlayerShip, ownedBy, type ShipRef } from './ShipQueries';
+import { droneBasePrice } from '../world/StoreGenerator';
+import { crewFaction, findPlayerShip, ownedBy, type ShipRef } from './ShipQueries';
 import { Run } from '../resources/RunState';
 import type { Entity } from '../../engine/Entity';
 import type { IWorld } from '../../engine/IWorld';
 import type { StoreItem } from '../data/StoreInventory';
 
+/** Maximum augments installed simultaneously on one ship (FTL rule). */
+export const MAX_AUGMENTS = 3;
+/** Maximum player crew aboard one ship (FTL rule). */
+export const MAX_CREW = 8;
+/** Maximum drone schematics carried in the drone bay. */
+export const MAX_DRONE_SCHEMATICS = 3;
+
 /** Why an item can't be bought right now; null if it can. */
-export type PurchaseBlock = 'SOLD' | 'SCRAP' | 'NO_ROOM' | null;
+export type PurchaseBlock = 'SOLD' | 'SCRAP' | 'NO_ROOM' | 'FULL_AUGMENTS' | 'FULL_CREW' | 'FULL_DRONES' | null;
 
 export function purchaseBlock(world: IWorld, item: StoreItem): PurchaseBlock {
   if (item.sold) return 'SOLD';
@@ -17,12 +32,24 @@ export function purchaseBlock(world: IWorld, item: StoreItem): PurchaseBlock {
   if (item.category === 'SYSTEM' && (item.systemType === undefined || findSystemSlot(world, player.entity, item.systemType) === null)) {
     return 'NO_ROOM';
   }
+  if (item.category === 'AUGMENT') {
+    if (item.augmentId === undefined || player.ship.augments.length >= MAX_AUGMENTS) return 'FULL_AUGMENTS';
+    const tpl = AssetLoader.getJSON<AugmentTemplate[]>('augments')?.find((a) => a.id === item.augmentId);
+    if (tpl !== undefined && !tpl.stackable && player.ship.augments.includes(item.augmentId)) return 'FULL_AUGMENTS';
+  }
+  if (item.category === 'CREW') {
+    const livingCrew = ownedBy(world, player.entity, [Crew]).filter((e) => crewFaction(world, e) === 'PLAYER').length;
+    if (livingCrew >= MAX_CREW) return 'FULL_CREW';
+  }
+  if (item.category === 'DRONE') {
+    const count = player.ship.droneSchematics?.length ?? 0;
+    if (item.droneId === undefined || count >= MAX_DRONE_SCHEMATICS) return 'FULL_DRONES';
+  }
   return null;
 }
 
 /**
- * Buys an item of the current store: pays, marks it sold and applies it. Resources are
- * added at once, weapons go to cargo, systems are installed in their slot room.
+ * Buys an item of the current store: pays, marks it sold and applies it.
  * Returns false (and changes nothing) if the item can't be bought.
  */
 export function buyStoreItem(world: IWorld, itemId: string): boolean {
@@ -46,8 +73,83 @@ export function buyStoreItem(world: IWorld, itemId: string): boolean {
     ship.cargoWeapons.push(item.weaponId);
   } else if (item.category === 'SYSTEM' && item.systemType !== undefined) {
     installSystem(world, player, item.systemType);
+  } else if (item.category === 'AUGMENT' && item.augmentId !== undefined) {
+    ship.augments.push(item.augmentId);
+  } else if (item.category === 'CREW' && item.crewRace !== undefined) {
+    ShipFactory.spawnCrewMember(world, {
+      name: item.crewName ?? 'Recruit',
+      race: item.crewRace,
+      crewClass: item.crewClass ?? 'ENGINEER',
+      skills: { piloting: 0, engineering: 0, gunnery: 0, repair: 0, combat: 0 },
+      roomId: 0,
+    }, player.entity);
+  } else if (item.category === 'DRONE' && item.droneId !== undefined) {
+    ship.droneSchematics ??= [];
+    ship.droneSchematics.push(item.droneId);
   }
   return true;
+}
+
+// ── Selling owned gear (50% scrap refund, classic FTL rule) ───────────────────
+
+export function weaponSellPrice(weaponId: string): number {
+  const tpl = AssetLoader.getJSON<WeaponTemplate[]>('weapons')?.find((w) => w.id === weaponId);
+  const base = tpl !== undefined ? tpl.powerCost * 40 + 25 : 40;
+  return Math.max(10, Math.floor(base * 0.5));
+}
+
+export function droneSellPrice(droneId: string): number {
+  const tpl = AssetLoader.getJSON<DroneTemplate[]>('drones')?.find((d) => d.id === droneId);
+  const base = tpl !== undefined ? droneBasePrice(tpl) : 50;
+  return Math.max(10, Math.floor(base * 0.5));
+}
+
+export function augmentSellPrice(augmentId: string): number {
+  const tpl = AssetLoader.getJSON<AugmentTemplate[]>('augments')?.find((a) => a.id === augmentId);
+  return Math.max(15, Math.floor((tpl?.cost ?? 40) * 0.5));
+}
+
+/** Sells a cargo weapon at index `idx` for 50% scrap value. */
+export function sellCargoWeapon(world: IWorld, idx: number): number {
+  const player = findPlayerShip(world);
+  if (player === null || idx < 0 || idx >= player.ship.cargoWeapons.length) return 0;
+  const [weaponId] = player.ship.cargoWeapons.splice(idx, 1);
+  const refund = weaponSellPrice(weaponId);
+  player.ship.scrap += refund;
+  return refund;
+}
+
+/** Sells an equipped weapon entity for 50% scrap value. */
+export function sellEquippedWeapon(world: IWorld, weaponEntity: Entity): number {
+  const player = findPlayerShip(world);
+  if (player === null || !ownedBy(world, player.entity, [Weapon]).includes(weaponEntity)) return 0;
+  const weapon = world.get(weaponEntity, Weapon);
+  if (weapon === undefined) return 0;
+  const refund = weaponSellPrice(weapon.templateId);
+  world.destroyEntity(weaponEntity);
+  player.ship.scrap += refund;
+  return refund;
+}
+
+/** Sells a drone schematic at index `idx` for 50% scrap value. */
+export function sellDroneSchematic(world: IWorld, idx: number): number {
+  const player = findPlayerShip(world);
+  const list = player?.ship.droneSchematics;
+  if (player === null || list === undefined || idx < 0 || idx >= list.length) return 0;
+  const [droneId] = list.splice(idx, 1);
+  const refund = droneSellPrice(droneId);
+  player.ship.scrap += refund;
+  return refund;
+}
+
+/** Sells an installed augment at index `idx` for 50% scrap value. */
+export function sellAugment(world: IWorld, idx: number): number {
+  const player = findPlayerShip(world);
+  if (player === null || idx < 0 || idx >= player.ship.augments.length) return 0;
+  const [augId] = player.ship.augments.splice(idx, 1);
+  const refund = augmentSellPrice(augId);
+  player.ship.scrap += refund;
+  return refund;
 }
 
 /** Installs a bought system in its slot room: level 1, unpowered, with its ship-level state. */

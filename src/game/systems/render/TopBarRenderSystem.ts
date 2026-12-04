@@ -1,8 +1,14 @@
 import { COLOR, font, withAlpha } from '../../../engine/ui/Theme';
 import { chamferedRect, drawPlate, drawResourceIcon, RESOURCE_ICON_SIZE, type ResourceIcon } from '../../art/HudArt';
+import { drawAugmentIcon } from '../../art/ArtSprites';
 import { ABILITY_TAB, computeTopHud, type Rect, type TopHudLayout } from '../../logic/CombatHud';
+import { FLAGSHIP_ID, flagshipPhaseConfig } from '../../logic/FinalBattle';
+import { currentNodeHazard } from '../../logic/StarMapNavigation';
+import { Run } from '../../resources/RunState';
+import { Settings } from '../../resources/Settings';
 import { findEnemyShip, findPlayerShip, ownedBy } from '../../logic/ShipQueries';
 import { Cloak, type CloakComponent } from '../../components/CloakComponent';
+import { Hacking, type HackingComponent } from '../../components/HackingComponent';
 import { Oxygen } from '../../components/OxygenComponent';
 import { Shield, type ShieldComponent } from '../../components/ShieldComponent';
 import { Teleporter, type TeleporterComponent } from '../../components/TeleporterComponent';
@@ -37,9 +43,12 @@ export class TopBarRenderSystem {
     if (player !== null) {
       this.drawResources(world, layout, player.ship);
       this.drawStatus(world, layout.status, player.entity, player.ship);
-      this.drawAbilities(layout, world.get(player.entity, Cloak), world.get(player.entity, Teleporter));
+      this.drawAbilities(
+        world, layout, player.ship,
+        world.get(player.entity, Cloak), world.get(player.entity, Teleporter), world.get(player.entity, Hacking),
+      );
     }
-    if (enemy !== null) this.drawEnemy(layout.enemy, enemy.ship, world.get(enemy.entity, Shield));
+    if (enemy !== null) this.drawEnemy(world, layout.enemy, enemy.ship, world.get(enemy.entity, Shield));
   }
 
   /** Hull band on the first row; shields, evasion, oxygen and the hull number on the second. */
@@ -114,11 +123,25 @@ export class TopBarRenderSystem {
     });
   }
 
-  /** Cloak and teleporter state on small tabs hanging below the resource plate. */
-  private drawAbilities(layout: TopHudLayout, cloak: CloakComponent | undefined, tele: TeleporterComponent | undefined): void {
+  /** Cloak, teleporter, hacking, autofire, active hazard and owned augment icons below the resource plate. */
+  private drawAbilities(
+    world: IWorld, layout: TopHudLayout, ship: ShipComponent,
+    cloak: CloakComponent | undefined, tele: TeleporterComponent | undefined, hack: HackingComponent | undefined,
+  ): void {
     const tabs: Array<[string, string]> = [];
     if (cloak !== undefined) tabs.push(this.cloakStatus(cloak));
     if (tele  !== undefined) tabs.push(this.teleporterStatus(tele));
+    if (hack  !== undefined) tabs.push(this.hackingStatus(hack));
+    const autofire = world.resource(Settings).autofire;
+    tabs.push([autofire ? 'AUTOFIRE ON [V]' : 'AUTOFIRE OFF [V]', autofire ? COLOR.positive : COLOR.textMuted]);
+    const hazard = currentNodeHazard(world.resource(Run));
+    if (hazard !== null) {
+      const hCol = hazard === 'SOLAR_FLARE' ? COLOR.warning
+        : hazard === 'ION_STORM' ? COLOR.ion
+        : hazard === 'NEBULA' ? COLOR.nebula
+        : COLOR.textMuted;
+      tabs.push([`⚠ ${hazard.replace('_', ' ')}`, hCol]);
+    }
     let x = layout.resources.x + 12;
     const y = ABILITY_TAB.top;
     for (const [label, color] of tabs) {
@@ -126,6 +149,14 @@ export class TopBarRenderSystem {
       drawPlate(this.renderer, chamferedRect(x, y - 6, w, ABILITY_TAB.h + 6, { bl: 6, br: 6 }), { radius: 3 });
       this.renderer.drawText(label, x + 10, y + 13, LABEL_FONT, color, 'left');
       x += w + ABILITY_TAB.gap;
+    }
+    // Compact visual badges for installed augments.
+    if (ship.augments.length > 0) {
+      const aw = ship.augments.length * 22 + 10;
+      drawPlate(this.renderer, chamferedRect(x, y - 6, aw, ABILITY_TAB.h + 6, { bl: 6, br: 6 }), { radius: 3 });
+      ship.augments.forEach((augId, i) => {
+        drawAugmentIcon(this.renderer, augId, x + 5 + i * 22, y - 1, 19);
+      });
     }
   }
 
@@ -141,8 +172,14 @@ export class TopBarRenderSystem {
       : [`TELEPORT ${tele.recharge.toFixed(1)}s`, COLOR.textDim];
   }
 
-  /** Enemy name, shield layers and hull band on a plate at the right edge. */
-  private drawEnemy(r: Rect, ship: ShipComponent, shield: ShieldComponent | undefined): void {
+  private hackingStatus(hack: HackingComponent): [string, string] {
+    if (hack.isActive)          return [`HACK ${hack.targetSystem ?? ''} ${hack.durationTimer.toFixed(1)}s`, COLOR.ion];
+    if (hack.cooldownTimer > 0) return [`HACK ${hack.cooldownTimer.toFixed(1)}s`, COLOR.textDim];
+    return ['HACK READY [H]', COLOR.text];
+  }
+
+  /** Enemy name, shield layers, hull band, and Flagship phase/surge banner at the right edge. */
+  private drawEnemy(world: IWorld, r: Rect, ship: ShipComponent, shield: ShieldComponent | undefined): void {
     const right = r.x + r.w;
     drawPlate(this.renderer, [
       { x: r.x, y: -10 }, { x: right + 10, y: -10 }, { x: right + 10, y: r.h }, { x: r.x + 20, y: r.h }, { x: r.x, y: r.h - 20 },
@@ -153,5 +190,22 @@ export class TopBarRenderSystem {
     this.drawShieldPips(right - 18 - max * (SHIELD_R * 2 + 6), 19, shield);
     this.drawBand(r.x + 24, 34, r.w - 48 - 54, ship.maxHull, hull, COLOR.enemy);
     this.renderer.drawText(`${hull}/${ship.maxHull}`, right - 18, 46, LABEL_FONT, COLOR.text, 'right');
+
+    if (ship.id === FLAGSHIP_ID) {
+      const run = world.resource(Run);
+      const cfg = flagshipPhaseConfig(run.flagshipPhase);
+      const surge = cfg.surgeInterval > 0
+        ? `  ·  ⚡ ${cfg.surgeLabel} IN ${Math.max(0, Math.ceil(run.flagshipSurgeTimer))}s`
+        : '';
+      const label = `BOSS PHASE ${run.flagshipPhase}/3${surge}`;
+      const w = this.renderer.measureText(label, LABEL_FONT) + 22;
+      const bx = right - w - 10;
+      const by = r.h + 2;
+      const warn = cfg.surgeInterval > 0 && run.flagshipSurgeTimer <= 4;
+      drawPlate(this.renderer, chamferedRect(bx, by - 4, w, 24, { bl: 6, br: 6 }), {
+        radius: 3, border: warn ? COLOR.warning : withAlpha(COLOR.enemy, 0.7),
+      });
+      this.renderer.drawText(label, bx + 11, by + 13, LABEL_FONT, warn ? COLOR.warning : COLOR.enemy, 'left');
+    }
   }
 }

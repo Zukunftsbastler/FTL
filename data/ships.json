@@ -204,8 +204,8 @@
   {
     "id": "slug_cruiser",
     "name": "Slug Cruiser",
-    "playable": true,
-    "isPlayerShip": true,
+    "playable": false,
+    "isPlayerShip": false,
     "maxHull": 18,
     "startingReactorPower": 6,
     "startingResources": {
@@ -292,11 +292,11 @@
     "systems": [
       { "type": "PILOTING", "level": 1 },
       { "type": "SHIELDS", "level": 1 },
-      { "type": "WEAPONS", "level": 4 },
+      { "type": "WEAPONS", "level": 2 },
       { "type": "ENGINES", "level": 2 },
       { "type": "OXYGEN",  "level": 1 }
     ],
-    "startingWeapons": ["burst_laser_2", "artemis_missile"],
+    "startingWeapons": ["burst_laser_1", "artemis_missile"],
     "startingCrew": [
       {
         "name": "Rook",
@@ -469,6 +469,302 @@
         "skills": { "piloting": 0, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 2 },
         "roomId": 1
       }
+    ]
+  },
+  {
+    "id": "kestrel_b",
+    "name": "Red-Tail (Kestrel B)",
+    "playable": true,
+    "isPlayerShip": true,
+    "maxHull": 30,
+    "startingReactorPower": 8,
+    "startingResources": { "scrap": 0, "fuel": 16, "missiles": 4, "droneParts": 0 },
+    "rooms": [
+      { "roomId": 0, "x": 7, "y": 1, "width": 1, "height": 1, "system": "PILOTING" },
+      { "roomId": 1, "x": 5, "y": 0, "width": 2, "height": 2, "system": "SHIELDS"  },
+      { "roomId": 2, "x": 3, "y": 0, "width": 2, "height": 2, "system": "WEAPONS"  },
+      { "roomId": 3, "x": 3, "y": 2, "width": 2, "height": 1, "system": "ENGINES"  },
+      { "roomId": 4, "x": 5, "y": 2, "width": 2, "height": 1, "system": "OXYGEN"   },
+      { "roomId": 5, "x": 1, "y": 0, "width": 2, "height": 1, "system": "MEDBAY"   },
+      { "roomId": 6, "x": 1, "y": 1, "width": 2, "height": 1, "system": "CLOAKING" },
+      { "roomId": 7, "x": 1, "y": 2, "width": 2, "height": 1, "system": "TELEPORTER" },
+      { "roomId": 8, "x": 0, "y": 1, "width": 1, "height": 2, "system": "DRONE_CONTROL" }
+    ],
+    "doors": [
+      { "roomA": 0, "roomB": 1, "x": 7, "y": 1, "vertical": true  },
+      { "roomA": 1, "roomB": 2, "x": 5, "y": 0, "vertical": true  },
+      { "roomA": 1, "roomB": 4, "x": 5, "y": 2, "vertical": false },
+      { "roomA": 2, "roomB": 3, "x": 3, "y": 2, "vertical": false },
+      { "roomA": 3, "roomB": 4, "x": 5, "y": 2, "vertical": true  },
+      { "roomA": 2, "roomB": 5, "x": 3, "y": 0, "vertical": true  },
+      { "roomA": 2, "roomB": 6, "x": 3, "y": 1, "vertical": true  },
+      { "roomA": 5, "roomB": 6, "x": 1, "y": 1, "vertical": false },
+      { "roomA": 6, "roomB": 7, "x": 1, "y": 2, "vertical": false },
+      { "roomA": 3, "roomB": 7, "x": 3, "y": 2, "vertical": true  },
+      { "roomA": 6, "roomB": 8, "x": 1, "y": 1, "vertical": true  },
+      { "roomA": 8, "roomB": "SPACE", "x": 0, "y": 1, "vertical": true }
+    ],
+    "systems": [
+      { "type": "PILOTING", "level": 1 },
+      { "type": "SHIELDS",  "level": 2 },
+      { "type": "WEAPONS",  "level": 4 },
+      { "type": "ENGINES",  "level": 2 },
+      { "type": "OXYGEN",   "level": 1 },
+      { "type": "MEDBAY",   "level": 1 }
+    ],
+    "startingWeapons": ["heavy_laser_1", "heavy_laser_1", "heavy_laser_1", "heavy_laser_1"],
+    "startingCrew": [
+      { "name": "Reya",  "race": "HUMAN",  "crewClass": "PILOT",    "skills": { "piloting": 2, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 0 }, "roomId": 0 },
+      { "name": "Korr",  "race": "MANTIS", "crewClass": "SECURITY", "skills": { "piloting": 0, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 2 }, "roomId": 1 },
+      { "name": "Voss",  "race": "ZOLTAN", "crewClass": "GUNNER",   "skills": { "piloting": 0, "engineering": 0, "gunnery": 2, "repair": 0, "combat": 0 }, "roomId": 2 },
+      { "name": "Nela",  "race": "HUMAN",  "crewClass": "ENGINEER", "skills": { "piloting": 0, "engineering": 1, "gunnery": 0, "repair": 1, "combat": 0 }, "roomId": 3 }
+    ]
+  },
+  {
+    "id": "engi_a",
+    "name": "The Torus (Engi A)",
+    "playable": true,
+    "isPlayerShip": true,
+    "maxHull": 30,
+    "startingReactorPower": 10,
+    "startingResources": { "scrap": 0, "fuel": 16, "missiles": 0, "droneParts": 15 },
+    "rooms": [
+      { "roomId": 0, "x": 5, "y": 1, "width": 1, "height": 2, "system": "PILOTING" },
+      { "roomId": 1, "x": 3, "y": 0, "width": 2, "height": 2, "system": "SHIELDS"  },
+      { "roomId": 2, "x": 3, "y": 2, "width": 2, "height": 2, "system": "DRONE_CONTROL" },
+      { "roomId": 3, "x": 1, "y": 0, "width": 2, "height": 2, "system": "WEAPONS"  },
+      { "roomId": 4, "x": 1, "y": 2, "width": 2, "height": 1, "system": "MEDBAY"   },
+      { "roomId": 5, "x": 1, "y": 3, "width": 2, "height": 1, "system": "ENGINES"  },
+      { "roomId": 6, "x": 0, "y": 0, "width": 1, "height": 2, "system": "OXYGEN"   },
+      { "roomId": 7, "x": 0, "y": 2, "width": 1, "height": 1, "system": "CLOAKING" },
+      { "roomId": 8, "x": 0, "y": 3, "width": 1, "height": 1, "system": "TELEPORTER" }
+    ],
+    "doors": [
+      { "roomA": 0, "roomB": 1, "x": 5, "y": 1, "vertical": true  },
+      { "roomA": 0, "roomB": 2, "x": 5, "y": 2, "vertical": true  },
+      { "roomA": 1, "roomB": 2, "x": 3, "y": 2, "vertical": false },
+      { "roomA": 1, "roomB": 3, "x": 3, "y": 0, "vertical": true  },
+      { "roomA": 2, "roomB": 4, "x": 3, "y": 2, "vertical": true  },
+      { "roomA": 2, "roomB": 5, "x": 3, "y": 3, "vertical": true  },
+      { "roomA": 3, "roomB": 4, "x": 1, "y": 2, "vertical": false },
+      { "roomA": 4, "roomB": 5, "x": 1, "y": 3, "vertical": false },
+      { "roomA": 3, "roomB": 6, "x": 1, "y": 0, "vertical": true  },
+      { "roomA": 4, "roomB": 7, "x": 1, "y": 2, "vertical": true  },
+      { "roomA": 5, "roomB": 8, "x": 1, "y": 3, "vertical": true  },
+      { "roomA": 6, "roomB": "SPACE", "x": 0, "y": 0, "vertical": true }
+    ],
+    "systems": [
+      { "type": "PILOTING",      "level": 1 },
+      { "type": "SHIELDS",       "level": 2 },
+      { "type": "WEAPONS",       "level": 3 },
+      { "type": "DRONE_CONTROL", "level": 3 },
+      { "type": "ENGINES",       "level": 2 },
+      { "type": "OXYGEN",        "level": 1 },
+      { "type": "MEDBAY",        "level": 1 }
+    ],
+    "startingWeapons": ["ion_blast_2", "heavy_laser_1"],
+    "startingAugments": ["engi_medbot_dispersal"],
+    "startingDrones": ["combat_drone_1", "sys_repair_drone"],
+    "startingCrew": [
+      { "name": "Unit-7", "race": "ENGI",  "crewClass": "ENGINEER", "skills": { "piloting": 0, "engineering": 2, "gunnery": 0, "repair": 2, "combat": 0 }, "roomId": 5 },
+      { "name": "Unit-9", "race": "ENGI",  "crewClass": "GUNNER",   "skills": { "piloting": 0, "engineering": 0, "gunnery": 2, "repair": 2, "combat": 0 }, "roomId": 3 },
+      { "name": "Maren",  "race": "HUMAN", "crewClass": "PILOT",    "skills": { "piloting": 2, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 0 }, "roomId": 0 }
+    ]
+  },
+  {
+    "id": "mantis_a",
+    "name": "Gila Monster (Mantis A)",
+    "playable": true,
+    "isPlayerShip": true,
+    "maxHull": 30,
+    "startingReactorPower": 8,
+    "startingResources": { "scrap": 0, "fuel": 16, "missiles": 12, "droneParts": 0 },
+    "rooms": [
+      { "roomId": 0, "x": 7, "y": 1, "width": 1, "height": 1, "system": "PILOTING" },
+      { "roomId": 1, "x": 5, "y": 0, "width": 2, "height": 1, "system": "TELEPORTER" },
+      { "roomId": 2, "x": 5, "y": 1, "width": 2, "height": 2, "system": "SHIELDS"  },
+      { "roomId": 3, "x": 3, "y": 0, "width": 2, "height": 2, "system": "WEAPONS"  },
+      { "roomId": 4, "x": 3, "y": 2, "width": 2, "height": 1, "system": "MEDBAY"   },
+      { "roomId": 5, "x": 1, "y": 0, "width": 2, "height": 2, "system": "ENGINES"  },
+      { "roomId": 6, "x": 1, "y": 2, "width": 2, "height": 1, "system": "OXYGEN"   },
+      { "roomId": 7, "x": 0, "y": 0, "width": 1, "height": 2, "system": "CLOAKING" },
+      { "roomId": 8, "x": 0, "y": 2, "width": 1, "height": 1, "system": "DRONE_CONTROL" }
+    ],
+    "doors": [
+      { "roomA": 0, "roomB": 2, "x": 7, "y": 1, "vertical": true  },
+      { "roomA": 1, "roomB": 2, "x": 5, "y": 1, "vertical": false },
+      { "roomA": 1, "roomB": 3, "x": 5, "y": 0, "vertical": true  },
+      { "roomA": 2, "roomB": 3, "x": 5, "y": 1, "vertical": true  },
+      { "roomA": 2, "roomB": 4, "x": 5, "y": 2, "vertical": true  },
+      { "roomA": 3, "roomB": 4, "x": 3, "y": 2, "vertical": false },
+      { "roomA": 3, "roomB": 5, "x": 3, "y": 0, "vertical": true  },
+      { "roomA": 4, "roomB": 6, "x": 3, "y": 2, "vertical": true  },
+      { "roomA": 5, "roomB": 6, "x": 1, "y": 2, "vertical": false },
+      { "roomA": 5, "roomB": 7, "x": 1, "y": 0, "vertical": true  },
+      { "roomA": 6, "roomB": 8, "x": 1, "y": 2, "vertical": true  },
+      { "roomA": 7, "roomB": "SPACE", "x": 0, "y": 0, "vertical": true }
+    ],
+    "systems": [
+      { "type": "PILOTING",   "level": 1 },
+      { "type": "SHIELDS",    "level": 2 },
+      { "type": "WEAPONS",    "level": 2 },
+      { "type": "TELEPORTER", "level": 1 },
+      { "type": "ENGINES",    "level": 2 },
+      { "type": "OXYGEN",     "level": 1 },
+      { "type": "MEDBAY",     "level": 1 }
+    ],
+    "startingWeapons": ["heavy_laser_1", "artemis_missile"],
+    "startingCrew": [
+      { "name": "Kazaaak", "race": "MANTIS", "crewClass": "SECURITY", "skills": { "piloting": 0, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 2 }, "roomId": 1 },
+      { "name": "Skrik",   "race": "MANTIS", "crewClass": "SECURITY", "skills": { "piloting": 0, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 2 }, "roomId": 1 },
+      { "name": "Tlak",    "race": "MANTIS", "crewClass": "PILOT",    "skills": { "piloting": 2, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 1 }, "roomId": 0 },
+      { "name": "Cog",     "race": "ENGI",   "crewClass": "ENGINEER", "skills": { "piloting": 0, "engineering": 1, "gunnery": 0, "repair": 2, "combat": 0 }, "roomId": 5 }
+    ]
+  },
+  {
+    "id": "stealth_a",
+    "name": "The Nesasio (Stealth A)",
+    "playable": true,
+    "isPlayerShip": true,
+    "maxHull": 30,
+    "startingReactorPower": 8,
+    "startingResources": { "scrap": 0, "fuel": 16, "missiles": 0, "droneParts": 0 },
+    "rooms": [
+      { "roomId": 0, "x": 7, "y": 1, "width": 1, "height": 1, "system": "PILOTING" },
+      { "roomId": 1, "x": 5, "y": 0, "width": 2, "height": 2, "system": "CLOAKING" },
+      { "roomId": 2, "x": 3, "y": 0, "width": 2, "height": 2, "system": "WEAPONS"  },
+      { "roomId": 3, "x": 5, "y": 2, "width": 2, "height": 1, "system": "SHIELDS"  },
+      { "roomId": 4, "x": 3, "y": 2, "width": 2, "height": 1, "system": "MEDBAY"   },
+      { "roomId": 5, "x": 1, "y": 0, "width": 2, "height": 2, "system": "ENGINES"  },
+      { "roomId": 6, "x": 1, "y": 2, "width": 2, "height": 1, "system": "OXYGEN"   },
+      { "roomId": 7, "x": 0, "y": 0, "width": 1, "height": 2, "system": "TELEPORTER" },
+      { "roomId": 8, "x": 0, "y": 2, "width": 1, "height": 1, "system": "DRONE_CONTROL" }
+    ],
+    "doors": [
+      { "roomA": 0, "roomB": 1, "x": 7, "y": 1, "vertical": true  },
+      { "roomA": 1, "roomB": 2, "x": 5, "y": 0, "vertical": true  },
+      { "roomA": 1, "roomB": 3, "x": 5, "y": 2, "vertical": false },
+      { "roomA": 2, "roomB": 4, "x": 3, "y": 2, "vertical": false },
+      { "roomA": 3, "roomB": 4, "x": 5, "y": 2, "vertical": true  },
+      { "roomA": 2, "roomB": 5, "x": 3, "y": 0, "vertical": true  },
+      { "roomA": 4, "roomB": 6, "x": 3, "y": 2, "vertical": true  },
+      { "roomA": 5, "roomB": 6, "x": 1, "y": 2, "vertical": false },
+      { "roomA": 5, "roomB": 7, "x": 1, "y": 0, "vertical": true  },
+      { "roomA": 6, "roomB": 8, "x": 1, "y": 2, "vertical": true  },
+      { "roomA": 7, "roomB": "SPACE", "x": 0, "y": 0, "vertical": true }
+    ],
+    "systems": [
+      { "type": "PILOTING", "level": 1 },
+      { "type": "CLOAKING", "level": 2 },
+      { "type": "WEAPONS",  "level": 3 },
+      { "type": "ENGINES",  "level": 4 },
+      { "type": "OXYGEN",   "level": 1 },
+      { "type": "MEDBAY",   "level": 1 }
+    ],
+    "startingWeapons": ["burst_laser_1", "mini_beam"],
+    "startingAugments": ["long_ranged_scanners"],
+    "startingCrew": [
+      { "name": "Shade", "race": "HUMAN", "crewClass": "PILOT",    "skills": { "piloting": 2, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 0 }, "roomId": 0 },
+      { "name": "Kira",  "race": "HUMAN", "crewClass": "GUNNER",   "skills": { "piloting": 0, "engineering": 0, "gunnery": 2, "repair": 0, "combat": 0 }, "roomId": 2 },
+      { "name": "Dax",   "race": "HUMAN", "crewClass": "ENGINEER", "skills": { "piloting": 0, "engineering": 2, "gunnery": 0, "repair": 1, "combat": 0 }, "roomId": 5 }
+    ]
+  },
+  {
+    "id": "slug_a",
+    "name": "Man of War (Slug A)",
+    "playable": true,
+    "isPlayerShip": true,
+    "maxHull": 30,
+    "startingReactorPower": 8,
+    "startingResources": { "scrap": 0, "fuel": 16, "missiles": 12, "droneParts": 6 },
+    "rooms": [
+      { "roomId": 0, "x": 6, "y": 0, "width": 1, "height": 2, "system": "PILOTING" },
+      { "roomId": 1, "x": 4, "y": 0, "width": 2, "height": 2, "system": "SHIELDS"  },
+      { "roomId": 2, "x": 2, "y": 0, "width": 2, "height": 2, "system": "WEAPONS"  },
+      { "roomId": 3, "x": 4, "y": 2, "width": 2, "height": 1, "system": "MEDBAY"   },
+      { "roomId": 4, "x": 2, "y": 2, "width": 2, "height": 1, "system": "ENGINES"  },
+      { "roomId": 5, "x": 1, "y": 0, "width": 1, "height": 2, "system": "OXYGEN"   },
+      { "roomId": 6, "x": 1, "y": 2, "width": 1, "height": 1, "system": "TELEPORTER" },
+      { "roomId": 7, "x": 0, "y": 0, "width": 1, "height": 2, "system": "CLOAKING" },
+      { "roomId": 8, "x": 0, "y": 2, "width": 1, "height": 1, "system": "DRONE_CONTROL" },
+      { "roomId": 9, "x": 6, "y": 2, "width": 1, "height": 1, "system": "HACKING" }
+    ],
+    "doors": [
+      { "roomA": 0, "roomB": 1, "x": 6, "y": 0, "vertical": true  },
+      { "roomA": 1, "roomB": 2, "x": 4, "y": 0, "vertical": true  },
+      { "roomA": 1, "roomB": 3, "x": 4, "y": 2, "vertical": false },
+      { "roomA": 2, "roomB": 4, "x": 2, "y": 2, "vertical": false },
+      { "roomA": 3, "roomB": 4, "x": 4, "y": 2, "vertical": true  },
+      { "roomA": 2, "roomB": 5, "x": 2, "y": 0, "vertical": true  },
+      { "roomA": 4, "roomB": 6, "x": 2, "y": 2, "vertical": true  },
+      { "roomA": 5, "roomB": 6, "x": 1, "y": 2, "vertical": false },
+      { "roomA": 5, "roomB": 7, "x": 1, "y": 0, "vertical": true  },
+      { "roomA": 6, "roomB": 8, "x": 1, "y": 2, "vertical": true  },
+      { "roomA": 3, "roomB": 9, "x": 6, "y": 2, "vertical": true  },
+      { "roomA": 0, "roomB": 9, "x": 6, "y": 2, "vertical": false },
+      { "roomA": 7, "roomB": "SPACE", "x": 0, "y": 0, "vertical": true }
+    ],
+    "systems": [
+      { "type": "PILOTING", "level": 1 },
+      { "type": "SHIELDS",  "level": 2 },
+      { "type": "WEAPONS",  "level": 4 },
+      { "type": "ENGINES",  "level": 2 },
+      { "type": "OXYGEN",   "level": 1 },
+      { "type": "MEDBAY",   "level": 1 },
+      { "type": "HACKING",  "level": 1 }
+    ],
+    "startingWeapons": ["burst_laser_1", "breach_missile"],
+    "startingCrew": [
+      { "name": "Slyth", "race": "SLUG", "crewClass": "PILOT",  "skills": { "piloting": 2, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 0 }, "roomId": 0 },
+      { "name": "Vexx",  "race": "SLUG", "crewClass": "GUNNER", "skills": { "piloting": 0, "engineering": 0, "gunnery": 2, "repair": 1, "combat": 0 }, "roomId": 2 }
+    ]
+  },
+  {
+    "id": "zoltan_a",
+    "name": "Adjudicator (Zoltan A)",
+    "playable": true,
+    "isPlayerShip": true,
+    "maxHull": 30,
+    "startingReactorPower": 7,
+    "startingResources": { "scrap": 0, "fuel": 16, "missiles": 10, "droneParts": 0 },
+    "rooms": [
+      { "roomId": 0, "x": 7, "y": 1, "width": 1, "height": 1, "system": "PILOTING" },
+      { "roomId": 1, "x": 5, "y": 0, "width": 2, "height": 2, "system": "WEAPONS"  },
+      { "roomId": 2, "x": 3, "y": 0, "width": 2, "height": 2, "system": "SHIELDS"  },
+      { "roomId": 3, "x": 5, "y": 2, "width": 2, "height": 1, "system": "MEDBAY"   },
+      { "roomId": 4, "x": 3, "y": 2, "width": 2, "height": 1, "system": "ENGINES"  },
+      { "roomId": 5, "x": 1, "y": 0, "width": 2, "height": 2, "system": "OXYGEN"   },
+      { "roomId": 6, "x": 1, "y": 2, "width": 2, "height": 1, "system": "CLOAKING" },
+      { "roomId": 7, "x": 0, "y": 0, "width": 1, "height": 2, "system": "TELEPORTER" },
+      { "roomId": 8, "x": 0, "y": 2, "width": 1, "height": 1, "system": "DRONE_CONTROL" }
+    ],
+    "doors": [
+      { "roomA": 0, "roomB": 1, "x": 7, "y": 1, "vertical": true  },
+      { "roomA": 1, "roomB": 2, "x": 5, "y": 0, "vertical": true  },
+      { "roomA": 1, "roomB": 3, "x": 5, "y": 2, "vertical": false },
+      { "roomA": 2, "roomB": 4, "x": 3, "y": 2, "vertical": false },
+      { "roomA": 3, "roomB": 4, "x": 5, "y": 2, "vertical": true  },
+      { "roomA": 2, "roomB": 5, "x": 3, "y": 0, "vertical": true  },
+      { "roomA": 4, "roomB": 6, "x": 3, "y": 2, "vertical": true  },
+      { "roomA": 5, "roomB": 6, "x": 1, "y": 2, "vertical": false },
+      { "roomA": 5, "roomB": 7, "x": 1, "y": 0, "vertical": true  },
+      { "roomA": 6, "roomB": 8, "x": 1, "y": 2, "vertical": true  },
+      { "roomA": 7, "roomB": "SPACE", "x": 0, "y": 0, "vertical": true }
+    ],
+    "systems": [
+      { "type": "PILOTING", "level": 1 },
+      { "type": "SHIELDS",  "level": 2 },
+      { "type": "WEAPONS",  "level": 4 },
+      { "type": "ENGINES",  "level": 2 },
+      { "type": "OXYGEN",   "level": 1 },
+      { "type": "MEDBAY",   "level": 1 }
+    ],
+    "startingWeapons": ["halberd_beam", "leto_missile"],
+    "startingAugments": ["zoltan_shield"],
+    "startingCrew": [
+      { "name": "Auren", "race": "ZOLTAN", "crewClass": "PILOT",    "skills": { "piloting": 2, "engineering": 0, "gunnery": 0, "repair": 0, "combat": 0 }, "roomId": 0 },
+      { "name": "Solis", "race": "ZOLTAN", "crewClass": "GUNNER",   "skills": { "piloting": 0, "engineering": 0, "gunnery": 2, "repair": 0, "combat": 0 }, "roomId": 1 },
+      { "name": "Lumen", "race": "ZOLTAN", "crewClass": "ENGINEER", "skills": { "piloting": 0, "engineering": 2, "gunnery": 0, "repair": 0, "combat": 0 }, "roomId": 4 }
     ]
   }
 ]

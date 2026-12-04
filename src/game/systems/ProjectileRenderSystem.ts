@@ -42,6 +42,12 @@ export class ProjectileRenderSystem {
         case 'ION':
           if (!drawShot(this.renderer, 'ION', faction, pos.x, pos.y, angle, Math.floor(Time.totalTime * 8) % 2 === 0 ? 0 : 1)) this.drawIon(ctx, pos);
           break;
+        case 'FLAK':
+          if (!drawShot(this.renderer, 'FLAK', faction, pos.x, pos.y, angle + Time.totalTime * 5, entity % 2 === 0 ? 0 : 1)) this.drawLaser(ctx, proj, pos);
+          break;
+        case 'ASTEROID':
+          if (!drawShot(this.renderer, 'ASTEROID', faction, pos.x, pos.y, Time.totalTime * 2.2 + entity, entity % 2 === 0 ? 0 : 1)) this.drawMissile(ctx, pos, angle);
+          break;
         default: // LASER, BEAM, …
           if (!drawShot(this.renderer, 'LASER', faction, pos.x, pos.y, angle)) this.drawLaser(ctx, proj, pos);
           break;

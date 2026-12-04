@@ -1,8 +1,10 @@
 import { resourceKey } from '../../engine/ResourceKey';
+import { createRunMetrics, type RunMetrics } from '../meta/MetaProfile';
 import type { EventTemplate } from '../data/EventTemplate';
 import type { SectorNode } from '../data/SectorNode';
 import type { StarMap } from '../data/StarMap';
 import type { StoreInventory } from '../data/StoreInventory';
+import type { FlagshipPhase } from '../logic/FinalBattle';
 import type { PlanetTheme } from '../world/PlanetGenerator';
 
 /** A map marker placed by an event choice (`addQuest`). */
@@ -49,6 +51,12 @@ export interface RunState {
   tutorialFirstLootWeaponId:     string | null;
   /** Tutorial: weapon most recently equipped from cargo; consumed at the next fight. */
   tutorialNewlyEquippedWeaponId: string | null;
+  /** Per-run counters folded into MetaProfile high scores, stats and achievements on run end. */
+  stats: RunMetrics;
+  /** Current Rebel Flagship boss phase in Sector 8 (1 → 2 → 3). */
+  flagshipPhase: FlagshipPhase;
+  /** Countdown (seconds) to the next Flagship Drone/Power Surge during Phase 2 & 3. */
+  flagshipSurgeTimer: number;
 }
 
 /** State before the first run starts (also the base for every new run). */
@@ -70,6 +78,9 @@ export function createRunState(): RunState {
     activeQuests:         [],
     tutorialFirstLootWeaponId:     null,
     tutorialNewlyEquippedWeaponId: null,
+    stats:                         createRunMetrics(),
+    flagshipPhase:                 1,
+    flagshipSurgeTimer:            0,
   };
 }
 

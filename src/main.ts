@@ -1,6 +1,7 @@
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
+import { audioEngine } from './engine/audio/AudioEngine';
 import { AssetLoader } from './utils/AssetLoader';
 import { font } from './engine/ui/Theme';
 import { Input } from './engine/Input';
@@ -22,7 +23,10 @@ import { GameOverScene } from './game/scenes/GameOverScene';
 import { EventScene } from './game/scenes/EventScene';
 import { ShipOverviewScene } from './game/scenes/ShipOverviewScene';
 import { StoreScene } from './game/scenes/StoreScene';
+import { OptionsOverlay } from './game/ui/OptionsOverlay';
 import { isTutorialOpen } from './game/logic/Tutorials';
+import { loadProfile, saveProfile } from './game/meta/MetaProfile';
+import { Profile } from './game/resources/Profile';
 import { Run, createRunState } from './game/resources/RunState';
 import { Settings, createSettings } from './game/resources/Settings';
 import { Targeting, createTargetingState } from './game/resources/TargetingState';
@@ -58,8 +62,18 @@ const renderer = new Renderer(ctx2d);
 const world    = new World();
 // Run is empty until the Hangar starts a run (startNewRun replaces it); the others live
 // for the whole session.
+const profile = loadProfile();
+audioEngine.setMuted(profile.settings.muted);
+audioEngine.setSfxVolume(profile.settings.sfxVolume);
+audioEngine.setMusicVolume(profile.settings.musicVolume);
+world.setResource(Profile, profile);
 world.setResource(Run, createRunState());
-world.setResource(Settings, createSettings());
+world.setResource(Settings, {
+  ...createSettings(),
+  difficulty:      profile.settings.difficulty,
+  tutorialEnabled: profile.settings.tutorialEnabled,
+  autofire:        profile.settings.autofire,
+});
 world.setResource(Tutorial, createTutorialState());
 world.setResource(UiAnchors, {});
 world.setResource(Targeting, createTargetingState());
@@ -140,6 +154,7 @@ async function init(): Promise<void> {
 
   const router  = new SceneRouter('HANGAR');
   const systems = createGameSystems(renderer, input);
+  const options = new OptionsOverlay(renderer, input);
   const ctx: SceneContext = { world, renderer, input, router, systems };
 
   router.register('HANGAR',               new HangarScene(ctx));
@@ -153,12 +168,28 @@ async function init(): Promise<void> {
   router.register('UPGRADE',              new ShipOverviewScene(ctx));
   router.register('STORE',                new StoreScene(ctx));
 
+  const unlockAudio = (): void => { audioEngine.unlock(); };
+  window.addEventListener('pointerdown', unlockAudio);
+  window.addEventListener('keydown', unlockAudio);
+  audioEngine.setMusicMode('EXPLORE');
+
   let lastTimestamp = performance.now();
 
   function frame(timestamp: number): void {
-    // An open tutorial modal handles its button and swallows every click before any
-    // scene can read the mouse this frame.
-    systems.tutorial.handleInput(world);
+    if (input.isKeyJustPressed('KeyM')) {
+      profile.settings.muted = audioEngine.toggleMute();
+      saveProfile(profile);
+    }
+    if (input.isKeyJustPressed('KeyV')) {
+      const settings = world.resource(Settings);
+      settings.autofire = !settings.autofire;
+      profile.settings.autofire = settings.autofire;
+      saveProfile(profile);
+      audioEngine.playSfx('ui_click');
+    }
+    // Pause/Options overlay (Escape) and Tutorial modal swallow input before scenes run.
+    const optionsOpen = options.handleInput(world, router);
+    if (!optionsOpen) systems.tutorial.handleInput(world);
 
     // Moving the window to a screen with a different pixel density fires no resize event.
     if ((window.devicePixelRatio || 1) !== renderer.getPixelRatio()) resizeCanvas();
@@ -167,8 +198,8 @@ async function init(): Promise<void> {
     const { width, height } = renderer.getCanvasSize();
     systems.shipLayout.update(world, width, height);
 
-    // dt = 0 while paused or while a tutorial modal is open: all timers freeze.
-    const frozen = router.isPaused() || isTutorialOpen(world);
+    // dt = 0 while paused, options open, or tutorial modal open: all timers freeze.
+    const frozen = optionsOpen || router.isPaused() || isTutorialOpen(world);
     Time.tick(frozen ? lastTimestamp : timestamp, lastTimestamp);
     lastTimestamp = timestamp;
 
@@ -177,8 +208,9 @@ async function init(): Promise<void> {
     // Events emitted this frame become readable next frame (see World.emit).
     world.flushEvents();
 
-    // Tutorial modal overlays everything.
+    // Overlays draw on top of every scene.
     systems.tutorial.draw(world);
+    options.draw(world);
 
     // Flush "just pressed" last, so every system above saw this frame's input.
     input.update();

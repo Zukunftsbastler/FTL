@@ -1,6 +1,7 @@
-import { COLOR, font } from '../../../engine/ui/Theme';
+import { COLOR, font, withAlpha } from '../../../engine/ui/Theme';
 import { Time } from '../../../engine/Time';
 import { TILE_SIZE } from '../../constants';
+import { SHOT_ART, WEAPON_ART } from '../../art/ArtPalette';
 import { Position } from '../../components/PositionComponent';
 import { Projectile } from '../../components/ProjectileComponent';
 import { Room } from '../../components/RoomComponent';
@@ -9,15 +10,13 @@ import { BeamFired, type BeamFiredEvent } from '../../events/BeamFiredEvent';
 import type { IRenderer } from '../../../engine/IRenderer';
 import type { IWorld } from '../../../engine/IWorld';
 
-const BEAM_LW         = 3;
-/** Seconds a beam line stays visible after firing. */
-const BEAM_DURATION   = 0.45;
-const BEAM_COLOR_PLAYER = '#00ff88';
-const BEAM_COLOR_ENEMY  = '#ff6600';
-const CROSSHAIR_COLOR = COLOR.danger;
-const CROSSHAIR_LW    = 2;
-const CROSSHAIR_GAP   = 6;
-const CROSSHAIR_LEN   = 14;
+const BEAM_DURATION     = 0.50;
+const BEAM_COLOR_PLAYER = SHOT_ART.laser.PLAYER;
+const BEAM_COLOR_ENEMY  = SHOT_ART.laser.ENEMY;
+const CROSSHAIR_COLOR   = COLOR.danger;
+const CROSSHAIR_LW      = 2;
+const CROSSHAIR_GAP     = 6;
+const CROSSHAIR_LEN     = 10;
 
 /** Beam lines, "MISS" markers and target crosshairs on targeted rooms. */
 export class CombatFxRenderSystem {
@@ -55,24 +54,38 @@ export class CombatFxRenderSystem {
 
   private drawBeams(world: IWorld): void {
     for (const beam of world.read(BeamFired)) this.beams.push({ beam, timer: BEAM_DURATION });
+    const ctx = this.renderer.getContext();
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const entry = this.beams[i];
       entry.timer -= Time.deltaTime;
       if (entry.timer <= 0) { this.beams.splice(i, 1); continue; }
+      const frac = Math.max(0, Math.min(1, entry.timer / BEAM_DURATION));
       const { x1, y1, x2, y2, fromPlayer } = entry.beam;
-      this.renderer.drawLine(x1, y1, x2, y2, fromPlayer ? BEAM_COLOR_PLAYER : BEAM_COLOR_ENEMY, BEAM_LW);
+      const color = fromPlayer ? BEAM_COLOR_PLAYER : BEAM_COLOR_ENEMY;
+      ctx.save();
+      ctx.lineCap = 'round';
+      // Wide outer halo, mid coloured beam, white-hot inner core + impact glow.
+      ctx.globalAlpha = frac * 0.35;
+      this.renderer.drawLine(x1, y1, x2, y2, color, 11);
+      ctx.globalAlpha = frac * 0.85;
+      this.renderer.drawLine(x1, y1, x2, y2, color, 5);
+      ctx.globalAlpha = frac;
+      this.renderer.drawLine(x1, y1, x2, y2, WEAPON_ART.muzzleCore, 2);
+      this.renderer.drawCircle(x2, y2, 4 + frac * 6, withAlpha(color, 0.55), true);
+      this.renderer.drawCircle(x2, y2, 2 + frac * 3, WEAPON_ART.muzzleCore, true);
+      ctx.restore();
     }
   }
 
-  /** Four-armed crosshair centred at (cx, cy). */
+  /** Concentric targeting reticle centred at (cx, cy). */
   private drawCrosshair(cx: number, cy: number): void {
     const g = CROSSHAIR_GAP;
     const l = CROSSHAIR_LEN;
-    const w = CROSSHAIR_LW;
-    const h = Math.floor(w / 2);
-    this.renderer.drawRect(cx - h, cy - g - l, w, l, CROSSHAIR_COLOR, true);
-    this.renderer.drawRect(cx - h, cy + g,     w, l, CROSSHAIR_COLOR, true);
-    this.renderer.drawRect(cx - g - l, cy - h, l, w, CROSSHAIR_COLOR, true);
-    this.renderer.drawRect(cx + g,     cy - h, l, w, CROSSHAIR_COLOR, true);
+    this.renderer.drawCircle(cx, cy, g + 4, CROSSHAIR_COLOR, false, 1.5);
+    this.renderer.drawCircle(cx, cy, 2, CROSSHAIR_COLOR, true);
+    this.renderer.drawLine(cx, cy - g - l, cx, cy - g, CROSSHAIR_COLOR, CROSSHAIR_LW);
+    this.renderer.drawLine(cx, cy + g,     cx, cy + g + l, CROSSHAIR_COLOR, CROSSHAIR_LW);
+    this.renderer.drawLine(cx - g - l, cy, cx - g, cy, CROSSHAIR_COLOR, CROSSHAIR_LW);
+    this.renderer.drawLine(cx + g,     cy, cx + g + l, cy, CROSSHAIR_COLOR, CROSSHAIR_LW);
   }
 }

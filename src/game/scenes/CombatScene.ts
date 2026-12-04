@@ -1,5 +1,8 @@
+import { audioEngine } from '../../engine/audio/AudioEngine';
 import { COLOR, font } from '../../engine/ui/Theme';
 import { FtlJumpRequest } from '../intents/FtlJumpRequest';
+import { FLAGSHIP_ID } from '../logic/FinalBattle';
+import { findEnemyShip } from '../logic/ShipQueries';
 import { canFtlEscape } from '../systems/FtlDriveSystem';
 import type { Scene } from './Scene';
 import type { SceneContext } from './SceneContext';
@@ -19,6 +22,9 @@ export class CombatScene implements Scene {
 
   enter(): void {
     this.paused = false;
+    this.ctx.systems.audio.reset();
+    const isBoss = findEnemyShip(this.ctx.world)?.ship.id === FLAGSHIP_ID;
+    audioEngine.setMusicMode(isBoss ? 'BOSS' : 'COMBAT');
     this.ctx.systems.tutorialTriggers.onCombatStart(this.ctx.world);
   }
 
@@ -56,6 +62,7 @@ export class CombatScene implements Scene {
     s.manning.update(world);      // gunner bonus to weapon charge rate (all ships)
     s.augments.update(world);     // passive augment effects
     s.cloaking.update(world);     // cloak ('C') + evasion bonus + freeze enemy charge
+    s.hacking.update(world);      // hacking ('H') + disrupt enemy system
     s.hazards.update(world);      // asteroids, flares, ion storm, nebula
     s.shields.update(world);      // shield recharge + max layers
     if (!this.paused) s.enemyAI.update(world); // targets for charged enemy weapons
@@ -67,6 +74,7 @@ export class CombatScene implements Scene {
     s.crew.update(world);         // suffocation, fire, deaths
     s.repair.update(world);       // system repair + medbay healing
     s.ftlDrive.update(world);     // FTL charge
+    s.audio.update(world);        // procedural combat SFX & warnings
     s.tutorialTriggers.updateCombat(world);
 
     // ── Rendering ──
@@ -80,6 +88,7 @@ export class CombatScene implements Scene {
 
     // FTL escape (button clicked last frame): leave without destroying the enemy ship.
     if (world.read(FtlJumpRequest).length > 0 && canFtlEscape(world)) {
+      audioEngine.playSfx('jump');
       s.drones.recallPlayerDrones(world);
       router.goTo('STAR_MAP');
       return;
@@ -87,7 +96,10 @@ export class CombatScene implements Scene {
 
     // End of fight — checked after rendering so the last frame is shown.
     const result = s.victory.checkCombatEnd(world);
-    if (result !== null) router.goTo(result);
+    if (result !== null) {
+      audioEngine.playSfx('explosion');
+      router.goTo(result);
+    }
   }
 
   private drawPauseOverlay(): void {

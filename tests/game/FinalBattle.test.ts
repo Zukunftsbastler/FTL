@@ -3,7 +3,11 @@ import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
 import { loadGameData, spawnTestShip } from './ShipFixture.ts';
 import sectorsJson from '../../data/sectors.json';
-import { FLAGSHIP_ID, isFinalSector } from '../../src/game/logic/FinalBattle.ts';
+import { FLAGSHIP_ID, isFinalSector, retreatFlagshipOnMap } from '../../src/game/logic/FinalBattle.ts';
+import { startEncounter } from '../../src/game/logic/EncounterSetup.ts';
+import { Shield } from '../../src/game/components/ShieldComponent.ts';
+import { DroneControlSystem } from '../../src/game/systems/DroneControlSystem.ts';
+import type { IInput } from '../../src/engine/IInput.ts';
 import { generateStarMap } from '../../src/game/logic/StarMapGenerator.ts';
 import { jumpTo } from '../../src/game/logic/StarMapNavigation.ts';
 import { Run } from '../../src/game/resources/RunState.ts';
@@ -59,16 +63,29 @@ describe('final battle (P1-22)', () => {
     expect(jumpTo(world, 1)).toEqual({ kind: 'COMBAT', shipId: FLAGSHIP_ID });
   });
 
-  it('destroying the flagship wins the run; other ships give the usual reward', () => {
-    const enemy   = spawnTestShip(world, FLAGSHIP_ID, 'ENEMY');
+  it('flagship runs 3 phases: Phase 1 & 2 retreat with resupply; Phase 3 destroys the flagship and wins the run', () => {
+    const run = world.resource(Run);
+    run.starMap = exitNextDoor(bossSector);
+    const enemy = spawnTestShip(world, FLAGSHIP_ID, 'ENEMY');
     const victory = new VictorySystem();
     expect(victory.checkCombatEnd(world)).toBeNull();
+
+    // Phase 1 defeat -> VICTORY (retreat), not RUN_WON yet
     enemy.ship.currentHull = 0;
+    expect(victory.checkCombatEnd(world)).toBe('VICTORY');
+    expect(victory.wasFlagshipPhaseClear()).toBe(true);
+    retreatFlagshipOnMap(run);
+    expect(run.flagshipPhase).toBe(2);
+
+    // Phase 3 defeat -> RUN_WON
+    run.flagshipPhase = 3;
+    victory.reset();
     expect(victory.checkCombatEnd(world)).toBe('RUN_WON');
     expect(player.ship.currentHull).toBeGreaterThan(0);
   });
 
-  it('killing the flagship crew wins the run too', () => {
+  it('killing the flagship crew in Phase 3 wins the run too', () => {
+    world.resource(Run).flagshipPhase = 3;
     spawnTestShip(world, FLAGSHIP_ID, 'ENEMY');
     const victory = new VictorySystem();
     expect(victory.checkCombatEnd(world)).toBeNull(); // sees the crew
@@ -76,5 +93,18 @@ describe('final battle (P1-22)', () => {
     expect(enemyCrew.length).toBeGreaterThan(0);
     for (const e of enemyCrew) world.destroyEntity(e);
     expect(victory.checkCombatEnd(world)).toBe('RUN_WON');
+  });
+
+  it('Phase 3 Flagship spawns with an 8-point Zoltan Super-Shield and player zoltan_shield gets 5 points', () => {
+    const noopInput: IInput = {
+      isKeyDown: () => false, isKeyJustPressed: () => false, getMousePosition: () => ({ x: 0, y: 0 }),
+      isMouseDown: () => false, isMouseJustPressed: () => false, consumeMouse: () => {}, setCursor: () => {},
+    };
+    player.ship.augments.push('zoltan_shield');
+    world.resource(Run).flagshipPhase = 3;
+    startEncounter(world, { victory: new VictorySystem(), drones: new DroneControlSystem(noopInput) }, FLAGSHIP_ID, { width: 1280, height: 720 });
+    expect(world.get(player.entity, Shield)?.superShield).toBe(5);
+    const boss = world.query([Shield]).find((e) => e !== player.entity)!;
+    expect(world.get(boss, Shield)?.superShield).toBe(8);
   });
 });

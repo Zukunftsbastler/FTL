@@ -39,6 +39,12 @@ export interface ShipTemplate {
   /** Weapon template IDs equipped in the weapons bay at game start. */
   startingWeapons: string[];
 
+  /** Augment template IDs installed on this ship at game start (optional). */
+  startingAugments?: string[];
+
+  /** Drone schematic IDs installed on this ship at game start (optional). */
+  startingDrones?: string[];
+
   /** Crew members that board the ship at game start. */
   startingCrew: CrewTemplate[];
 }

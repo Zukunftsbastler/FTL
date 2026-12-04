@@ -1,9 +1,14 @@
 import { AssetLoader } from '../../utils/AssetLoader';
-import { findPlayerShip } from '../logic/ShipQueries';
+import { findEnemyShip, findPlayerShip, ownedBy } from '../logic/ShipQueries';
+import { isSubsystem } from '../logic/SystemPower';
 import { enqueueTutorial, showTutorial } from '../logic/Tutorials';
+import { Cloak } from '../components/CloakComponent';
 import { Faction } from '../components/FactionComponent';
 import { Owner } from '../components/OwnerComponent';
+import { Projectile } from '../components/ProjectileComponent';
+import { Reactor } from '../components/ReactorComponent';
 import { Room } from '../components/RoomComponent';
+import { Shield } from '../components/ShieldComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon } from '../components/WeaponComponent';
 import { RoomHit } from '../events/RoomHitEvent';
@@ -53,6 +58,7 @@ export class TutorialTriggerSystem {
   updateCombat(world: IWorld): void {
     this.orderTriggers(world);
     this.weaponTriggers(world);
+    this.tacticalCombatTriggers(world);
     this.hazardTriggers(world);
     this.systemTriggers(world);
 
@@ -73,6 +79,11 @@ export class TutorialTriggerSystem {
     showTutorial(world, 'tut_here_2',
       'Click on a nearby location to travel there. This will cost 1 fuel.',
       'INFO', 'current_node');
+    if (world.resource(Run).jumpsInCurrentSector >= 1) {
+      showTutorial(world, 'tut_tactic_starmap_routing',
+        'TACTICAL TIP — Route Planning: Hover any beacon to preview its outgoing lanes and the Rebel Fleet advance. Visiting more beacons — or detouring through purple Nebula clusters (50% fleet speed) — yields vital Scrap for later sectors. TRADE-OFF: If hull or fuel is low, skip risky fights and head straight for a Store or the Exit instead.',
+        'INFO');
+    }
     if (world.resource(Run).tutorialFirstLootWeaponId !== null) {
       showTutorial(world, 'tut_loot_ship_menu',
         'You picked up a new weapon! Open the Ship Menu (⚙ SHIP button) to equip it.',
@@ -84,6 +95,9 @@ export class TutorialTriggerSystem {
   updateShipOverview(world: IWorld): void {
     showTutorial(world, 'tut_upgrades',
       'This is your Ship Overview: spend Scrap on system levels and reactor power, and equip or unequip weapons. NOTE: Upgrading a system does NOT provide the reactor power needed to run it — upgrade your reactor as well to avoid unpowered systems.',
+      'INFO');
+    enqueueTutorial(world, 'tut_tactic_scrap_economy',
+      'TACTICAL TIP — Scrap Priorities: Upgrading SHIELDS to Lv 4 (2 bubbles) early blocks most Sector 1–2 laser ships completely, saving huge repair costs. TRADE-OFF: Keeping 50–80 Scrap in reserve for the next Store lets you grab a strong weapon or Cloaking, while ENGINES help evade missiles that pierce shields.',
       'INFO');
     if (world.resource(Run).tutorialFirstLootWeaponId !== null) {
       showTutorial(world, 'tut_loot_cargo_equip',
@@ -105,8 +119,51 @@ export class TutorialTriggerSystem {
     }
     if (world.read(WeaponTargetRequest).length > 0) {
       showTutorial(world, 'tut_sensors',
-        'Room targeted. Upgrading your Sensors system reveals enemy crew positions so you can target occupied rooms for maximum crew damage.',
+        'Room targeted. Upgrading your Sensors system reveals enemy crew positions (and adjacent ship signatures on the Star Map at Lv 2+).',
         'INFO');
+      enqueueTutorial(world, 'tut_tactic_target_priority',
+        'TACTICAL TIP — Target Priority: Disabling enemy WEAPONS first minimizes incoming hull damage and saves Scrap on repairs. TRADE-OFF: If the enemy cannot pierce your shields, targeting SHIELDS or PILOTING (drops their evasion to 0%) ends the fight much faster.',
+        'INFO');
+    }
+  }
+
+  /** Contextual tactical reasoning tips (Why + Trade-off) during real combat situations. */
+  private tacticalCombatTriggers(world: IWorld): void {
+    const player = findPlayerShip(world);
+    const enemy  = findEnemyShip(world);
+    if (player === null) return;
+
+    // 1. Volley Synchronization vs. Continuous Fire
+    const poweredWeapons = ownedBy(world, player.entity, [Weapon])
+      .filter((e) => world.get(e, Weapon)?.userPowered === true).length;
+    const enemyShields = enemy !== null ? Math.floor(world.get(enemy.entity, Shield)?.currentLayers ?? 0) : 0;
+    if (poweredWeapons >= 2 && enemyShields >= 1) {
+      showTutorial(world, 'tut_tactic_volley_sync',
+        'TACTICAL TIP — Synchronized Volleys: Single shots bounce off recharging shields. Toggle Autofire OFF (key V) or pause (SPACE) to fire all weapons together so the first shots strip shields and the rest deal hull damage. TRADE-OFF: Once shields are broken — or when using missiles/ion — continuous Autofire disrupts enemy repairs faster.',
+        'INFO', 'weapons');
+    }
+
+    // 2. Cloaking Timing (mid-flight dodge vs. early charge window)
+    const cloak = world.get(player.entity, Cloak);
+    const enemyShotsIncoming = world.query([Projectile]).some((e) => world.get(e, Projectile)?.isEnemyOrigin === true);
+    if (cloak !== undefined && !cloak.isActive && cloak.cooldownTimer <= 0 && enemyShotsIncoming) {
+      showTutorial(world, 'tut_tactic_cloak_timing',
+        'TACTICAL TIP — Cloaking Timing: Triggering Cloak (key C) while enemy missiles or salvos are mid-flight grants +60% evasion right when it counts and freezes enemy weapon charge. TRADE-OFF: Cloaking early before they fire can instead buy time for a slow Beam or weapon to charge first — though firing breaks cloak unless you own Stealth Weapons.',
+        'INFO');
+    }
+
+    // 3. Reactor Power Shifting (O2/Medbay -> Engines)
+    const reactor = world.get(player.entity, Reactor);
+    if (reactor !== undefined) {
+      const totalPrimaryCap = ownedBy(world, player.entity, [System])
+        .map((e) => world.get(e, System))
+        .filter((s) => s !== undefined && !isSubsystem(s.type))
+        .reduce((sum, s) => sum + s!.maxCapacity, 0);
+      if (totalPrimaryCap > reactor.totalPower) {
+        showTutorial(world, 'tut_tactic_reactor_micro',
+          'TACTICAL TIP — Reactor Micro: You do not need to power every system at once. Temporarily moving 1 bar from O₂ or Medbay into ENGINES right as enemy shots approach boosts evasion for free. TRADE-OFF: Remember to restore O₂ afterwards — during heavy firefights or boarding, keeping O₂ steady avoids accidental suffocation.',
+          'INFO', 'systems');
+      }
     }
   }
 

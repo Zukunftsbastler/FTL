@@ -3,14 +3,20 @@ import { Time } from '../../engine/Time';
 import { TILE_SIZE } from '../constants';
 import { calculateWeaponCharge } from '../logic/WeaponMath';
 import { Cloak } from '../components/CloakComponent';
+import { Faction } from '../components/FactionComponent';
 import { Owner } from '../components/OwnerComponent';
 import { Position, type PositionComponent } from '../components/PositionComponent';
-import { Room } from '../components/RoomComponent';
+import { Room, type RoomComponent } from '../components/RoomComponent';
 import { Shield } from '../components/ShieldComponent';
 import { Ship } from '../components/ShipComponent';
 import { System } from '../components/SystemComponent';
 import { Weapon, type WeaponComponent } from '../components/WeaponComponent';
 import { BeamFired } from '../events/BeamFiredEvent';
+import { ShieldHit } from '../events/ShieldHitEvent';
+import { WeaponFired } from '../events/WeaponFiredEvent';
+import { Settings } from '../resources/Settings';
+import { hullSpecOf } from '../art/HullStyle';
+import { shipHardpoints } from '../art/ShipHull';
 import { systemPower } from '../logic/SystemPower';
 import { ownedBy, findShip } from '../logic/ShipQueries';
 import { damageSystem } from '../logic/SystemDamage';
@@ -93,7 +99,7 @@ export class CombatSystem {
     }
 
     // ── Charge and fire ─────────────────────────────────────────────────────
-    for (const [, weapon] of allWeapons) {
+    allWeapons.forEach(([weaponEntity, weapon], slotIndex) => {
       weapon.charge = calculateWeaponCharge(
         weapon.charge,
         weapon.maxCharge,
@@ -105,12 +111,12 @@ export class CombatSystem {
       if (weapon.charge >= weapon.maxCharge && weapon.targetRoomEntity !== undefined) {
         const tpl = this.getWeaponTemplate(weapon.templateId);
         if (tpl?.type === 'BEAM') {
-          this.fireBeam(world, weapon, shipEntity, isEnemy, tpl);
+          this.fireBeam(world, weaponEntity, weapon, slotIndex, shipEntity, isEnemy, tpl);
         } else {
-          this.fireWeapon(world, weapon, shipEntity, isEnemy, tpl);
+          this.fireWeapon(world, weaponEntity, weapon, slotIndex, shipEntity, isEnemy, tpl);
         }
       }
-    }
+    });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -124,7 +130,9 @@ export class CombatSystem {
    */
   private fireWeapon(
     world: IWorld,
+    weaponEntity: Entity,
     weapon: WeaponComponent,
+    slotIndex: number,
     shipEntity: Entity,
     isEnemy: boolean,
     tpl: WeaponTemplate | undefined,
@@ -153,8 +161,8 @@ export class CombatSystem {
       }
     }
 
-    // Origin: centre of the ship's WEAPONS room.
-    const { ox, oy } = this.getOrigin(world, shipEntity);
+    // Origin: muzzle tip of this weapon's mounted hardpoint (or WEAPONS room centre fallback).
+    const { ox, oy } = this.getOrigin(world, shipEntity, slotIndex);
 
     // Target: centre of the target room.
     const tPos  = world.get(weapon.targetRoomEntity, Position);
@@ -168,9 +176,12 @@ export class CombatSystem {
     for (const start of starts) {
       this.spawnProjectile(world, weapon, isEnemy, tpl, start, tx, ty);
     }
+    world.emit(WeaponFired, {
+      weaponEntity, shipEntity, x: ox, y: oy, weaponType: tpl?.type ?? 'LASER',
+    });
 
-    // Clear target for enemy weapons so AI picks a fresh room next shot.
-    if (isEnemy) {
+    // Clear target for enemy weapons (so AI picks fresh) or player weapons when Autofire is OFF.
+    if (isEnemy || !this.isAutofire(world)) {
       weapon.targetRoomEntity = undefined;
     }
   }
@@ -198,7 +209,7 @@ export class CombatSystem {
       accuracy:         tpl?.accuracy     ?? 1.0,
       neverMisses:      tpl?.neverMisses  ?? false,
       weaponType:       tpl?.type         ?? 'LASER',
-      visualType:       tpl?.type         ?? 'LASER',
+      visualType:       weapon.templateId.startsWith('flak') ? 'FLAK' : (tpl?.type ?? 'LASER'),
       ionDamage:        tpl?.damage.ion   ?? 0,
       fireChance:       tpl?.fireChance   ?? 0,
       breachChance:     tpl?.breachChance ?? 0,
@@ -221,7 +232,9 @@ export class CombatSystem {
    */
   private fireBeam(
     world: IWorld,
+    weaponEntity: Entity,
     weapon: WeaponComponent,
+    slotIndex: number,
     shipEntity: Entity,
     isEnemy: boolean,
     tpl: WeaponTemplate,
@@ -246,6 +259,20 @@ export class CombatSystem {
 
     // Get active shield layers on the target (beams reduce damage per layer, do NOT consume layers).
     const shield = world.get(targetShipEntity, Shield);
+    if (shield !== undefined && (shield.superShield ?? 0) > 0) {
+      // Super-Shield blocks beams completely and takes 2x room damage.
+      const superDmg = Math.max(1, tpl.damage.hull * 2);
+      shield.superShield = Math.max(0, (shield.superShield ?? 0) - superDmg);
+      const { ox, oy } = this.getOrigin(world, shipEntity, slotIndex);
+      const targetPos = world.get(weapon.targetRoomEntity, Position);
+      const tx = (targetPos?.x ?? ox) + TILE_SIZE / 2;
+      const ty = (targetPos?.y ?? oy) + TILE_SIZE / 2;
+      world.emit(WeaponFired, { weaponEntity, shipEntity, x: ox, y: oy, weaponType: 'BEAM' });
+      world.emit(BeamFired, { x1: ox, y1: oy, x2: tx, y2: ty, fromPlayer: !isEnemy });
+      world.emit(ShieldHit, { shipEntity: targetShipEntity, x: tx, y: ty, weaponType: 'BEAM', layersLeft: Math.floor(shield.currentLayers), fromPlayer: !isEnemy });
+      if (isEnemy) weapon.targetRoomEntity = undefined;
+      return;
+    }
     const activeLayers = shield !== undefined ? Math.floor(shield.currentLayers) : 0;
     const effectiveDamage = Math.max(0, tpl.damage.hull - activeLayers);
 
@@ -278,19 +305,43 @@ export class CombatSystem {
     }
 
     // The beam line is drawn by CombatFxRenderSystem.
-    const { ox, oy } = this.getOrigin(world, shipEntity);
+    const { ox, oy } = this.getOrigin(world, shipEntity, slotIndex);
     const endX = tPos.x + (tRoom.width * TILE_SIZE) / 2;
     world.emit(BeamFired, { x1: ox, y1: oy, x2: endX, y2: beamY, fromPlayer: !isEnemy });
+    world.emit(WeaponFired, { weaponEntity, shipEntity, x: ox, y: oy, weaponType: 'BEAM' });
 
-    // Clear target for enemy so AI picks a fresh room next shot.
-    if (isEnemy) weapon.targetRoomEntity = undefined;
+    // Clear target for enemy so AI picks a fresh room next shot, or player when Autofire is OFF.
+    if (isEnemy || !this.isAutofire(world)) weapon.targetRoomEntity = undefined;
+  }
+
+  /** Defaults to true in minimal unit-test worlds that did not register Settings. */
+  private isAutofire(world: IWorld): boolean {
+    try { return world.resource(Settings).autofire; } catch { return true; }
   }
 
   /**
-   * Returns the pixel centre of the ship's WEAPONS system room,
-   * falling back to the first owned room if no WEAPONS room is found.
+   * Returns the muzzle pixel position of hardpoint `slotIndex` on the ship's hull,
+   * falling back to the WEAPONS room centre if the ship has no rooms/faction.
    */
-  private getOrigin(world: IWorld, shipEntity: Entity): { ox: number; oy: number } {
+  private getOrigin(world: IWorld, shipEntity: Entity, slotIndex: number): { ox: number; oy: number } {
+    const ship    = world.get(shipEntity, Ship);
+    const faction = world.get(shipEntity, Faction);
+    if (ship !== undefined && faction !== undefined) {
+      const rooms: RoomComponent[] = [];
+      let originX = Infinity, originY = Infinity;
+      for (const e of ownedBy(world, shipEntity, [Room, Position])) {
+        const room = world.get(e, Room);
+        const pos  = world.get(e, Position);
+        if (room === undefined || pos === undefined) continue;
+        rooms.push(room);
+        originX = Math.min(originX, pos.x - room.x * TILE_SIZE);
+        originY = Math.min(originY, pos.y - room.y * TILE_SIZE);
+      }
+      if (rooms.length > 0) {
+        const hp = shipHardpoints(rooms, hullSpecOf(ship.id, faction.id), originX, originY)[slotIndex];
+        if (hp !== undefined) return { ox: hp.muzzleX, oy: hp.muzzleY };
+      }
+    }
     for (const entity of ownedBy(world, shipEntity, [Room, System, Position])) {
       const sys = world.get(entity, System);
       if (sys?.type !== 'WEAPONS') continue;

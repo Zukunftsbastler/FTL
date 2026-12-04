@@ -180,4 +180,10 @@ describe('star map navigation', () => {
     expect([2, 4]).toContain(run.activeQuests[0].nodeId);
     expect(findNodeAtDistance(map, 0, 1)).not.toBe(1);   // the store is protected → fallback
   });
+
+  it('jumping into a Nebula beacon slows the Rebel Fleet advance to 50%', () => {
+    map.nodes[1].hazard = 'NEBULA';
+    jumpTo(world, 1);
+    expect(map.rebelFleetX).toBe(-250 + REBEL_ADVANCE * 0.5);
+  });
 });

@@ -58,8 +58,7 @@ export class DroneControlSystem {
   private readonly DEFAULT_COMBAT_DRONE   = 'combat_drone_1';
   private readonly DEFAULT_INTERNAL_DRONE = 'sys_repair_drone';
 
-  private deployedCombat   = false;
-  private deployedInternal = false;
+  private readonly deployedSlots = new Set<number>();
 
   constructor(input: IInput) {
     this.input = input;
@@ -74,8 +73,7 @@ export class DroneControlSystem {
       const drone = world.get(entity, Drone);
       if (drone?.ownerFaction === 'PLAYER') world.destroyEntity(entity);
     }
-    this.deployedCombat   = false;
-    this.deployedInternal = false;
+    this.deployedSlots.clear();
   }
 
   update(world: IWorld): void {
@@ -122,17 +120,20 @@ export class DroneControlSystem {
 
     // Running drones share the DRONE_CONTROL power: each needs its schematic's powerCost.
     const freePower = systemPower(world, shipEntity, 'DRONE_CONTROL') - this.playerDronePowerInUse(world);
+    const loadout = (ship.droneSchematics !== undefined && ship.droneSchematics.length > 0)
+      ? ship.droneSchematics
+      : [this.DEFAULT_COMBAT_DRONE, this.DEFAULT_INTERNAL_DRONE];
 
-    // First press: combat drone; next: repair drone — whichever is not out yet and fits.
-    if (!this.deployedCombat && this.droneCost(this.DEFAULT_COMBAT_DRONE) <= freePower) {
-      if (this.spawnDrone(world, this.DEFAULT_COMBAT_DRONE, 'PLAYER', ship)) {
-        this.deployedCombat = true;
-        ship.droneParts -= 1;
-      }
-    } else if (!this.deployedInternal && this.droneCost(this.DEFAULT_INTERNAL_DRONE) <= freePower) {
-      if (this.spawnDrone(world, this.DEFAULT_INTERNAL_DRONE, 'PLAYER', ship)) {
-        this.deployedInternal = true;
-        ship.droneParts -= 1;
+    // Deploy the first schematic slot not yet active that fits the remaining DRONE_CONTROL power.
+    for (let slot = 0; slot < loadout.length; slot++) {
+      if (this.deployedSlots.has(slot)) continue;
+      const droneId = loadout[slot];
+      if (this.droneCost(droneId) <= freePower) {
+        if (this.spawnDrone(world, droneId, 'PLAYER', ship)) {
+          this.deployedSlots.add(slot);
+          ship.droneParts -= 1;
+          return;
+        }
       }
     }
   }

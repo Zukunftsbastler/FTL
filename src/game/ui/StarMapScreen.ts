@@ -1,8 +1,11 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { BEACON, COLOR, CONTROL, SPACE, baselineOffset, font, withAlpha } from '../../engine/ui/Theme';
-import { jumpableNodeIds } from '../logic/StarMapGraph';
+import { jumpableNodeIds, neighbours } from '../logic/StarMapGraph';
+import { isNebulaBeacon, projectedFleetAdvance } from '../logic/StarMapNavigation';
 import { findPlayerShip } from '../logic/ShipQueries';
+import { systemLevel } from '../logic/SystemPower';
+import { Settings } from '../resources/Settings';
 import { UiAnchors } from '../resources/UiAnchors';
 import { BackgroundGenerator } from '../world/BackgroundGenerator';
 import { getPlanetNodeColor } from '../world/PlanetGenerator';
@@ -94,10 +97,24 @@ export class StarMapScreen {
 
     r.drawCanvas(this.background(map, width, height), 0, 0);
     r.drawRect(0, 0, width, height, BACKGROUND_DIM, true);
+    this.drawNebulaZones(map);
     this.drawRebelFleet(world, map, height);
-    this.drawEdges(map, jumpable);
-    const hasScanners = findPlayerShip(world)?.ship.augments.includes('long_range_scanners') ?? false;
-    for (const node of map.nodes) this.drawNode(world, run, map, node, jumpable, hasScanners);
+
+    // Detect hovered jumpable node to render outgoing route preview & projected fleet advance.
+    const hoveredNode = interactive
+      ? (map.nodes.find((n) => jumpable.has(n.id) && (mouse.x - n.x) ** 2 + (mouse.y - n.y) ** 2 <= (NODE_RADIUS + 4) ** 2) ?? null)
+      : null;
+
+    this.drawEdges(map, jumpable, hoveredNode);
+    if (hoveredNode !== null) this.drawFleetForecast(world, map, hoveredNode, height);
+
+    const player = findPlayerShip(world);
+    const hasScanners = player?.ship.augments.includes('long_ranged_scanners') ?? false;
+    const sensorLvl   = player !== null ? (systemLevel(world, player.entity, 'SENSORS') ?? 1) : 1;
+    const twoHopIds   = this.nodesWithinTwoHops(map, map.currentNodeId);
+    for (const node of map.nodes) {
+      this.drawNode(world, run, map, node, jumpable, hasScanners, sensorLvl, twoHopIds);
+    }
     this.drawPlayerIcon(run, map);
     this.drawQuestMarkers(run, map);
     // Behind an overlay screen only the map itself is shown, not its HUD.
@@ -153,36 +170,99 @@ export class StarMapScreen {
     world.resource(UiAnchors)['fleet'] = { x: Math.max(0, x - 98), y: height / 2 - 22, w: 90, h: 28 };
   }
 
+  /** Soft purple clouds marking Nebula / Ion Storm beacons across the sector (slows Rebel Fleet 50%). */
+  private drawNebulaZones(map: StarMap): void {
+    const ctx = this.renderer.getContext();
+    ctx.save();
+    for (const node of map.nodes) {
+      if (!isNebulaBeacon(node)) continue;
+      ctx.fillStyle = withAlpha(COLOR.nebula, 0.14);
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = withAlpha(COLOR.nebula, 0.08);
+      ctx.beginPath();
+      ctx.arc(node.x + 12, node.y - 8, 86, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Dashed red forecast line showing where the Rebel Fleet will advance if jumping to `target`. */
+  private drawFleetForecast(world: IWorld, map: StarMap, target: StarMapNode, height: number): void {
+    const step  = projectedFleetAdvance(world.resource(Settings).difficulty, target);
+    const nextX = map.rebelFleetX + step;
+    if (nextX <= 0) return;
+    const ctx = this.renderer.getContext();
+    ctx.save();
+    ctx.strokeStyle = withAlpha(isNebulaBeacon(target) ? COLOR.nebula : COLOR.danger, 0.8);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(nextX, 0);
+    ctx.lineTo(nextX, height);
+    ctx.stroke();
+    ctx.restore();
+    const label = isNebulaBeacon(target) ? 'FLEET AFTER JUMP (50% NEBULA DELAY)' : 'FLEET AFTER JUMP';
+    this.renderer.drawText(label, nextX + 8, height - 18, TAG_FONT, isNebulaBeacon(target) ? COLOR.nebula : COLOR.danger, 'left');
+  }
+
+  /** Set of beacon IDs within 1–2 jumps from `originId` (for partial Store/Scanner intel). */
+  private nodesWithinTwoHops(map: StarMap, originId: number): Set<number> {
+    const out = new Set<number>();
+    for (const n1 of neighbours(map, originId)) {
+      out.add(n1);
+      for (const n2 of neighbours(map, n1)) out.add(n2);
+    }
+    return out;
+  }
+
   /**
-   * Lanes between beacons, bowed into gentle curves. Lanes to unknown space are dashed, the
-   * path already travelled is brighter, and lanes from here to a jump target glow.
+   * Lanes between beacons, bowed into gentle curves. Hovering a jumpable beacon previews all
+   * of its outgoing lanes so players can plan multi-jump routes without blind dead-ends.
    */
-  private drawEdges(map: StarMap, jumpable: Set<number>): void {
+  private drawEdges(map: StarMap, jumpable: Set<number>, hoveredNode: StarMapNode | null): void {
     const ctx = this.renderer.getContext();
     const vis = (id: number) => map.nodes[id].visibility;
     const known = (id: number): boolean => vis(id) === 'VISITED' || vis(id) === 'ADJACENT' || vis(id) === 'VISIBLE';
     for (const [a, b] of map.edges) {
-      if (!known(a) && !known(b)) continue;
+      const hoverPreview = hoveredNode !== null && (a === hoveredNode.id || b === hoveredNode.id);
+      if (!hoverPreview && !known(a) && !known(b)) continue;
       const active    = (a === map.currentNodeId && jumpable.has(b)) || (b === map.currentNodeId && jumpable.has(a));
       const travelled = vis(a) === 'VISITED' && vis(b) === 'VISITED';
       const unknown   = !known(a) || !known(b);
       const na = map.nodes[a], nb = map.nodes[b];
       const ends = { ax: na.x, ay: na.y, bx: nb.x, by: nb.y };
       strokeLane(ctx, ends, LANE_BOW, laneSide(a, b),
-        active    ? [{ color: withAlpha(COLOR.accent, 0.22), width: 8 }, { color: COLOR.accent, width: 2 }]
+        hoverPreview && !active ? [{ color: withAlpha(COLOR.warning, 0.85), width: 2.2, dash: [5, 4] }]
+        : active    ? [{ color: withAlpha(COLOR.accent, 0.22), width: 8 }, { color: COLOR.accent, width: 2 }]
         : travelled ? [{ color: withAlpha(COLOR.text, 0.55), width: 2 }]
         : [{ color: withAlpha(COLOR.border, unknown ? 0.6 : 0.9), width: 1.5, dash: unknown ? [4, 6] : [] }]);
     }
   }
 
   private drawNode(
-    world: IWorld, run: Readonly<RunState>, map: StarMap, node: StarMapNode, jumpable: Set<number>, hasScanners: boolean,
+    world: IWorld, run: Readonly<RunState>, map: StarMap, node: StarMapNode,
+    jumpable: Set<number>, hasScanners: boolean, sensorLvl: number, twoHopIds: Set<number>,
   ): void {
     const r = this.renderer;
     const { x, y } = node;
+    const inTwoHops = twoHopIds.has(node.id);
     if (node.visibility === 'HIDDEN') {
-      // Uncharted: a faint point of light.
-      r.drawCircle(x, y, 2.5, withAlpha(COLOR.textMuted, 0.7), true);
+      // Uncharted beacon: still reveal astronomical Hazards, Store broadcasts (within 2 hops),
+      // and Long-Ranged Scanner ship detections (within 2 hops) for informed route planning!
+      const showStore  = inTwoHops && node.nodeType === 'STORE';
+      const showHazard = node.hazard !== null;
+      const showShip   = hasScanners && inTwoHops && node.nodeType === 'COMBAT';
+      if (showStore) {
+        drawBeacon(r, 'STORE', withAlpha(BEACON.store, 0.75), x, y, 34);
+        r.drawText('[STORE]', x, y + 20, TAG_FONT, COLOR.positive, 'center');
+      } else {
+        r.drawCircle(x, y, showHazard || showShip ? 4 : 2.5,
+          showHazard ? HAZARD_COLORS[node.hazard!] : showShip ? COLOR.enemy : withAlpha(COLOR.textMuted, 0.7), true);
+        if (showHazard) r.drawText(`⚡ ${node.hazard!.replace('_', ' ')}`, x, y + 14, TAG_FONT, withAlpha(HAZARD_COLORS[node.hazard!], 0.8), 'center');
+        else if (showShip) r.drawText('[SHIP]', x, y + 14, TAG_FONT, withAlpha(COLOR.enemy, 0.8), 'center');
+      }
       return;
     }
 
@@ -195,15 +275,23 @@ export class StarMapScreen {
 
     const below = y + NODE_RADIUS + 16;
     if (node.visibility === 'ADJACENT') {
-      // Unknown contents.
-      drawBeacon(r, 'UNKNOWN', COLOR.textMuted, x, y, BEACON_DRAW);
-      r.drawText('?', x, y + baselineOffset('sm'), LABEL_FONT, COLOR.text, 'center');
-      // Long-range scanners leak ships and hazards of neighbouring beacons.
-      if (hasScanners && node.nodeType === 'COMBAT') {
-        r.drawText('[SHIP DETECTED]', x, below, TAG_FONT, COLOR.enemy, 'center');
-      } else if (hasScanners && node.hazard !== null) {
-        r.drawText('[HAZARD]', x, below, TAG_FONT, HAZARD_COLORS[node.hazard], 'center');
+      // Partial short-range intel: Stores, astronomical Hazards, and (with Sensors Lv 2+ or Scanners) Hostile ships!
+      if (node.nodeType === 'STORE') {
+        drawBeacon(r, 'STORE', BEACON.store, x, y, BEACON_DRAW);
+        r.drawText('[STORE]', x, below, TAG_FONT, COLOR.positive, 'center');
+        return;
       }
+      drawBeacon(r, 'UNKNOWN', node.hazard !== null ? HAZARD_COLORS[node.hazard] : COLOR.textMuted, x, y, BEACON_DRAW);
+      r.drawText('?', x, y + baselineOffset('sm'), LABEL_FONT, COLOR.text, 'center');
+      const tags: Array<{ text: string; color: string }> = [];
+      if ((hasScanners || sensorLvl >= 2) && node.nodeType === 'COMBAT') {
+        tags.push({ text: '[SHIP DETECTED]', color: COLOR.enemy });
+      }
+      if (node.hazard !== null) {
+        const suffix = isNebulaBeacon(node) ? ' (½ FLEET)' : '';
+        tags.push({ text: `⚡ ${node.hazard.replace('_', ' ')}${suffix}`, color: HAZARD_COLORS[node.hazard] });
+      }
+      tags.forEach((t, i) => r.drawText(t.text, x, below + i * 13, TAG_FONT, t.color, 'center'));
       return;
     }
 
@@ -319,6 +407,12 @@ export class StarMapScreen {
 function beaconLook(run: Readonly<RunState>, node: StarMapNode): { kind: BeaconKind; color: string } {
   if (node.isExit) return { kind: 'EXIT', color: BEACON.exit };
   if (node.visibility === 'VISITED') return { kind: 'VISITED', color: COLOR.textDim };
+  const quest = run.activeQuests.find((q) => q.nodeId === node.id);
+  if (quest !== undefined) {
+    return quest.markerType === 'DISTRESS'
+      ? { kind: 'DISTRESS', color: BEACON.distress }
+      : { kind: 'QUEST', color: COLOR.warning };
+  }
   switch (node.nodeType) {
     case 'COMBAT':   return { kind: 'COMBAT', color: BEACON.combat };
     case 'STORE':    return { kind: 'STORE', color: BEACON.store };

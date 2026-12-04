@@ -34,7 +34,8 @@ export class DroneRenderSystem {
       if (drone === undefined || pos === undefined) continue;
 
       const angle = drone.ownerFaction === 'PLAYER' ? 0 : Math.PI;
-      if (drawDrone(this.renderer, drone.droneType, drone.ownerFaction, pos.x, pos.y, angle)) continue;
+      const mark: 1 | 2 = drone.droneId.endsWith('_2') ? 2 : 1;
+      if (drawDrone(this.renderer, drone.droneType, drone.ownerFaction, pos.x, pos.y, angle, mark)) continue;
 
       const color = drone.ownerFaction === 'PLAYER' ? COLOR.accent : COLOR.enemy;
       const S = DRONE_SIZE;
