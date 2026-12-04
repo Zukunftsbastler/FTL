@@ -23,12 +23,15 @@ export const MAX_CREW = 8;
 export const MAX_DRONE_SCHEMATICS = 3;
 
 /** Why an item can't be bought right now; null if it can. */
-export type PurchaseBlock = 'SOLD' | 'SCRAP' | 'NO_ROOM' | 'FULL_AUGMENTS' | 'FULL_CREW' | 'FULL_DRONES' | null;
+export type PurchaseBlock = 'SOLD' | 'SCRAP' | 'FULL_HULL' | 'NO_ROOM' | 'FULL_AUGMENTS' | 'FULL_CREW' | 'FULL_DRONES' | null;
 
 export function purchaseBlock(world: IWorld, item: StoreItem): PurchaseBlock {
   if (item.sold) return 'SOLD';
   const player = findPlayerShip(world);
   if (player === null || player.ship.scrap < item.price) return 'SCRAP';
+  if (item.category === 'RESOURCE' && item.resourceType === 'hull' && player.ship.currentHull >= player.ship.maxHull) {
+    return 'FULL_HULL';
+  }
   if (item.category === 'SYSTEM' && (item.systemType === undefined || findSystemSlot(world, player.entity, item.systemType) === null)) {
     return 'NO_ROOM';
   }

@@ -10,11 +10,11 @@ import type { SectorTemplate } from '../data/SectorTemplate';
 export const REBEL_START_X = -250;
 
 const MARGIN_X   = 90;   // START / EXIT distance from the left / right edge
-const MARGIN_TOP = 130;
-const MARGIN_BOT = 80;
+const MARGIN_TOP = 132;
+const MARGIN_BOT = 88;
 const STORE_CHANCE    = 0.12;
 const DISTRESS_CHANCE = 0.15;
-const MAX_STORES      = 5;
+const MAX_STORES      = 4;
 
 /** A random non-BOSS sector template (BOSS is only reached through the sector tree). */
 export function pickRandomSector(rng: () => number = Math.random): SectorTemplate | null {
@@ -25,14 +25,16 @@ export function pickRandomSector(rng: () => number = Math.random): SectorTemplat
 }
 
 /**
- * Generates a branching, multi-lane beacon map for one sector (`width` × `height`).
+ * Generates a branching, multi-lane planar beacon map for one sector (`width` × `height`).
  *
- * Guarantees:
- * - 16–22 beacons arranged in 5–6 columns × 2–4 vertical lanes (upper / middle / lower routes)
- * - START far left (visited, ≥ 2 opening branches), EXIT far right (visible)
- * - Connected planar graph (no crossing edges among non-START edges; START → EXIT always reachable)
- * - 1 contiguous Nebula cluster (2–4 beacons where the rebel fleet slows to 50%)
- * - 1–5 stores, one among the last three beacons before the EXIT; distress calls visible from start.
+ * Mathematical guarantees:
+ * - 16–22 beacons arranged in 5 strictly ordered columns × 2–4 vertical lanes (upper / middle / lower)
+ * - START connects to EVERY lane of column 0 (upper, middle, lower routes are always open)
+ * - ZERO dead ends: every beacon (except EXIT) has ≥ 1 strictly rightward forward edge toward EXIT,
+ *   and every beacon in column c is reachable from START — no traps or forced backtracking!
+ * - 100% planar: zero crossing jump lanes anywhere on the map
+ * - 1 contiguous Nebula cluster (2–4 beacons where the Rebel Fleet slows to 50%)
+ * - Guaranteed Stores: at least 2 stores per sector (1 in early/mid columns + 1 near EXIT), max 4.
  */
 export function generateStarMap(
   sector: SectorTemplate | null, width: number, height: number, rng: () => number = Math.random,
@@ -40,28 +42,31 @@ export function generateStarMap(
   const hazardChance  = sector?.hazardChance  ?? 0.15;
   const hostileChance = sector?.hostileChance ?? 0.25;
   const n             = 16 + Math.floor(rng() * 7); // 16..22
-  const innerCount    = n - 2;
+  const innerCount    = n - 2;                      // 14..20
   const usableW       = width - 2 * MARGIN_X;
   const usableH       = height - MARGIN_TOP - MARGIN_BOT;
 
-  // Arrange intermediate beacons into 5–6 distinct columns with 2–4 vertical lane slots each.
-  const cols = innerCount >= 18 ? 6 : 5;
-  const colCounts = Array.from({ length: cols }, (_, c) =>
-    Math.floor(innerCount / cols) + (c < innerCount % cols ? 1 : 0),
-  );
+  // 5 strictly ordered columns so START → EXIT is always 6 clean hops along any lane.
+  // Column 0 always has 3 lanes (upper / middle / lower) so every sector offers all routes from jump 1.
+  const cols = 5;
+  const colCounts = distributeColumnCounts(innerCount, cols, rng);
   const colW = usableW / (cols + 1);
 
-  const nodes: StarMapNode[] = [];
-  nodes.push(beacon(MARGIN_X, Math.round(height / 2), null, 'EVENT'));
+  const startNode = beacon(MARGIN_X, Math.round(height / 2), null, 'EVENT');
+  const exitNode  = beacon(width - MARGIN_X, Math.round(height / 2), null, 'EVENT');
 
+  // Generate inner nodes grouped by column, strictly ordered in X between columns & sorted in Y within each column.
+  const columns: StarMapNode[][] = [];
   for (let c = 0; c < cols; c++) {
     const k = colCounts[c];
     const baseX = MARGIN_X + (c + 1) * colW;
     const laneH = usableH / Math.max(1, k);
+    const colNodes: StarMapNode[] = [];
     for (let lane = 0; lane < k; lane++) {
-      const jx = (rng() - 0.5) * colW * 0.42;
-      const jy = (rng() - 0.5) * laneH * 0.45;
-      const x  = Math.round(Math.max(MARGIN_X + 32, Math.min(width - MARGIN_X - 32, baseX + jx)));
+      // Keep horizontal jitter <= ±22% of colW so columns never overlap in X.
+      const jx = (rng() - 0.5) * colW * 0.44;
+      const jy = (rng() - 0.5) * laneH * 0.36;
+      const x  = Math.round(Math.max(MARGIN_X + 42, Math.min(width - MARGIN_X - 42, baseX + jx)));
       const y  = Math.round(Math.max(MARGIN_TOP, Math.min(height - MARGIN_BOT, MARGIN_TOP + (lane + 0.5) * laneH + jy)));
       const hazard: HazardType | null = rng() < hazardChance ? HAZARD_TYPES[Math.floor(rng() * HAZARD_TYPES.length)] : null;
       const r = rng();
@@ -69,18 +74,21 @@ export function generateStarMap(
         : r < hostileChance + STORE_CHANCE ? 'STORE'
         : r < hostileChance + STORE_CHANCE + DISTRESS_CHANCE ? 'DISTRESS'
         : 'EVENT';
-      nodes.push(beacon(x, y, hazard, type));
+      colNodes.push(beacon(x, y, hazard, type));
     }
+    colNodes.sort((a, b) => a.y - b.y);
+    columns.push(colNodes);
   }
-  nodes.push(beacon(width - MARGIN_X, Math.round(height / 2), null, 'EVENT'));
 
-  // Ids grow left → right.
-  nodes.sort((a, b) => a.x - b.x);
+  // Flatten and sort strictly left → right by X (column order is preserved because columns do not overlap in X).
+  const nodes: StarMapNode[] = [startNode, ...columns.flat(), exitNode];
+  nodes.sort((a, b) => a.x - b.x || a.y - b.y);
   nodes.forEach((node, i) => {
-    node.id    = i;
-    node.label = `Beacon ${i}`;
+    node.id         = i;
+    node.label      = `Beacon ${i}`;
     node.visibility = node.nodeType === 'DISTRESS' ? 'VISIBLE' : 'HIDDEN';
   });
+
   const start = nodes[0];
   const exit  = nodes[n - 1];
   start.label = 'START'; start.visibility = 'VISITED'; start.nodeType = 'EVENT'; start.hazard = null;
@@ -88,12 +96,12 @@ export function generateStarMap(
   exit.label    = sector?.type === 'BOSS' ? 'FLAGSHIP' : 'EXIT';
   exit.nodeType = sector?.type === 'BOSS' ? 'COMBAT' : 'EVENT';
 
-  placeStores(nodes.slice(1, n - 1), rng);
+  placeStores(nodes.slice(1, n - 1), columns, rng);
   seedNebulaCluster(nodes.slice(1, n - 1), sector?.type === 'NEBULA', rng);
 
-  const maxJump = Math.min(Math.round(width / 4.2), 320);
+  const edges = buildZeroDeadEndEdges(nodes, columns, rng);
   const map: StarMap = {
-    sector, nodes, edges: buildBranchingEdges(nodes, maxJump, rng),
+    sector, nodes, edges,
     currentNodeId: 0, rebelFleetX: REBEL_START_X,
   };
   revealAdjacent(map, 0);
@@ -102,6 +110,27 @@ export function generateStarMap(
 
 function beacon(x: number, y: number, hazard: HazardType | null, nodeType: NodeType): StarMapNode {
   return { id: 0, x, y, label: '', isExit: false, hazard, visibility: 'HIDDEN', nodeType };
+}
+
+/** Splits `innerCount` (14..20) across 5 columns with 2–4 lanes each; column 0 always gets 3 lanes. */
+function distributeColumnCounts(innerCount: number, cols: number, rng: () => number): number[] {
+  const counts = new Array<number>(cols).fill(2);
+  counts[0] = 3; // Opening column always offers Upper / Middle / Lower routes
+  let rem = innerCount - counts.reduce((s, v) => s + v, 0);
+  // First bring every column up to 3 if budget allows, then distribute extras up to 4.
+  const order = [2, 1, 3, 4, 0];
+  for (const idx of order) {
+    if (rem <= 0) break;
+    if (counts[idx] < 3) { counts[idx] += 1; rem -= 1; }
+  }
+  while (rem > 0) {
+    const eligible = counts.map((v, i) => ({ v, i })).filter((x) => x.v < 4);
+    if (eligible.length === 0) break;
+    const pick = eligible[Math.floor(rng() * eligible.length)];
+    counts[pick.i] += 1;
+    rem -= 1;
+  }
+  return counts;
 }
 
 /** Seeds a contiguous 2–4 beacon Nebula cluster (more in NEBULA sectors) as a fleet-slowdown route. */
@@ -119,132 +148,141 @@ function seedNebulaCluster(intermediate: StarMapNode[], isNebulaSector: boolean,
   }
 }
 
-/** At least one store, one among the last three beacons, at most MAX_STORES. */
-function placeStores(intermediate: StarMapNode[], rng: () => number): void {
+/**
+ * Guarantees at least 2 Stores per sector (1 in early/mid columns 0–2 + 1 among the last three
+ * beacons before EXIT), capped at MAX_STORES. Stores stay HIDDEN until within sensor/transponder range,
+ * while StarMapScreen softly broadcasts their transponder so players can always route toward a shop.
+ */
+function placeStores(intermediate: StarMapNode[], columns: readonly StarMapNode[][], rng: () => number): void {
   const stores = intermediate.filter((node) => node.nodeType === 'STORE');
-  const makeStore = (pool: StarMapNode[]): void => {
-    const pick = pool[Math.floor(rng() * pool.length)];
+  const makeStore = (pool: readonly StarMapNode[]): void => {
+    const candidates = pool.filter((n) => n.nodeType !== 'STORE');
+    const pick = candidates[Math.floor(rng() * candidates.length)];
     if (pick === undefined) return;
     pick.nodeType   = 'STORE';
     pick.visibility = 'HIDDEN';
     stores.push(pick);
   };
-  if (stores.length === 0) makeStore(intermediate);
+
+  // Guarantee 1 store in early/mid sector (columns 1–2, fallback column 0)
+  const earlyMid = [...(columns[1] ?? []), ...(columns[2] ?? [])];
+  if (earlyMid.length > 0 && !earlyMid.some((n) => n.nodeType === 'STORE')) {
+    makeStore(earlyMid);
+  } else if (stores.length === 0) {
+    makeStore(intermediate);
+  }
+
+  // Guarantee 1 store among the last three beacons before EXIT
   const nearExit = intermediate.slice(-3);
-  if (!nearExit.some((node) => node.nodeType === 'STORE')) makeStore(nearExit);
+  if (!nearExit.some((node) => node.nodeType === 'STORE')) {
+    makeStore(nearExit);
+  }
+
+  // Cap total stores at MAX_STORES while preserving both guarantees
   while (stores.length > MAX_STORES) {
-    const idx = Math.floor(rng() * stores.length);
-    if (nearExit.includes(stores[idx]) && nearExit.filter((s) => s.nodeType === 'STORE').length === 1) continue;
-    stores[idx].nodeType = 'EVENT';
-    stores.splice(idx, 1);
+    const removable = stores.filter((s) => {
+      if (nearExit.includes(s) && nearExit.filter((x) => x.nodeType === 'STORE').length <= 1) return false;
+      if (earlyMid.includes(s) && earlyMid.filter((x) => x.nodeType === 'STORE').length <= 1) return false;
+      return true;
+    });
+    if (removable.length === 0) break;
+    const drop = removable[Math.floor(rng() * removable.length)];
+    drop.nodeType = 'EVENT';
+    const idx = stores.indexOf(drop);
+    if (idx >= 0) stores.splice(idx, 1);
   }
 }
 
 /**
- * Builds a planar branching multi-lane graph (distinct upper / middle / lower routes +
- * cross-lane bridges) without edge crossings among non-START edges.
+ * Builds a 100% planar, zero-dead-end layered DAG across the 5 columns:
+ *  1. START connects to every lane of column 0 (all routes open immediately).
+ *  2. Every node in column c connects forward to its monotonic lane in column c+1, and every node
+ *     in column c+1 receives ≥ 1 incoming edge from column c (zero dead ends, zero orphans, zero crossings).
+ *  3. Every node in the final column connects directly to EXIT.
+ *  4. Adds non-crossing diagonal forward forks and intra-column vertical bridges for rich route choice.
  */
-function buildBranchingEdges(nodes: StarMapNode[], maxJump: number, rng: () => number): Array<[number, number]> {
-  const n     = nodes.length;
+function buildZeroDeadEndEdges(
+  nodes: readonly StarMapNode[],
+  columns: readonly StarMapNode[][],
+  rng: () => number,
+): Array<[number, number]> {
   const edges: Array<[number, number]> = [];
   const keys  = new Set<string>();
-  const deg   = new Array<number>(n).fill(0);
+  const exitId = nodes.length - 1;
 
-  const dist2 = (a: number, b: number): number =>
-    (nodes[a].x - nodes[b].x) ** 2 + (nodes[a].y - nodes[b].y) ** 2;
   const crossesAny = (a: number, b: number): boolean =>
     edges.some(([c, d]) => edgesCross(nodes, a, b, c, d));
 
-  const tryAdd = (a: number, b: number, allowCross = false): boolean => {
+  const tryAdd = (a: number, b: number, checkCross = true): boolean => {
     const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
     if (a === b || keys.has(key)) return false;
-    if (!allowCross && crossesAny(a, b)) return false;
+    if (checkCross && crossesAny(a, b)) return false;
     keys.add(key);
     edges.push([a, b]);
-    deg[a] += 1;
-    deg[b] += 1;
     return true;
   };
 
-  // 1. Connect each node forward to its 1–2 closest non-crossing rightward neighbours (forms clean lanes).
-  const maxD2 = maxJump * maxJump;
-  for (let i = 0; i < n - 1; i++) {
-    const forward = nodes
-      .slice(i + 1)
-      .filter((t) => t.x > nodes[i].x + 25 && dist2(i, t.id) <= maxD2)
-      .sort((a, b) => dist2(i, a.id) - dist2(i, b.id));
-    const want = i === 0 ? 3 : (rng() < 0.55 ? 2 : 1);
-    let added = 0;
-    for (const target of forward) {
-      if (added >= want) break;
-      if (tryAdd(i, target.id)) added += 1;
+  // 1. START → all lanes in column 0
+  for (const first of columns[0]) {
+    tryAdd(0, first.id, true);
+  }
+
+  // 2. Monotonic forward lane backbone between every consecutive column pair (c → c + 1)
+  for (let c = 0; c < columns.length - 1; c++) {
+    const cur  = columns[c];
+    const next = columns[c + 1];
+
+    // Forward guarantee: every node in cur gets a strictly rightward path into next
+    for (let i = 0; i < cur.length; i++) {
+      const targetIdx = next.length === 1
+        ? 0
+        : Math.round((i * (next.length - 1)) / Math.max(1, cur.length - 1));
+      tryAdd(cur[i].id, next[targetIdx].id, true);
     }
-  }
 
-  // 2. Connect EXIT backward to 2–3 nearest nodes so multiple lanes converge on EXIT.
-  const nearExit = nodes
-    .slice(1, n - 1)
-    .sort((a, b) => dist2(n - 1, a.id) - dist2(n - 1, b.id));
-  let exitAdded = deg[n - 1];
-  for (const cand of nearExit) {
-    if (exitAdded >= 3) break;
-    if (tryAdd(cand.id, n - 1)) exitAdded += 1;
-  }
-
-  // 3. Add occasional vertical lane-switch bridges (keeps strategy rich without turning into spaghetti).
-  for (let i = 1; i < n - 1; i++) {
-    for (let j = i + 1; j < n - 1; j++) {
-      if (deg[i] >= 4 || deg[j] >= 4) continue;
-      const dx = Math.abs(nodes[i].x - nodes[j].x);
-      if (dx < 90 && dist2(i, j) <= maxD2 * 0.75 && rng() < 0.35) {
-        tryAdd(i, j);
+    // Incoming guarantee: every node in next is reachable from cur
+    for (let j = 0; j < next.length; j++) {
+      const hasIncoming = edges.some(([a, b]) => (b === next[j].id && cur.some((u) => u.id === a))
+        || (a === next[j].id && cur.some((u) => u.id === b)));
+      if (!hasIncoming) {
+        const srcIdx = cur.length === 1
+          ? 0
+          : Math.round((j * (cur.length - 1)) / Math.max(1, next.length - 1));
+        tryAdd(cur[srcIdx].id, next[j].id, true);
       }
     }
   }
 
-  // 4. Guarantee full graph connectivity (connect any isolated component via shortest non-crossing edge).
-  const componentOf = (startId: number): Set<number> => {
-    const seen = new Set<number>([startId]);
-    const q = [startId];
-    while (q.length > 0) {
-      const u = q.shift()!;
-      for (const [a, b] of edges) {
-        const v = a === u ? b : b === u ? a : -1;
-        if (v !== -1 && !seen.has(v)) { seen.add(v); q.push(v); }
-      }
-    }
-    return seen;
-  };
+  // 3. Final column → EXIT (every lane finishes cleanly at EXIT)
+  for (const last of columns[columns.length - 1]) {
+    tryAdd(last.id, exitId, true);
+  }
 
-  for (let safety = 0; safety < n; safety++) {
-    const comp = componentOf(0);
-    if (comp.size === n) break;
-    let bestPair: [number, number] | null = null;
-    let bestD2 = Infinity;
-    for (const u of comp) {
-      for (let v = 0; v < n; v++) {
-        if (comp.has(v)) continue;
-        const d = dist2(u, v);
-        if (d < bestD2 && !crossesAny(u, v)) { bestD2 = d; bestPair = [u, v]; }
+  // 4. Strategic non-crossing diagonal forward forks between consecutive columns
+  for (let c = 0; c < columns.length - 1; c++) {
+    const cur  = columns[c];
+    const next = columns[c + 1];
+    for (let i = 0; i < cur.length; i++) {
+      const baseJ = next.length === 1
+        ? 0
+        : Math.round((i * (next.length - 1)) / Math.max(1, cur.length - 1));
+      const offsets = rng() < 0.5 ? [-1, 1] : [1, -1];
+      for (const dj of offsets) {
+        const j = baseJ + dj;
+        if (j >= 0 && j < next.length && rng() < 0.36) {
+          tryAdd(cur[i].id, next[j].id, true);
+        }
       }
-    }
-    if (bestPair !== null) {
-      tryAdd(bestPair[0], bestPair[1]);
-    } else {
-      // Fallback: connect via START if strictly needed
-      const unreached = Array.from({ length: n }, (_, k) => k).find((k) => !comp.has(k));
-      if (unreached !== undefined) tryAdd(0, unreached, true);
     }
   }
 
-  // 5. Ensure START has at least 2 opening connections.
-  if (deg[0] < 2) {
-    const byDist = nodes.slice(1)
-      .map((node) => ({ id: node.id, d2: dist2(0, node.id) }))
-      .sort((a, b) => a.d2 - b.d2);
-    for (const c of byDist) {
-      if (deg[0] >= 2) break;
-      if (!tryAdd(0, c.id)) tryAdd(0, c.id, true);
+  // 5. Occasional vertical intra-column lane bridges (switch lanes mid-sector without backtracking!)
+  for (let c = 0; c < columns.length; c++) {
+    const col = columns[c];
+    for (let i = 0; i < col.length - 1; i++) {
+      if (rng() < 0.34) {
+        tryAdd(col[i].id, col[i + 1].id, true);
+      }
     }
   }
 
@@ -253,7 +291,7 @@ function buildBranchingEdges(nodes: StarMapNode[], maxJump: number, rng: () => n
 
 // ── Segment intersection ─────────────────────────────────────────────────────
 
-function edgesCross(nodes: StarMapNode[], a: number, b: number, c: number, d: number): boolean {
+function edgesCross(nodes: readonly StarMapNode[], a: number, b: number, c: number, d: number): boolean {
   if (a === c || a === d || b === c || b === d) return false;
   return segmentsIntersect(nodes[a], nodes[b], nodes[c], nodes[d]);
 }

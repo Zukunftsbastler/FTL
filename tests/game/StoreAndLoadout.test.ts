@@ -90,6 +90,15 @@ describe('buyStoreItem', () => {
     expect(player.ship.scrap).toBe(88);
   });
 
+  it('blocks hull repair when hull is already full (FULL_HULL)', () => {
+    player.ship.currentHull = player.ship.maxHull;
+    stock(world, { id: 'h', label: 'Hull +4', price: 8, sold: false, category: 'RESOURCE', resourceType: 'hull', resourceAmount: 4 });
+    const item = world.resource(Run).currentStore!.items[0];
+    expect(purchaseBlock(world, item)).toBe('FULL_HULL');
+    expect(buyStoreItem(world, 'h')).toBe(false);
+    expect(player.ship.scrap).toBe(100);
+  });
+
   it('refuses when scrap is short', () => {
     stock(world, { id: 'w', label: '', price: 101, sold: false, category: 'WEAPON', weaponId: 'laser' });
     expect(buyStoreItem(world, 'w')).toBe(false);

@@ -1,9 +1,11 @@
 import { AssetLoader } from '../../utils/AssetLoader';
+import { Crew } from '../components/CrewComponent';
+import { System } from '../components/SystemComponent';
 import {
-  augmentSellPrice, droneSellPrice, purchaseBlock, weaponSellPrice,
+  augmentSellPrice, droneSellPrice, MAX_CREW, purchaseBlock, weaponSellPrice,
 } from '../logic/StorePurchase';
 import { playerWeapons } from '../logic/PlayerWeapons';
-import { findPlayerShip } from '../logic/ShipQueries';
+import { crewFaction, findPlayerShip, ownedBy } from '../logic/ShipQueries';
 import { buildLivePlayerShipPreview } from '../logic/PlayerShipPreview';
 import { drawConfiguredShip, type ShipHoverPreview } from '../art/ConfiguredShip';
 import {
@@ -32,7 +34,7 @@ const TITLE_FONT = font('sm', 'bold');
 const SUB_FONT   = font('xs');
 const BADGE_FONT = font('xs', 'bold');
 
-const RES_CARD_H  = 46;
+const RES_CARD_H  = 54;
 const GEAR_CARD_H = 58;
 const CARD_GAP    = SPACE.xs + 2;
 
@@ -108,31 +110,36 @@ export class StoreScreen {
     const rightOffers = inventory.items.filter((it) => it.category === 'SYSTEM' || it.category === 'AUGMENT' || it.category === 'CREW');
 
     const LP_X = 10;
-    const LP_W = this.mode === 'BUY' ? 278 : Math.round((width - 36) / 3);
+    const LP_W = this.mode === 'BUY' ? 324 : Math.round((width - 36) / 3);
     const remW = width - LP_X - LP_W - 26;
     const CP_W = this.mode === 'BUY' ? Math.round(remW * 0.50) : LP_W;
     const CP_X = LP_X + LP_W + 8;
     const RP_W = Math.max(220, width - CP_X - CP_W - 18);
     const RP_X = CP_X + CP_W + 8;
 
-    // Detect hover across BUY cards so the live ship bay previews installations.
+    // Detect hover across BUY cards so the live ship bay previews installations & hull repairs.
     let hoverPreview: ShipHoverPreview | null = null;
+    let hoverHealAmount = 0;
     if (this.mode === 'BUY') {
       const detectHover = (items: StoreItem[], x: number, w: number, cardH: number): void => {
+        const effH = items.length > 0 ? Math.min(cardH, Math.max(44, Math.floor((PH - PANEL.headerHeight - 16 - (items.length - 1) * CARD_GAP) / items.length))) : cardH;
         let y = PY + PANEL.headerHeight + SPACE.sm;
         for (const item of items) {
-          if (!item.sold && inside(mouse, { x: x + PAD, y, w: w - PAD * 2, h: cardH })) {
+          if (!item.sold && inside(mouse, { x: x + PAD, y, w: w - PAD * 2, h: effH })) {
             if (item.category === 'WEAPON' && item.weaponId !== undefined) {
               hoverPreview = { kind: 'WEAPON', weaponId: item.weaponId };
             } else if (item.category === 'SYSTEM' && item.systemType !== undefined) {
               hoverPreview = { kind: 'SYSTEM', systemType: item.systemType };
             } else if (item.category === 'AUGMENT' && item.augmentId !== undefined) {
               hoverPreview = { kind: 'AUGMENT', augmentId: item.augmentId };
+            } else if (item.category === 'RESOURCE' && item.resourceType === 'hull') {
+              hoverHealAmount = item.resourceAmount ?? 0;
             }
           }
-          y += cardH + CARD_GAP;
+          y += effH + CARD_GAP;
         }
       };
+      detectHover(resources, LP_X, LP_W, RES_CARD_H);
       detectHover(gearOffers, CP_X, CP_W, GEAR_CARD_H);
       detectHover(rightOffers, RP_X, RP_W, GEAR_CARD_H);
     }
@@ -140,28 +147,74 @@ export class StoreScreen {
     // ── Live Ship Bay ────────────────────────────────────────────────────────
     const bayTitle = this.mode === 'SELL'
       ? 'SELL SURPLUS GEAR FOR 50% SCRAP VALUE'
+      : hoverHealAmount > 0
+        ? 'YOUR SHIP  ·  HULL REPAIR PREVIEW'
       : hoverPreview !== null
         ? 'YOUR SHIP  ·  INSTALLATION PREVIEW'
-        : 'YOUR SHIP  ·  HOVER WEAPONS, SYSTEMS OR AUGMENTS TO PREVIEW';
+        : 'YOUR SHIP  ·  LIVE STATUS & INSTALLATION PREVIEW';
     drawPanel(r, bayTitle, LP_X, BAY_Y, width - 20, BAY_H);
     const shipSpec = buildLivePlayerShipPreview(world, hoverPreview);
-    if (shipSpec !== null) {
+    if (shipSpec !== null && player !== null) {
       const innerY = BAY_Y + PANEL.headerHeight + 6;
       const innerH = BAY_H - PANEL.headerHeight - 12;
-      const shipAreaW = width - 260;
+      const infoW  = 312;
+      const shipAreaW = width - infoW - 36;
       drawConfiguredShip(r, shipSpec, LP_X + shipAreaW / 2 + 10, innerY + innerH / 2, shipAreaW - 40, innerH - 8);
 
-      const infoX = LP_X + shipAreaW + 10;
+      const infoX = LP_X + shipAreaW + 14;
       r.drawLine(infoX - 10, innerY, infoX - 10, innerY + innerH, COLOR.divider, 1);
+
+      // 1. Live Hull Integrity Bar + Hover Repair Preview
+      const curHull = Math.ceil(ship.currentHull);
+      const maxHull = Math.max(1, ship.maxHull);
+      const missing = Math.max(0, maxHull - curHull);
+      const hullFrac = Math.max(0, Math.min(1, curHull / maxHull));
+      const hullCol = hullFrac <= 0.35 ? COLOR.danger : hullFrac <= 0.65 ? COLOR.warning : COLOR.positive;
+      const healPreview = Math.min(missing, hoverHealAmount);
+      const hullStatus = healPreview > 0
+        ? `HULL ${curHull}/${maxHull} → ${curHull + healPreview}/${maxHull} (+${healPreview})`
+        : missing === 0
+          ? `HULL ${curHull}/${maxHull} (FULL)`
+          : `HULL ${curHull}/${maxHull} (-${missing} DMG)`;
+      r.drawText(hullStatus, infoX, innerY + 11, BADGE_FONT, healPreview > 0 ? COLOR.positive : hullCol, 'left');
+
+      const barW = infoW - 14;
+      const barY = innerY + 16;
+      const barH = 10;
+      r.drawRect(infoX, barY, barW, barH, COLOR.panelBottom, true);
+      if (hullFrac > 0) r.drawRect(infoX, barY, Math.round(barW * hullFrac), barH, hullCol, true);
+      if (healPreview > 0) {
+        const startX = infoX + Math.round(barW * hullFrac);
+        const addW   = Math.round(barW * (healPreview / maxHull));
+        r.drawRect(startX, barY, Math.max(2, addW), barH, COLOR.accent, true);
+      }
+      r.drawRect(infoX, barY, barW, barH, COLOR.border, false);
+
+      // 2. Live Consumables & Crew Stock Readout
+      const livingCrew = ownedBy(world, player.entity, [Crew]).filter((e) => crewFaction(world, e) === 'PLAYER').length;
+      const stockY = innerY + 41;
+      const stockItems: Array<{ label: string; color: string }> = [
+        { label: `FUEL ${ship.fuel}`, color: ship.fuel <= 5 ? COLOR.danger : ship.fuel <= 8 ? COLOR.warning : COLOR.text },
+        { label: `MSL ${ship.missiles}`, color: ship.missiles <= 2 ? COLOR.warning : COLOR.text },
+        { label: `DRN ${ship.droneParts}`, color: COLOR.text },
+        { label: `CREW ${livingCrew}/${MAX_CREW}`, color: livingCrew <= 2 ? COLOR.warning : COLOR.text },
+      ];
+      let sx = infoX;
+      for (const st of stockItems) {
+        r.drawText(st.label, sx, stockY, BADGE_FONT, st.color, 'left');
+        sx += r.measureText(st.label, BADGE_FONT) + 14;
+      }
+
+      // 3. Equipped Weapons & Augments
       r.drawText(`WEAPONS (${shipSpec.weapons.length}/4) · DRONES (${ship.droneSchematics?.length ?? 0}/3)`,
-        infoX, innerY + 13, BADGE_FONT, COLOR.textDim, 'left');
+        infoX, innerY + 59, BADGE_FONT, COLOR.textDim, 'left');
       shipSpec.weapons.forEach((wId, i) => {
-        drawWeaponSprite(r, wId, 'lit', infoX + (i % 2) * 52, innerY + 20 + Math.floor(i / 2) * 24, 42, 20);
+        drawWeaponSprite(r, wId, 'lit', infoX + i * 50, innerY + 65, 42, 20);
       });
-      if (ship.augments.length > 0) {
-        r.drawText(`AUGMENTS (${ship.augments.length}/3)`, infoX, innerY + 78, BADGE_FONT, COLOR.textDim, 'left');
+      if (ship.augments.length > 0 && innerH >= 106) {
+        r.drawText(`AUGMENTS (${ship.augments.length}/3)`, infoX, innerY + 99, BADGE_FONT, COLOR.textDim, 'left');
         ship.augments.slice(0, 3).forEach((augId, i) => {
-          drawAugmentIcon(r, augId, infoX + i * 30, innerY + 84, 24);
+          drawAugmentIcon(r, augId, infoX + 108 + i * 28, innerY + 85, 22);
         });
       }
     }
@@ -363,7 +416,8 @@ export class StoreScreen {
       block === 'SCRAP' ? COLOR.danger : COLOR.scrap, 'left');
 
     const isFull = block === 'NO_ROOM' || block === 'FULL_AUGMENTS' || block === 'FULL_CREW' || block === 'FULL_DRONES';
-    drawButton(r, isFull ? 'FULL' : 'BUY', button,
+    const btnLabel = block === 'FULL_HULL' ? 'MAX' : isFull ? 'FULL' : 'BUY';
+    drawButton(r, btnLabel, button,
       block === null ? (inside(mouse, button) ? CONTROL.selected : CONTROL.confirm) : CONTROL.disabled);
 
     const textMaxW = Math.max(20, priceX - textX - 8);
@@ -372,12 +426,12 @@ export class StoreScreen {
     ctx.rect(textX, y + 2, textMaxW, h - 4);
     ctx.clip();
 
-    const subtitle = this.itemSubtitle(item, allWeapons, allAugments, allDrones);
-    if (subtitle === '') {
+    const sub = this.itemSubtitle(world, item, allWeapons, allAugments, allDrones);
+    if (sub.text === '') {
       r.drawText(item.label, textX, y + h / 2 + baselineOffset('sm'), TITLE_FONT, COLOR.text, 'left');
     } else {
       r.drawText(item.label, textX, y + Math.round(h * 0.39), TITLE_FONT, COLOR.text, 'left');
-      r.drawText(subtitle, textX, y + Math.round(h * 0.74), SUB_FONT, COLOR.textMuted, 'left');
+      r.drawText(sub.text, textX, y + Math.round(h * 0.75), SUB_FONT, sub.color, 'left');
     }
     ctx.restore();
 
@@ -385,30 +439,83 @@ export class StoreScreen {
   }
 
   private itemSubtitle(
-    item: StoreItem, allWeapons: readonly WeaponTemplate[],
+    world: IWorld, item: StoreItem, allWeapons: readonly WeaponTemplate[],
     allAugments: readonly AugmentTemplate[], allDrones: readonly DroneTemplate[],
-  ): string {
+  ): { text: string; color: string } {
+    const player = findPlayerShip(world);
+    const ship   = player?.ship;
+
+    if (item.category === 'RESOURCE' && item.resourceType !== undefined && ship !== undefined && player !== null) {
+      const amt = item.resourceAmount ?? 1;
+      if (item.resourceType === 'hull') {
+        const cur = Math.ceil(ship.currentHull);
+        const max = ship.maxHull;
+        const missing = Math.max(0, max - cur);
+        if (missing === 0) return { text: `Hull ${cur}/${max} — already full`, color: COLOR.textDim };
+        const used = Math.min(missing, amt);
+        const wasted = amt - used;
+        if (wasted > 0) {
+          return { text: `Now ${cur}/${max} → ${max} (+${used} used, ${wasted} wasted)`, color: COLOR.warning };
+        }
+        return { text: `Now ${cur}/${max} → ${cur + used}/${max} (+${used} HP)`, color: COLOR.positive };
+      }
+      if (item.resourceType === 'fuel') {
+        const low = ship.fuel <= 5 ? ' · LOW!' : '';
+        return {
+          text: `Now: ${ship.fuel} → ${ship.fuel + amt} Fuel${low}`,
+          color: ship.fuel <= 5 ? COLOR.danger : ship.fuel <= 8 ? COLOR.warning : COLOR.textMuted,
+        };
+      }
+      if (item.resourceType === 'missiles') {
+        const ownedWeaponIds = [
+          ...playerWeapons(world).map((w) => w.weapon.templateId),
+          ...ship.cargoWeapons,
+        ];
+        const usesMissiles = ownedWeaponIds.some((id) => (allWeapons.find((w) => w.id === id)?.missileCost ?? 0) > 0);
+        if (!usesMissiles) {
+          return { text: `Now: ${ship.missiles} (no missile weapon)`, color: COLOR.textDim };
+        }
+        const low = ship.missiles <= 3 ? ' · LOW!' : '';
+        return {
+          text: `Now: ${ship.missiles} → ${ship.missiles + amt} Missiles${low}`,
+          color: ship.missiles <= 3 ? COLOR.warning : COLOR.textMuted,
+        };
+      }
+      if (item.resourceType === 'droneParts') {
+        const hasConsumer = ownedBy(world, player.entity, [System]).some((e) => {
+          const t = world.get(e, System)?.type;
+          return t === 'DRONE_CONTROL' || t === 'HACKING';
+        });
+        if (!hasConsumer) {
+          return { text: `Now: ${ship.droneParts} (no Drones/Hacking)`, color: COLOR.textDim };
+        }
+        return {
+          text: `Now: ${ship.droneParts} → ${ship.droneParts + amt} Parts`,
+          color: ship.droneParts <= 2 ? COLOR.warning : COLOR.textMuted,
+        };
+      }
+    }
     if (item.category === 'WEAPON' && item.weaponId !== undefined) {
       const tpl = allWeapons.find((w) => w.id === item.weaponId);
-      if (tpl === undefined) return '';
+      if (tpl === undefined) return { text: '', color: COLOR.textMuted };
       const dmg = tpl.damage.ion > 0 ? `${tpl.damage.ion} ION` : `${tpl.projectiles}×${tpl.damage.hull} DMG`;
       const msl = tpl.missileCost > 0 ? ` · ${tpl.missileCost} MSL` : '';
-      return `${tpl.type} · ${tpl.powerCost}⚡ · ${dmg} · ${tpl.cooldown}s${msl}`;
+      return { text: `${tpl.type} · ${tpl.powerCost}⚡ · ${dmg} · ${tpl.cooldown}s${msl}`, color: COLOR.textMuted };
     }
     if (item.category === 'DRONE' && item.droneId !== undefined) {
       const tpl = allDrones.find((d) => d.id === item.droneId);
-      return tpl !== undefined ? `DRONE · ${tpl.powerCost}⚡ · ${tpl.description}` : 'Drone schematic';
+      return { text: tpl !== undefined ? `DRONE · ${tpl.powerCost}⚡ · ${tpl.description}` : 'Drone schematic', color: COLOR.textMuted };
     }
     if (item.category === 'CREW' && item.crewRace !== undefined) {
-      return `CREW · ${item.crewRace} ${item.crewClass ?? ''}`;
+      return { text: `CREW · ${item.crewRace} ${item.crewClass ?? ''}`, color: COLOR.textMuted };
     }
     if (item.category === 'SYSTEM' && item.systemType !== undefined) {
-      return SYSTEM_BLURB[item.systemType] ?? 'Ship system module';
+      return { text: SYSTEM_BLURB[item.systemType] ?? 'Ship system module', color: COLOR.textMuted };
     }
     if (item.category === 'AUGMENT' && item.augmentId !== undefined) {
       const tpl = allAugments.find((a) => a.id === item.augmentId);
-      return tpl !== undefined ? `AUGMENT · ${tpl.description}` : 'Ship augmentation';
+      return { text: tpl !== undefined ? `AUGMENT · ${tpl.description}` : 'Ship augmentation', color: COLOR.textMuted };
     }
-    return '';
+    return { text: '', color: COLOR.textMuted };
   }
 }

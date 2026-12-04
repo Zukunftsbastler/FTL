@@ -55,6 +55,29 @@ export function distanceToExit(map: StarMap, from: number): number {
   return distancesFrom(map, from).get(exit.id) ?? 99;
 }
 
+/** Ordered node IDs along one shortest path from `from` to EXIT (inclusive), or [] if unreachable. */
+export function shortestPathToExit(map: StarMap, from: number): number[] {
+  const exit = map.nodes.find((n) => n.isExit);
+  if (exit === undefined) return [];
+  if (from === exit.id) return [from];
+  const prev = new Map<number, number>();
+  const queue = [from];
+  prev.set(from, -1);
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    if (id === exit.id) break;
+    for (const n of neighbours(map, id)) {
+      if (prev.has(n)) continue;
+      prev.set(n, id);
+      queue.push(n);
+    }
+  }
+  if (!prev.has(exit.id)) return [];
+  const path: number[] = [];
+  for (let cur = exit.id; cur !== -1; cur = prev.get(cur) ?? -1) path.push(cur);
+  return path.reverse();
+}
+
 /**
  * A random unprotected beacon exactly `distance` hops from `from`; falls back to any
  * unprotected, unvisited beacon. Null if there is none.

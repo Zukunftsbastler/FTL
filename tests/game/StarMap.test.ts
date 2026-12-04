@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { World } from '../../src/engine/World.ts';
 import { createTestWorld } from './TestWorld.ts';
 import { generateStarMap, REBEL_START_X } from '../../src/game/logic/StarMapGenerator.ts';
-import { distanceToExit, findNodeAtDistance, jumpableNodeIds, neighbours } from '../../src/game/logic/StarMapGraph.ts';
-import { REBEL_ADVANCE, assignQuestNodes, jumpTo, waitForRescue } from '../../src/game/logic/StarMapNavigation.ts';
+import { distanceToExit, findNodeAtDistance, jumpableNodeIds, neighbours, shortestPathToExit } from '../../src/game/logic/StarMapGraph.ts';
+import { fleetAdvanceMultiplier, REBEL_ADVANCE, assignQuestNodes, jumpTo, waitForRescue } from '../../src/game/logic/StarMapNavigation.ts';
 import { Run } from '../../src/game/resources/RunState.ts';
 import type { FactionComponent } from '../../src/game/components/FactionComponent.ts';
 import type { ShipComponent } from '../../src/game/components/ShipComponent.ts';
@@ -78,15 +78,54 @@ describe('generateStarMap', () => {
 
   it('extra edges do not cross (only START\'s forced second edge may)', () => {
     for (const map of maps) {
-      const extra = map.edges.filter(([a, b]) => a !== 0 && b !== 0);
-      for (let i = 0; i < extra.length; i++) {
-        for (let j = i + 1; j < extra.length; j++) {
-          const [a, b] = extra[i];
-          const [c, d] = extra[j];
+      for (let i = 0; i < map.edges.length; i++) {
+        for (let j = i + 1; j < map.edges.length; j++) {
+          const [a, b] = map.edges[i];
+          const [c, d] = map.edges[j];
           if (a === c || a === d || b === c || b === d) continue;
           expect(segmentsCross(map.nodes[a], map.nodes[b], map.nodes[c], map.nodes[d])).toBe(false);
         }
       }
+    }
+  });
+
+  it('has ZERO dead ends: every non-EXIT beacon has a strictly rightward path closer to EXIT', () => {
+    for (const map of maps) {
+      for (const n of map.nodes) {
+        if (n.isExit) continue;
+        const dHere = distanceToExit(map, n.id);
+        expect(dHere).toBeLessThanOrEqual(6);
+        const forward = neighbours(map, n.id).filter(
+          (u) => map.nodes[u].x > n.x && distanceToExit(map, u) < dHere,
+        );
+        expect(forward.length).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it('opens upper, middle & lower routes from START and reaches EXIT well before the HARD Rebel Fleet', () => {
+    const hardStep = REBEL_ADVANCE * fleetAdvanceMultiplier('HARD');
+    for (const map of maps) {
+      const opening = neighbours(map, 0);
+      expect(opening.length).toBeGreaterThanOrEqual(3);
+      const exit = map.nodes[map.nodes.length - 1];
+      const jumpsBeforeHardFleet = Math.floor((exit.x - map.rebelFleetX) / hardStep);
+      for (const first of opening) {
+        const path = shortestPathToExit(map, first);
+        expect(path[0]).toBe(first);
+        expect(path[path.length - 1]).toBe(exit.id);
+        const totalHops = 1 + (path.length - 1);
+        expect(totalHops).toBe(6);
+        expect(jumpsBeforeHardFleet - totalHops).toBeGreaterThanOrEqual(6);
+      }
+    }
+  });
+
+  it('guarantees at least 2 stores per sector (early/mid + near EXIT)', () => {
+    for (const map of maps) {
+      const stores = map.nodes.filter((n) => n.nodeType === 'STORE');
+      expect(stores.length).toBeGreaterThanOrEqual(2);
+      expect(stores.length).toBeLessThanOrEqual(4);
     }
   });
 });

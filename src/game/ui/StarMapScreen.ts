@@ -1,8 +1,8 @@
 import { AssetLoader } from '../../utils/AssetLoader';
 import { UIRenderer } from '../../engine/ui/UIRenderer';
 import { BEACON, COLOR, CONTROL, SPACE, baselineOffset, font, withAlpha } from '../../engine/ui/Theme';
-import { jumpableNodeIds, neighbours } from '../logic/StarMapGraph';
-import { isNebulaBeacon, projectedFleetAdvance } from '../logic/StarMapNavigation';
+import { distanceToExit, jumpableNodeIds, neighbours, shortestPathToExit } from '../logic/StarMapGraph';
+import { fleetAdvanceMultiplier, isNebulaBeacon, projectedFleetAdvance, REBEL_ADVANCE } from '../logic/StarMapNavigation';
 import { findPlayerShip } from '../logic/ShipQueries';
 import { systemLevel } from '../logic/SystemPower';
 import { Settings } from '../resources/Settings';
@@ -23,21 +23,21 @@ import type { HazardType, StarMap, StarMapNode } from '../data/StarMap';
 import type { ShipTemplate } from '../data/ShipTemplate';
 import type { RunState } from '../resources/RunState';
 
-const NODE_RADIUS         = 18;
+const NODE_RADIUS = 18;
 /** Drawn size of a beacon picture (its glow reaches past the click radius). */
 const BEACON_DRAW = 52;
 /** Lanes bow sideways by this share of their length. */
-const LANE_BOW = 0.12;
+const LANE_BOW = 0.11;
 
 const LABEL_FONT = font('sm', 'semibold');
 const TAG_FONT   = font('xs', 'bold');
 
 const REBEL_FILL = withAlpha(COLOR.danger, 0.16);
 /** Darkens the sector background so beacons, edges and labels stand out against it. */
-const BACKGROUND_DIM = withAlpha(COLOR.backdrop, 0.55);
+const BACKGROUND_DIM = withAlpha(COLOR.backdrop, 0.52);
 /** Title panel at the top centre. */
 const TITLE_H    = 58;
-const TITLE_HINT = 'Click a connected beacon to jump (costs 1 fuel)';
+const TITLE_HINT = 'Hover any beacon to preview routes · Click a glowing beacon to jump (-1 Fuel)';
 
 const HAZARD_COLORS: Record<HazardType, string> = {
   ASTEROIDS:   COLOR.textMuted,
@@ -53,10 +53,11 @@ const TYPE_TAG: Partial<Record<StarMapNode['nodeType'], { text: string; color: s
 };
 
 const RESOURCE_TIPS = [
-  'Fuel: Required for interstellar jumps.',
-  'Missiles: Ammo consumed by missile and bomb weapons.',
-  'Drone Parts: Required to deploy active drones.',
-  'Scrap: Currency used in stores and for upgrades.',
+  'Hull Integrity: Repair at Stores (green [STORE] beacons).',
+  'Fuel: Required for interstellar jumps (1 per jump).',
+  'Missiles: Ammo consumed by missile weapons.',
+  'Drone Parts: Required to deploy drones or trigger Hacking.',
+  'Scrap: Currency used in stores and for ship upgrades.',
 ];
 
 const PANEL_PAD = SPACE.sm + 2;
@@ -72,9 +73,9 @@ export type StarMapAction =
   | { readonly kind: 'OPEN_SHIP' };
 
 /**
- * Beacon map of the current sector: fog of war, rebel fleet, quest markers, resources and
- * the SHIP button. Returns the clicked action; with `interactive` false (backdrop of Store and
- * Ship Overview) it draws only the map, without its HUD.
+ * Beacon map of the current sector: full star-chart lane network, partial intel, store
+ * transponders, hover route-to-EXIT preview, rebel fleet forecast, hull/resource bar and
+ * route margin HUD.
  */
 export class StarMapScreen {
   private readonly renderer: IRenderer;
@@ -100,26 +101,31 @@ export class StarMapScreen {
     this.drawNebulaZones(map);
     this.drawRebelFleet(world, map, height);
 
-    // Detect hovered jumpable node to render outgoing route preview & projected fleet advance.
+    // Detect hovered beacon (ANY beacon on the map!) so players can inspect full routes & distances.
     const hoveredNode = interactive
-      ? (map.nodes.find((n) => jumpable.has(n.id) && (mouse.x - n.x) ** 2 + (mouse.y - n.y) ** 2 <= (NODE_RADIUS + 4) ** 2) ?? null)
+      ? (map.nodes.find((n) => (mouse.x - n.x) ** 2 + (mouse.y - n.y) ** 2 <= (NODE_RADIUS + 6) ** 2) ?? null)
       : null;
 
-    this.drawEdges(map, jumpable, hoveredNode);
-    if (hoveredNode !== null) this.drawFleetForecast(world, map, hoveredNode, height);
+    const hoverPath = hoveredNode !== null ? shortestPathToExit(map, hoveredNode.id) : [];
+    this.drawEdges(map, jumpable, hoveredNode, hoverPath);
+    if (hoveredNode !== null && jumpable.has(hoveredNode.id)) {
+      this.drawFleetForecast(world, map, hoveredNode, height);
+    }
 
     const player = findPlayerShip(world);
     const hasScanners = player?.ship.augments.includes('long_ranged_scanners') ?? false;
     const sensorLvl   = player !== null ? (systemLevel(world, player.entity, 'SENSORS') ?? 1) : 1;
     const twoHopIds   = this.nodesWithinTwoHops(map, map.currentNodeId);
     for (const node of map.nodes) {
-      this.drawNode(world, run, map, node, jumpable, hasScanners, sensorLvl, twoHopIds);
+      this.drawNode(world, run, map, node, jumpable, hoveredNode, hasScanners, sensorLvl, twoHopIds);
     }
     this.drawPlayerIcon(run, map);
     this.drawQuestMarkers(run, map);
     // Behind an overlay screen only the map itself is shown, not its HUD.
     if (!interactive) return null;
+
     this.drawSectorPanel(world, run, map, height);
+    this.drawLegendPanel(width, height);
     this.drawTitle(width);
 
     const shipButton = this.drawResourcePanel(world);
@@ -137,8 +143,12 @@ export class StarMapScreen {
       }
     }
 
+    if (hoveredNode !== null) {
+      this.drawBeaconTooltip(world, map, hoveredNode, jumpable.has(hoveredNode.id), hasScanners, sensorLvl, twoHopIds, mouse);
+    }
+
     if (clicked && action === null) {
-      const node = map.nodes.find((n) => jumpable.has(n.id) && (mouse.x - n.x) ** 2 + (mouse.y - n.y) ** 2 <= NODE_RADIUS ** 2);
+      const node = map.nodes.find((n) => jumpable.has(n.id) && (mouse.x - n.x) ** 2 + (mouse.y - n.y) ** 2 <= (NODE_RADIUS + 4) ** 2);
       if (node !== undefined) {
         this.input.consumeMouse(0);
         if (fuel > 0) action = { kind: 'JUMP', nodeId: node.id };
@@ -162,7 +172,6 @@ export class StarMapScreen {
     const x = map.rebelFleetX;
     if (x <= 0) return;
     const r = this.renderer;
-    // Flat tint up to where the front picture starts; the picture continues it to the ragged edge.
     const zoneEnd = Math.max(0, x - FLEET_FRONT_W + 20);
     if (zoneEnd > 0) r.drawRect(0, 0, zoneEnd, height, REBEL_FILL, true);
     drawFleetFront(r, x, height, COLOR.danger);
@@ -173,38 +182,51 @@ export class StarMapScreen {
   /** Soft purple clouds marking Nebula / Ion Storm beacons across the sector (slows Rebel Fleet 50%). */
   private drawNebulaZones(map: StarMap): void {
     const ctx = this.renderer.getContext();
+    const nebNodes = map.nodes.filter((n) => isNebulaBeacon(n));
+    if (nebNodes.length === 0) return;
     ctx.save();
-    for (const node of map.nodes) {
-      if (!isNebulaBeacon(node)) continue;
-      ctx.fillStyle = withAlpha(COLOR.nebula, 0.14);
+    for (const node of nebNodes) {
+      ctx.fillStyle = withAlpha(COLOR.nebula, 0.16);
       ctx.beginPath();
-      ctx.arc(node.x, node.y, 62, 0, Math.PI * 2);
+      ctx.arc(node.x, node.y, 64, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = withAlpha(COLOR.nebula, 0.08);
       ctx.beginPath();
-      ctx.arc(node.x + 12, node.y - 8, 86, 0, Math.PI * 2);
+      ctx.arc(node.x + 10, node.y - 8, 90, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = withAlpha(COLOR.nebula, 0.22);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 66, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
+    // Subtle cluster watermark above the topmost nebula beacon
+    const topNeb = [...nebNodes].sort((a, b) => a.y - b.y)[0];
+    this.renderer.drawText('NEBULA ZONE · ½ FLEET SPEED', topNeb.x, Math.max(TITLE_H + 18, topNeb.y - 48),
+      TAG_FONT, withAlpha(COLOR.nebula, 0.78), 'center');
   }
 
-  /** Dashed red forecast line showing where the Rebel Fleet will advance if jumping to `target`. */
+  /** Dashed forecast line showing where the Rebel Fleet will advance if jumping to `target`. */
   private drawFleetForecast(world: IWorld, map: StarMap, target: StarMapNode, height: number): void {
     const step  = projectedFleetAdvance(world.resource(Settings).difficulty, target);
     const nextX = map.rebelFleetX + step;
     if (nextX <= 0) return;
     const ctx = this.renderer.getContext();
+    const isNeb = isNebulaBeacon(target);
+    const col = isNeb ? COLOR.nebula : COLOR.danger;
     ctx.save();
-    ctx.strokeStyle = withAlpha(isNebulaBeacon(target) ? COLOR.nebula : COLOR.danger, 0.8);
+    ctx.strokeStyle = withAlpha(col, 0.85);
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
-    ctx.moveTo(nextX, 0);
-    ctx.lineTo(nextX, height);
+    ctx.moveTo(nextX, TITLE_H + 4);
+    ctx.lineTo(nextX, height - 60);
     ctx.stroke();
     ctx.restore();
-    const label = isNebulaBeacon(target) ? 'FLEET AFTER JUMP (50% NEBULA DELAY)' : 'FLEET AFTER JUMP';
-    this.renderer.drawText(label, nextX + 8, height - 18, TAG_FONT, isNebulaBeacon(target) ? COLOR.nebula : COLOR.danger, 'left');
+    const label = isNeb ? 'FLEET AFTER JUMP (50% NEBULA DELAY)' : 'FLEET AFTER JUMP';
+    this.renderer.drawText(label, nextX + 8, height - 68, TAG_FONT, col, 'left');
   }
 
   /** Set of beacon IDs within 1–2 jumps from `originId` (for partial Store/Scanner intel). */
@@ -218,50 +240,91 @@ export class StarMapScreen {
   }
 
   /**
-   * Lanes between beacons, bowed into gentle curves. Hovering a jumpable beacon previews all
-   * of its outgoing lanes so players can plan multi-jump routes without blind dead-ends.
+   * Draws the complete jump-lane network across the sector so players can see upper, middle,
+   * and lower routes at all times — with glowing cyan next-hops and gold hover route-to-EXIT preview.
    */
-  private drawEdges(map: StarMap, jumpable: Set<number>, hoveredNode: StarMapNode | null): void {
+  private drawEdges(
+    map: StarMap,
+    jumpable: Set<number>,
+    hoveredNode: StarMapNode | null,
+    hoverPath: readonly number[],
+  ): void {
     const ctx = this.renderer.getContext();
     const vis = (id: number) => map.nodes[id].visibility;
     const known = (id: number): boolean => vis(id) === 'VISITED' || vis(id) === 'ADJACENT' || vis(id) === 'VISIBLE';
+    const pathEdges = new Set<string>();
+    for (let i = 0; i < hoverPath.length - 1; i++) {
+      const a = hoverPath[i], b = hoverPath[i + 1];
+      pathEdges.add(`${Math.min(a, b)}-${Math.max(a, b)}`);
+    }
+
     for (const [a, b] of map.edges) {
-      const hoverPreview = hoveredNode !== null && (a === hoveredNode.id || b === hoveredNode.id);
-      if (!hoverPreview && !known(a) && !known(b)) continue;
+      const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
+      const onExitPreview = pathEdges.has(key);
+      const hoverAdj  = hoveredNode !== null && (a === hoveredNode.id || b === hoveredNode.id);
       const active    = (a === map.currentNodeId && jumpable.has(b)) || (b === map.currentNodeId && jumpable.has(a));
       const travelled = vis(a) === 'VISITED' && vis(b) === 'VISITED';
-      const unknown   = !known(a) || !known(b);
+      const bothKnown = known(a) && known(b);
+      const oneKnown  = known(a) || known(b);
       const na = map.nodes[a], nb = map.nodes[b];
       const ends = { ax: na.x, ay: na.y, bx: nb.x, by: nb.y };
-      strokeLane(ctx, ends, LANE_BOW, laneSide(a, b),
-        hoverPreview && !active ? [{ color: withAlpha(COLOR.warning, 0.85), width: 2.2, dash: [5, 4] }]
-        : active    ? [{ color: withAlpha(COLOR.accent, 0.22), width: 8 }, { color: COLOR.accent, width: 2 }]
-        : travelled ? [{ color: withAlpha(COLOR.text, 0.55), width: 2 }]
-        : [{ color: withAlpha(COLOR.border, unknown ? 0.6 : 0.9), width: 1.5, dash: unknown ? [4, 6] : [] }]);
+
+      const strokes = active
+        ? [{ color: withAlpha(COLOR.accent, 0.24), width: 9 }, { color: COLOR.accent, width: 2.2 }]
+        : onExitPreview
+          ? [{ color: withAlpha(COLOR.warning, 0.22), width: 7 }, { color: withAlpha(COLOR.warning, 0.92), width: 2.2, dash: [6, 4] }]
+        : hoverAdj
+          ? [{ color: withAlpha(COLOR.warning, 0.65), width: 1.8, dash: [4, 4] }]
+        : travelled
+          ? [{ color: withAlpha(COLOR.text, 0.62), width: 2.4 }]
+        : bothKnown
+          ? [{ color: withAlpha(COLOR.border, 0.9), width: 1.6 }]
+        : oneKnown
+          ? [{ color: withAlpha(COLOR.border, 0.58), width: 1.4, dash: [4, 5] }]
+        : [{ color: withAlpha(COLOR.border, 0.34), width: 1.2, dash: [3, 6] }];
+
+      strokeLane(ctx, ends, LANE_BOW, laneSide(a, b), strokes);
     }
   }
 
   private drawNode(
     world: IWorld, run: Readonly<RunState>, map: StarMap, node: StarMapNode,
-    jumpable: Set<number>, hasScanners: boolean, sensorLvl: number, twoHopIds: Set<number>,
+    jumpable: Set<number>, hoveredNode: StarMapNode | null,
+    hasScanners: boolean, sensorLvl: number, twoHopIds: Set<number>,
   ): void {
     const r = this.renderer;
     const { x, y } = node;
     const inTwoHops = twoHopIds.has(node.id);
+    const isHovered = hoveredNode?.id === node.id;
+    const fleetOverrun = node.x <= map.rebelFleetX && node.visibility !== 'VISITED' && !node.isExit;
+
+    if (isHovered) {
+      r.drawCircle(x, y, NODE_RADIUS + 9, withAlpha(COLOR.warning, 0.85), false, 2);
+    }
+
     if (node.visibility === 'HIDDEN') {
-      // Uncharted beacon: still reveal astronomical Hazards, Store broadcasts (within 2 hops),
-      // and Long-Ranged Scanner ship detections (within 2 hops) for informed route planning!
-      const showStore  = inTwoHops && node.nodeType === 'STORE';
+      // Commercial Store transponders broadcast softly across the whole sector so players can always
+      // route to a shop; Hazards are astronomically visible; Scanners reveal ships within 2 hops.
+      const showStore  = node.nodeType === 'STORE';
       const showHazard = node.hazard !== null;
       const showShip   = hasScanners && inTwoHops && node.nodeType === 'COMBAT';
       if (showStore) {
-        drawBeacon(r, 'STORE', withAlpha(BEACON.store, 0.75), x, y, 34);
-        r.drawText('[STORE]', x, y + 20, TAG_FONT, COLOR.positive, 'center');
+        const size = inTwoHops ? 38 : 30;
+        drawBeacon(r, 'STORE', withAlpha(BEACON.store, inTwoHops ? 0.95 : 0.72), x, y, size);
+        r.drawText('[STORE]', x, y + (inTwoHops ? 22 : 18), TAG_FONT, withAlpha(COLOR.positive, inTwoHops ? 1 : 0.85), 'center');
       } else {
-        r.drawCircle(x, y, showHazard || showShip ? 4 : 2.5,
-          showHazard ? HAZARD_COLORS[node.hazard!] : showShip ? COLOR.enemy : withAlpha(COLOR.textMuted, 0.7), true);
-        if (showHazard) r.drawText(`⚡ ${node.hazard!.replace('_', ' ')}`, x, y + 14, TAG_FONT, withAlpha(HAZARD_COLORS[node.hazard!], 0.8), 'center');
-        else if (showShip) r.drawText('[SHIP]', x, y + 14, TAG_FONT, withAlpha(COLOR.enemy, 0.8), 'center');
+        const dotR = showHazard || showShip ? 5.5 : 4;
+        const dotCol = fleetOverrun ? COLOR.danger
+          : showHazard ? HAZARD_COLORS[node.hazard!]
+          : showShip ? COLOR.enemy
+          : withAlpha(COLOR.textMuted, 0.78);
+        r.drawCircle(x, y, dotR + 3, withAlpha(dotCol, 0.22), true);
+        r.drawCircle(x, y, dotR, dotCol, true);
+        if (showHazard) {
+          r.drawText(`⚡ ${node.hazard!.replace('_', ' ')}`, x, y + 16, TAG_FONT, withAlpha(HAZARD_COLORS[node.hazard!], 0.85), 'center');
+        } else if (showShip) {
+          r.drawText('[SHIP]', x, y + 16, TAG_FONT, withAlpha(COLOR.enemy, 0.85), 'center');
+        }
       }
       return;
     }
@@ -270,20 +333,20 @@ export class StarMapScreen {
       r.drawCircle(x, y, NODE_RADIUS + 7, COLOR.text, false, 2);
       world.resource(UiAnchors)['current_node'] = { x: x - NODE_RADIUS, y: y - NODE_RADIUS, w: NODE_RADIUS * 2, h: NODE_RADIUS * 2 };
     } else if (jumpable.has(node.id)) {
-      r.drawCircle(x, y, NODE_RADIUS + 5, COLOR.accent, false, 1.5);
+      r.drawCircle(x, y, NODE_RADIUS + 5, fleetOverrun ? COLOR.danger : COLOR.accent, false, 1.8);
     }
 
     const below = y + NODE_RADIUS + 16;
     if (node.visibility === 'ADJACENT') {
-      // Partial short-range intel: Stores, astronomical Hazards, and (with Sensors Lv 2+ or Scanners) Hostile ships!
       if (node.nodeType === 'STORE') {
         drawBeacon(r, 'STORE', BEACON.store, x, y, BEACON_DRAW);
         r.drawText('[STORE]', x, below, TAG_FONT, COLOR.positive, 'center');
         return;
       }
-      drawBeacon(r, 'UNKNOWN', node.hazard !== null ? HAZARD_COLORS[node.hazard] : COLOR.textMuted, x, y, BEACON_DRAW);
-      r.drawText('?', x, y + baselineOffset('sm'), LABEL_FONT, COLOR.text, 'center');
+      drawBeacon(r, 'UNKNOWN', fleetOverrun ? COLOR.danger : node.hazard !== null ? HAZARD_COLORS[node.hazard] : COLOR.textMuted, x, y, BEACON_DRAW);
+      r.drawText(fleetOverrun ? '!' : '?', x, y + baselineOffset('sm'), LABEL_FONT, fleetOverrun ? COLOR.danger : COLOR.text, 'center');
       const tags: Array<{ text: string; color: string }> = [];
+      if (fleetOverrun) tags.push({ text: '⚠ REBELS', color: COLOR.danger });
       if ((hasScanners || sensorLvl >= 2) && node.nodeType === 'COMBAT') {
         tags.push({ text: '[SHIP DETECTED]', color: COLOR.enemy });
       }
@@ -295,8 +358,7 @@ export class StarMapScreen {
       return;
     }
 
-    // VISIBLE or VISITED: full information. Only START and EXIT carry a name, as in the
-    // original; other beacons show what they hold (until visited).
+    // VISIBLE or VISITED: full information.
     const look = beaconLook(run, node);
     drawBeacon(r, look.kind, look.color, x, y, BEACON_DRAW);
     const lines: Array<{ text: string; font: string; color: string }> = [];
@@ -308,6 +370,49 @@ export class StarMapScreen {
       if (node.hazard !== null) lines.push({ text: `⚡ ${node.hazard.replace('_', ' ')}`, font: TAG_FONT, color: HAZARD_COLORS[node.hazard] });
     }
     lines.forEach((line, i) => r.drawText(line.text, x, below + i * 13, line.font, line.color, 'center'));
+  }
+
+  /** Hover tooltip explaining beacon intel, hops to EXIT, and fleet safety. */
+  private drawBeaconTooltip(
+    world: IWorld, map: StarMap, node: StarMapNode, isJumpable: boolean,
+    hasScanners: boolean, sensorLvl: number, twoHopIds: Set<number>, mouse: { x: number; y: number },
+  ): void {
+    const hops = distanceToExit(map, node.id);
+    const parts: string[] = [];
+
+    if (node.id === map.currentNodeId) {
+      parts.push('CURRENT POSITION');
+    } else if (node.isExit) {
+      parts.push(map.sector?.type === 'BOSS' ? 'FLAGSHIP — Final Boss Encounter' : 'SECTOR EXIT — Jump to Next Sector');
+    } else if (node.visibility === 'VISITED') {
+      parts.push('VISITED — Safe Passage');
+    } else if (node.nodeType === 'STORE') {
+      parts.push('STORE — Repairs, Fuel, Weapons & Systems');
+    } else if (node.nodeType === 'DISTRESS' && node.visibility === 'VISIBLE') {
+      parts.push('DISTRESS SIGNAL — Rescue Event / Reward');
+    } else if (node.nodeType === 'COMBAT' && (node.visibility === 'VISIBLE' || ((hasScanners || sensorLvl >= 2) && (isJumpable || (hasScanners && twoHopIds.has(node.id)))))) {
+      parts.push('HOSTILE SHIP DETECTED');
+    } else {
+      parts.push('UNCHARTED BEACON');
+    }
+
+    if (node.hazard !== null) {
+      const hazNote = isNebulaBeacon(node) ? `${node.hazard.replace('_', ' ')} (slows fleet 50%)` : node.hazard.replace('_', ' ');
+      parts.push(`Hazard: ${hazNote}`);
+    }
+
+    if (!node.isExit) parts.push(`${hops} jump${hops === 1 ? '' : 's'} to EXIT`);
+
+    if (isJumpable) {
+      const nextFleetX = map.rebelFleetX + projectedFleetAdvance(world.resource(Settings).difficulty, node);
+      if (node.x <= nextFleetX && node.visibility !== 'VISITED' && !node.isExit) {
+        parts.push('⚠ Rebel Fleet overrun!');
+      } else {
+        parts.push('Click to jump (-1 Fuel)');
+      }
+    }
+
+    this.renderer.drawTooltip(mouse.x, mouse.y, parts.join('  ·  '));
   }
 
   /** The player's ship in miniature above the current beacon. */
@@ -328,23 +433,75 @@ export class StarMapScreen {
     }
   }
 
-  /** Bottom-left: sector number and name. */
+  /** Bottom-left: sector number, name, and live EXIT-vs-FLEET route margin indicator. */
   private drawSectorPanel(world: IWorld, run: Readonly<RunState>, map: StarMap, height: number): void {
-    const labels = [`SECTOR  ${run.sectorNumber}`, map.sector?.name.toUpperCase() ?? '— UNKNOWN —'];
+    const exitNode = map.nodes.find((n) => n.isExit);
+    const curHops  = distanceToExit(map, map.currentNodeId);
+    const step     = REBEL_ADVANCE * fleetAdvanceMultiplier(world.resource(Settings).difficulty);
+    const fleetJumps = exitNode !== undefined ? Math.max(0, Math.floor((exitNode.x - map.rebelFleetX) / Math.max(1, step))) : 99;
+    const margin   = fleetJumps - curHops;
+    const routeTag = curHops === 0
+      ? 'AT EXIT'
+      : `EXIT: ${curHops} JUMPS · FLEET: ~${fleetJumps} JUMPS`;
+    const routeColor = margin <= 0 ? COLOR.danger : margin <= 2 ? COLOR.warning : COLOR.positive;
+
+    const labels = [`SECTOR  ${run.sectorNumber}`, map.sector?.name.toUpperCase() ?? '— UNKNOWN —', routeTag];
     const panelH = PILL_H + PANEL_PAD * 2;
     const panelY = height - panelH - 10;
     const panelW = this.pillRowWidth(labels) + PANEL_PAD * 2;
     world.resource(UiAnchors)['sector_info'] = { x: 0, y: panelY, w: panelW, h: panelH };
     UIRenderer.drawSciFiPanel(this.renderer.getContext(), 0, panelY, panelW, panelH, EDGE_PANEL);
-    this.drawPillRow(labels, PANEL_PAD, panelY + PANEL_PAD);
+
+    let x = PANEL_PAD;
+    for (let i = 0; i < labels.length; i++) {
+      if (i === 2) {
+        const pw = pillWidth(this.renderer, labels[i]);
+        UIRenderer.drawPill(this.renderer.getContext(), x, panelY + PANEL_PAD, pw, PILL_H, COLOR.inset);
+        this.renderer.drawText(labels[i], x + SPACE.sm + 1, panelY + PANEL_PAD + PILL_H / 2 + baselineOffset('sm'),
+          font('sm', 'semibold'), routeColor, 'left');
+        x += pw + PILL_GAP;
+      } else {
+        const w = drawPill(this.renderer, labels[i], x, panelY + PANEL_PAD);
+        x += w + PILL_GAP;
+      }
+    }
   }
 
-  /** Top-left: fuel, missiles, drone parts, scrap (with hover tips) and the SHIP button below. Returns the button. */
+  /** Bottom-right compact legend so every beacon symbol & color is self-explanatory. */
+  private drawLegendPanel(width: number, height: number): void {
+    const r = this.renderer;
+    const items: Array<{ dot: string; label: string }> = [
+      { dot: COLOR.positive, label: 'STORE' },
+      { dot: COLOR.nebula,   label: 'NEBULA (½ FLEET)' },
+      { dot: COLOR.warning,  label: 'DISTRESS / EXIT' },
+      { dot: COLOR.enemy,    label: 'SHIP' },
+    ];
+    let innerW = 0;
+    for (const it of items) innerW += 16 + r.measureText(it.label, TAG_FONT) + 14;
+    const panelW = Math.round(innerW + PANEL_PAD * 2 - 14);
+    const panelH = 34;
+    const px = width - panelW;
+    const py = height - panelH - 10;
+    UIRenderer.drawSciFiPanel(r.getContext(), px, py, panelW, panelH, { chamfer: 6 });
+    let x = px + PANEL_PAD;
+    const cy = py + panelH / 2;
+    for (const it of items) {
+      r.drawCircle(x + 4, cy, 4, it.dot, true);
+      r.drawText(it.label, x + 13, cy + baselineOffset('xs'), TAG_FONT, COLOR.textMuted, 'left');
+      x += 16 + r.measureText(it.label, TAG_FONT) + 14;
+    }
+  }
+
+  /** Top-left: hull, fuel, missiles, drone parts, scrap (with hover tips) and the SHIP button below. */
   private drawResourcePanel(world: IWorld): Rect {
     const r     = this.renderer;
     const ship  = findPlayerShip(world)?.ship;
     const items: ResourceItem[] = ship === undefined ? [] : [
-      ['FUEL', String(ship.fuel)], ['MISSILE', String(ship.missiles)], ['DRONE', String(ship.droneParts)], ['SCRAP', String(ship.scrap)],
+      ['HULL', `${Math.ceil(ship.currentHull)}/${ship.maxHull}`],
+      ['FUEL', String(ship.fuel)],
+      ['MISSILE', String(ship.missiles)],
+      ['DRONE', String(ship.droneParts)],
+      ['SCRAP', String(ship.scrap)],
     ];
     const panelW = resourceTabsWidth(r, items) + PANEL_PAD * 2;
     const panelH = PILL_H + PANEL_PAD * 2;
@@ -389,17 +546,6 @@ export class StarMapScreen {
 
   private pillRowWidth(labels: string[]): number {
     return labels.reduce((sum, l) => sum + pillWidth(this.renderer, l), 0) + Math.max(0, labels.length - 1) * PILL_GAP;
-  }
-
-  /** Draws pills left to right; returns their rectangles. */
-  private drawPillRow(labels: string[], x: number, y: number): Rect[] {
-    const rects: Rect[] = [];
-    for (const label of labels) {
-      const w = drawPill(this.renderer, label, x, y);
-      rects.push({ x, y, w, h: PILL_H });
-      x += w + PILL_GAP;
-    }
-    return rects;
   }
 }
 

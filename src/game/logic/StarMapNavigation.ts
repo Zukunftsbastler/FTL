@@ -11,8 +11,8 @@ import type { Difficulty } from '../../engine/GameState';
 import type { SectorTemplate } from '../data/SectorTemplate';
 import type { StarMap, StarMapNode } from '../data/StarMap';
 
-/** Pixels the rebel fleet advances per jump (or per wait) on NORMAL (~13–14 jumps per sector). */
-export const REBEL_ADVANCE = 105;
+/** Pixels the rebel fleet advances per jump (or per wait) on NORMAL (~14–15 jumps per sector). */
+export const REBEL_ADVANCE = 95;
 
 /** Encounter events for COMBAT beacons: the player sees the encounter text before the fight. */
 export const COMBAT_EVENTS = ['rebel_patrol', 'pirate_ambush', 'automated_rebel_scout', 'slug_surrender_trick'] as const;
